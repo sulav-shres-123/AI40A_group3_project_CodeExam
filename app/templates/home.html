@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Welcome, {{ current_user.name }}</h1>
+  <p>You are logged in as <strong>{{ current_user.role }}</strong>.</p>
+  <p class="muted">This page is a placeholder. The real dashboards come with US-10 (teacher), US-12 (student) and US-29 (admin).</p>
+</section>
+{% endblock %}
