@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeExam – Instructor Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Toggle menu">☰</button>
+    <img src="logo.png" alt="CodeExam" class="logo">
+    <span class="muted hide-sm">Instructor Portal</span>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Main navigation">
+      <a href="#dashboard" data-view="dashboard">📊 Dashboard</a>
+      <a href="#exams" data-view="exams">📝 My Exams <span class="badge" id="examCount"></span></a>
+      <a href="#questions" data-view="questions">🏦 Question Bank <span class="badge" id="qCount"></span></a>
+      <a href="#monitor" data-view="monitor">🖥️ Live Monitor <span class="badge red">1 Live</span></a>
+      <a href="#grading" data-view="grading">✅ Grading &amp; Overrides <span class="badge" id="gCount"></span></a>
+      <a href="#classes" data-view="classes">👥 Classes &amp; Roster</a>
+    </nav>
+
+    <main class="content">
+      <!-- DASHBOARD -->
+      <section id="dashboard" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Welcome back</h1>
+            <p class="muted">Spring 2026 · Programming &amp; Algorithms (CS200)</p>
+          </div>
+          <div class="actions">
+            <button class="btn" data-open="rosterDialog">Import Roster (CSV)</button>
+            <button class="btn" data-open="questionDialog" id="authorBtn">+ Author Question</button>
+            <button class="btn primary" data-open="examDialog">+ Create New Exam</button>
+          </div>
+        </div>
+
+        <article class="live-card">
+          <span class="pill live">● LIVE NOW</span>
+          <h2>Data Structures &amp; Algorithms Midterm (Section A)</h2>
+          <p>14 of 15 students are writing · 1 has submitted · <strong class="danger">2 students need a look</strong> · Time left: <strong id="timeLeft">38m 14s</strong></p>
+          <div class="actions">
+            <button class="btn" data-open="timeDialog">Manage Time Extensions</button>
+            <a class="btn primary" href="#monitor">Open Live Monitor</a>
+          </div>
+        </article>
+
+        <div class="stats">
+          <article class="card"><h3>Total students</h3><p class="big" id="totalStudents">30</p><p class="muted">In CS200 sections A and B</p></article>
+          <article class="card"><h3>Active exams today</h3><p class="big">2</p><p class="muted">One is running, one starts at 2 PM</p></article>
+          <article class="card"><h3>Answers to review</h3><p class="big" id="overrideStat">7</p><a href="#grading">Start reviewing</a></article>
+          <article class="card"><h3>Average score</h3><p class="big">78%</p><p class="muted">3 points higher than last term</p></article>
+        </div>
+
+        <div class="two-col">
+          <article class="card">
+            <h2>Your exams</h2>
+            <div class="table-wrap"><table><thead><tr><th>Exam</th><th>Status</th></tr></thead><tbody id="dashExams"></tbody></table></div>
+          </article>
+          <article class="card">
+            <h2>Needs your attention</h2>
+            <ul class="list" id="dashGrading"></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- MY EXAMS -->
+      <section id="exams" class="view" hidden>
+        <div class="page-head">
+          <h1>My Exams</h1>
+          <button class="btn primary" data-open="examDialog">+ Create New Exam</button>
+        </div>
+        <div class="filters">
+          <input type="search" id="examSearch" placeholder="Filter exams or course ID…" aria-label="Filter exams">
+          <select id="examStatus" aria-label="Filter by status">
+            <option value="">All statuses</option><option>Live</option><option>Scheduled</option><option>Graded</option><option>Draft</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Exam</th><th>Course</th><th>Schedule</th><th>Duration</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="examBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- QUESTION BANK -->
+      <section id="questions" class="view" hidden>
+        <div class="page-head">
+          <h1>Question Bank</h1>
+          <button class="btn primary" data-open="questionDialog" id="addQBtn">+ Author Question</button>
+        </div>
+        <div class="filters"><input type="search" id="qSearch" placeholder="Search questions…" aria-label="Search questions"></div>
+        <div id="questionList" class="cards"></div>
+      </section>
+
+      <!-- LIVE MONITOR -->
+      <section id="monitor" class="view" hidden>
+        <div class="page-head">
+          <h1>Live Monitor</h1>
+          <button class="btn" data-open="timeDialog">Manage Time Extensions</button>
+        </div>
+        <p class="muted">Data Structures &amp; Algorithms Midterm · Time left: <strong id="timeLeft2">38m 14s</strong></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Status</th><th>Progress</th><th>Tab switches</th><th>Extra time</th></tr></thead>
+            <tbody id="monitorBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- GRADING -->
+      <section id="grading" class="view" hidden>
+        <div class="page-head">
+          <h1>Grading &amp; Overrides</h1>
+          <button class="btn" id="approveSafe">Batch approve safe items</button>
+        </div>
+        <ul class="list" id="gradingList"></ul>
+      </section>
+
+      <!-- CLASSES -->
+      <section id="classes" class="view" hidden>
+        <div class="page-head">
+          <h1>Classes &amp; Roster</h1>
+          <button class="btn primary" data-open="rosterDialog">Import Roster (CSV)</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student ID</th><th>Name</th><th>Email</th><th>Section</th></tr></thead>
+            <tbody id="rosterBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="footer">CodeExam · Softwarica College of IT &amp; E-Commerce</footer>
+
+  <!-- CREATE / EDIT EXAM (US 2) -->
+  <dialog id="examDialog">
+    <form id="examForm" method="dialog">
+      <h2>Create New Exam</h2>
+      <label>Exam title <input name="title" required></label>
+      <label>Course / section
+        <select name="course"><option>CS200-A</option><option>CS200-B</option></select>
+      </label>
+      <div class="row">
+        <label>Start <input type="datetime-local" name="start" required></label>
+        <label>Duration (min) <input type="number" name="duration" min="5" max="300" value="90" required></label>
+      </div>
+      <fieldset>
+        <legend>Select questions from the bank</legend>
+        <div id="examQuestions"></div>
+      </fieldset>
+      <p class="error" id="examError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn" value="draft" data-status="Draft">Save draft</button>
+        <button type="submit" class="btn primary" data-status="Scheduled">Schedule exam</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- AUTHOR QUESTION (US 4 + US 5) -->
+  <dialog id="questionDialog">
+    <form id="questionForm" method="dialog">
+      <h2 id="qDialogTitle">Author Question</h2>
+      <label>Title <input name="title" required></label>
+      <label>Problem statement <textarea name="body" rows="3" required></textarea></label>
+      <div class="row">
+        <label>Difficulty <select name="level"><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+        <label>Language <select name="lang"><option>Python</option><option>Java</option><option>C++</option><option>JavaScript</option><option>SQL</option></select></label>
+      </div>
+      <fieldset>
+        <legend>Sample tests (students can see these)</legend>
+        <div id="sampleTests"></div>
+        <button type="button" class="btn small" id="addSample">+ Add sample test</button>
+      </fieldset>
+      <p class="error" id="qError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save question</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- TIME EXTENSIONS -->
+  <dialog id="timeDialog">
+    <form id="timeForm" method="dialog">
+      <h2>Manage Time Extensions</h2>
+      <label>Student <select name="student" id="timeStudent"></select></label>
+      <label>Extra minutes <input type="number" name="mins" min="1" max="120" value="10" required></label>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Grant extension</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- IMPORT ROSTER -->
+  <dialog id="rosterDialog">
+    <form id="rosterForm" method="dialog">
+      <h2>Import Roster (CSV)</h2>
+      <p class="muted">Your file needs 4 columns: id, name, email, section. Students already in the list are skipped.</p>
+      <label>CSV file <input type="file" id="csvFile" accept=".csv" required></label>
+      <p class="error" id="csvError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Import</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
+</body>
+</html>
