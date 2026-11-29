@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Instructor Portal · CodeExam{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_dashboard.css') }}">{% endblock %}
+
+{% block body %}
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Toggle menu">☰</button>
+    <a href="#dashboard" class="logo-link" aria-label="Go to dashboard"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam" class="logo"></a>
+    <span class="muted">Instructor Portal</span>
+    <span class="muted" style="margin-left:auto">{{ current_user.name }}</span>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn small">Log out</button>
+    </form>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Main navigation">
+      <button type="button" class="btn primary side-create" id="sideCreate">+ Create New Exam</button>
+    </nav>
+
+    <main class="content">
+
+      <!-- ============ DASHBOARD ============ -->
+      <section id="dashView">
+        <div class="dash-head">
+          <div>
+            <h1>Welcome back, {{ current_user.name }}</h1>
+            <p class="muted" id="today"></p>
+          </div>
+          <button type="button" class="btn primary" id="newExamBtn">+ Create New Exam</button>
+        </div>
+
+        <div class="stats">
+          <article class="card stat"><h3>Total exams</h3><p class="big" id="stTotal">0</p></article>
+          <article class="card stat"><h3>Upcoming</h3><p class="big" id="stUpcoming">0</p></article>
+          <article class="card stat"><h3>Live now</h3><p class="big" id="stLive">0</p></article>
+          <article class="card stat"><h3>Drafts</h3><p class="big" id="stDraft">0</p></article>
+        </div>
+
+        <article class="card">
+          <h2>Your exams</h2>
+          <div id="examList"></div>
+        </article>
+      </section>
+
+      <!-- ============ PAGE 1: CREATE EXAM ============ -->
+      <section id="examView" hidden>
+        <div class="page-head">
+          <button type="button" class="back" id="toDash">← Back to dashboard</button>
+          <h1 id="examPageTitle">Create New Exam</h1>
+          <p class="muted">Set the schedule, then add the questions students will answer.</p>
+        </div>
+
+        <form id="examForm" novalidate>
+          <div class="create-grid">
+            <div class="main-col">
+              <div class="card form-card">
+                <section>
+                  <h2>Section A: Exam details</h2>
+                  <label for="title">Exam title
+                    <input id="title" name="title" placeholder="e.g. Data Structures Midterm" maxlength="100" autocomplete="off">
+                  </label>
+                  <p class="error" id="titleErr" role="alert"></p>
+                  <div class="row">
+                    <label for="course">Course / section
+                      <select id="course" name="course"><option>CS200-A</option><option>CS200-B</option></select>
+                    </label>
+                    <label for="duration">Duration (minutes)
+                      <input id="duration" type="number" name="duration" min="5" max="300" value="90">
+                    </label>
+                  </div>
+                  <div class="row">
+                    <label for="start">Start date and time
+                      <input id="start" type="datetime-local" name="start">
+                    </label>
+                    <label for="warn">Tab-switch warning after
+                      <select id="warn" name="warn">
+                        <option value="2">2 switches</option>
+                        <option value="3" selected>3 switches</option>
+                        <option value="5">5 switches</option>
+                        <option value="0">Never</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p class="error" id="timeErr" role="alert"></p>
+                  <label for="notes">Instructions for students <span class="hint">(optional)</span>
+                    <textarea id="notes" name="notes" rows="3" placeholder="e.g. Open book is not allowed. Use the language shown on each question."></textarea>
+                  </label>
+                </section>
+              </div>
+
+              <div class="card form-card">
+                <section>
+                  <div class="sec-head">
+                    <h2>Section B: Questions</h2>
+                    <div class="sec-actions">
+                      <button type="button" class="btn small" id="importBtn">⬇ Import bank</button>
+                      <button type="button" class="btn small primary" id="addQ">+ Add question</button>
+                    </div>
+                  </div>
+                  <div id="qRows" class="qrows"></div>
+                  <p class="error" id="qErr" role="alert"></p>
+                </section>
+              </div>
+            </div>
+
+            <aside class="card summary" aria-label="Exam summary">
+              <h2>Summary</h2>
+              <dl>
+                <dt>Course</dt><dd id="sCourse">CS200-A</dd>
+                <dt>Starts</dt><dd id="sStart">Not set</dd>
+                <dt>Ends</dt><dd id="sEnd">—</dd>
+                <dt>Duration</dt><dd id="sDur">90 min</dd>
+                <dt>Questions</dt><dd id="sCount">0</dd>
+                <dt>Total points</dt><dd id="sPoints">0</dd>
+                <dt>Students</dt><dd id="sStudents">15</dd>
+              </dl>
+              <ol class="picked-list" id="sPicked"></ol>
+              <button type="submit" class="btn primary" data-status="Scheduled">Schedule exam</button>
+              <button type="submit" class="btn" data-status="Draft">Save draft</button>
+              <button type="button" class="btn" id="cancelBtn">Clear form</button>
+            </aside>
+          </div>
+        </form>
+      </section>
+
+      <!-- ============ PAGE 2: ADD / EDIT QUESTION ============ -->
+      <section id="questionView" hidden>
+        <div class="page-head">
+          <button type="button" class="back" id="backBtn">← Back to exam</button>
+          <h1 id="qPageTitle">Add Question</h1>
+          <p class="muted">Write the problem, set the limits, add starter code and test cases.</p>
+        </div>
+        <form id="qForm" class="card editor-card" novalidate></form>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="footer">CodeExam · Softwarica College of IT &amp; E-Commerce</footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/teacher_dashboard.js') }}"></script>{% endblock %}

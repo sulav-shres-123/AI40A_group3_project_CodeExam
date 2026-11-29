@@ -1,0 +1,30 @@
+:root {
+  --blue: #1e40af; --blue-soft: #e8efff; --bg: #f5f7fb; --line: #d9dee8;
+  --text: #1a2233; --muted: #64708a; --red: #c62828;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+:focus-visible { outline: 3px solid #93b4ff; outline-offset: 2px; }
+.page { max-width: 1100px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 1.7rem; margin: 0; }
+.muted { color: var(--muted); font-size: .9rem; margin: 2px 0 20px; min-height: 1.4em; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.card h3 { margin: 0; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.top svg { width: 20px; height: 20px; stroke: var(--muted); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.big-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.big { font-size: 2.4rem; font-weight: 700; line-height: 1.1; margin: 0; }
+.big small { font-size: 1.1rem; font-weight: 500; color: var(--muted); }
+.tag { font-size: .85rem; font-weight: 600; color: var(--blue); }
+.tag.plain { color: var(--muted); font-weight: 500; }
+.foot { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); min-height: 2.2em; }
+.foot b { color: var(--blue); font-weight: 600; white-space: nowrap; }
+
+.bar { height: 6px; background: var(--blue-soft); border-radius: 3px; overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--blue); border-radius: 3px; }
+
+.loading .big { opacity: .35; }
+
+@media (max-width: 800px) { .stats { grid-template-columns: 1fr; } .page { padding: 16px; } }
