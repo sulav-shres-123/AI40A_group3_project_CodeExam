@@ -1,0 +1,5 @@
+# Keep Linux line endings for files that run or are read on Linux, even when committed from Windows.
+# (A Windows CRLF line ending breaks bash scripts and adds "\r" to Docker env-file values.)
+*.sh            text eol=lf
+judge0/*.conf*  text eol=lf
+judge0/*.yml    text eol=lf
