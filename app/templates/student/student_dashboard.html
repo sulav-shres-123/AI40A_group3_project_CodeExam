@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeExam – Student Overview</title>
+<link rel="stylesheet" href="student_dashboard.css">
+</head>
+<body>
+  <main class="page">
+    <h1>Overview</h1>
+    <p class="muted" id="subtitle"></p>
+
+    <div class="stats loading" id="stats">
+      <!-- Enrolled courses -->
+      <article class="card" aria-label="Enrolled courses">
+        <div class="top">
+          <h3>Enrolled courses</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+        </div>
+        <div class="big-row">
+          <p class="big" id="courseCount">–</p>
+          <span class="tag plain">Active term</span>
+        </div>
+        <div class="foot"><span id="courseList"></span><b id="credits"></b></div>
+      </article>
+
+      <!-- Upcoming exams -->
+      <article class="card" aria-label="Upcoming exams">
+        <div class="top">
+          <h3>Upcoming exams</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+        </div>
+        <div class="big-row">
+          <p class="big" id="examCount">–</p>
+          <span class="tag">Scheduled this week</span>
+        </div>
+        <div class="foot"><span id="examList"></span></div>
+      </article>
+
+      <!-- Practice problems -->
+      <article class="card" aria-label="Practice problems solved">
+        <div class="top">
+          <h3>Practice problems solved</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        </div>
+        <div class="big-row">
+          <p class="big"><span id="solved">–</span> <small>/ <span id="total">–</span></small></p>
+          <span class="tag" id="pct"></span>
+        </div>
+        <div class="bar" role="progressbar" aria-label="Practice problems solved" aria-valuemin="0" aria-valuemax="100" id="barWrap"><span id="barFill"></span></div>
+      </article>
+    </div>
+  </main>
+
+<script src="student_dashboard.js"></script>
+</body>
+</html>
