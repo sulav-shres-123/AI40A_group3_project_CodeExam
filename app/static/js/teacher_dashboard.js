@@ -46,6 +46,42 @@ function applyServerQuestion(q, data) {
   nextId = Math.max(nextId, q.id);
   return q;
 }
+function testBody(t) {
+  return { stdin: t.input, expected_stdout: t.output, is_hidden: !!t.hidden };
+}
+function applyServerTest(t, data) {
+  t.id = data.id;
+  t.server = true;
+  t.input = data.stdin;
+  t.output = data.expected_stdout;
+  t.hidden = !!data.is_hidden;
+  return t;
+}
+// US-05: create/patch/delete this question's test cases on the server.
+async function syncTests(q) {
+  if (!q.server) return [];
+  const failures = [];
+  for (const id of (q._deletedTests || [])) {
+    try { await api(`/api/tests/${id}`, { method: "DELETE" }); }
+    catch (err) { failures.push(err.message); }
+  }
+  q._deletedTests = [];
+  const saved = [];
+  for (const t of q.tests) {
+    try {
+      const data = t.server
+        ? await api(`/api/tests/${t.id}`, { method: "PATCH", body: JSON.stringify(testBody(t)) })
+        : await api(`/api/questions/${q.id}/tests`, { method: "POST", body: JSON.stringify(testBody(t)) });
+      applyServerTest(t, data);
+      saved.push(t);
+    } catch (err) {
+      failures.push(err.message);
+      saved.push(t);
+    }
+  }
+  q.tests = saved;
+  return failures;
+}
 
 const sectionSize = { "CS200-A": 15, "CS200-B": 15 };
 const LANGS = {
@@ -121,6 +157,7 @@ form.addEventListener("input", renderSummary);
 function openEditor(q) {
   editingId = q ? q.id : null;
   draft = q ? JSON.parse(JSON.stringify(q)) : newQuestion();
+  draft.lang = "Python";   // questions are Python only for now
   $("qPageTitle").textContent = q ? "Edit Question" : "Add Question";
   renderEditor();
   location.hash = "question";
@@ -148,6 +185,7 @@ $("qRows").addEventListener("click", async (e) => {
   }
   if (b.dataset.act === "up" && i > 0) [questions[i - 1], questions[i]] = [questions[i], questions[i - 1]];
   if (b.dataset.act === "down" && i < questions.length - 1) [questions[i + 1], questions[i]] = [questions[i], questions[i + 1]];
+  persistQuestions();
   renderRows();
 });
 
@@ -188,7 +226,7 @@ function renderEditor() {
 
     <div>
       <div class="block-head"><span>&lt;/&gt; Starter code boilerplate</span>
-        <select data-f="lang" aria-label="Language">${Object.keys(LANGS).map((k) => `<option value="${k}" ${k === q.lang ? "selected" : ""}>${LANGS[k].label}</option>`).join("")}</select>
+        <select data-f="lang" aria-label="Language"><option value="Python" selected>${LANGS.Python.label}</option></select>
       </div>
       <div class="code">
         <div class="bar"><span>${L.file}</span><span>Pre-populated in candidate terminal</span></div>
@@ -239,7 +277,15 @@ $("qForm").addEventListener("click", (e) => {
   if (act === "edit") draft.split = false;
   if (act === "split") draft.split = true;
   if (act === "addTest") draft.tests.push(blankTest());
-  if (act === "delTest") { draft.tests.splice(Number(b.closest(".test").dataset.t), 1); if (!draft.tests.length) draft.tests.push(blankTest()); }
+  if (act === "delTest") {
+    const index = Number(b.closest(".test").dataset.t);
+    const removed = draft.tests[index];
+    if (removed && removed.server) {
+      (draft._deletedTests = draft._deletedTests || []).push(removed.id);
+    }
+    draft.tests.splice(index, 1);
+    if (!draft.tests.length) draft.tests.push(blankTest());
+  }
   renderEditor();
 });
 $("qForm").addEventListener("submit", async (e) => {
@@ -251,10 +297,17 @@ $("qForm").addEventListener("submit", async (e) => {
     return;
   }
   draft.title = draft.title.trim(); draft.topic = draft.topic.trim();
+  const serverTestsBefore = draft.tests.filter((t) => t.server).map((t) => t.id);
   draft.tests = goodTests(draft);
+  const keptServerTests = new Set(draft.tests.filter((t) => t.server).map((t) => t.id));
+  const removedServerTests = serverTestsBefore.filter((id) => !keptServerTests.has(id));
+  if (removedServerTests.length) {
+    draft._deletedTests = (draft._deletedTests || []).concat(removedServerTests);
+  }
 
   // Save the question on the server when its exam already exists (US-04).
   // Before the exam is saved, questions stay local and are uploaded with it.
+  let testFailures = [];
   if (editingExamId) {
     const button = e.submitter;
     if (button) button.disabled = true;
@@ -264,6 +317,7 @@ $("qForm").addEventListener("submit", async (e) => {
         ? await api(`/api/questions/${draft.id}`, { method: "PATCH", body: JSON.stringify(questionBody(draft)) })
         : await api(`/api/exams/${editingExamId}/questions`, { method: "POST", body: JSON.stringify(questionBody(draft)) });
       applyServerQuestion(draft, data);
+      testFailures = await syncTests(draft);   // US-05
     } catch (err) {
       $("editorErr").textContent = err.message || "Could not save the question.";
       if (button) button.disabled = false;
@@ -279,7 +333,10 @@ $("qForm").addEventListener("submit", async (e) => {
   } else {
     questions.push(draft);
   }
-  toast(editingId ? "Question updated" : "Question added");
+  persistQuestions();
+  toast(testFailures.length
+    ? `Question saved, but ${testFailures.length} test case(s) could not be saved.`
+    : (editingId ? "Question updated" : "Question added"));
   $("qErr").textContent = "";
   leaveEditor();
 });
@@ -292,8 +349,16 @@ function leaveEditor() { draft = null; editingId = null; location.hash = "create
 let exams = [];
 let editingExamId = null;
 try { exams = JSON.parse(localStorage.getItem("codeexam_exams") || "[]"); } catch (err) { exams = []; }
+exams.forEach((exam) => (exam.questions || []).forEach((q) => { q.lang = "Python"; }));
 exams.forEach((x) => x.questions.forEach((q) => { nextId = Math.max(nextId, q.id); }));
 function persist() { try { localStorage.setItem("codeexam_exams", JSON.stringify(exams)); } catch (err) { /* storage unavailable */ } }
+// Keep the saved exam copy in sync when a question is saved/removed on its own,
+// so a reload still knows the server ids instead of re-creating questions.
+function persistQuestions() {
+  if (!editingExamId) return;
+  const exam = exams.find((x) => x.id === editingExamId);
+  if (exam) { exam.questions = JSON.parse(JSON.stringify(questions)); persist(); }
+}
 
 function examStatus(e) {
   if (e.status === "Draft") return "Draft";
@@ -409,7 +474,7 @@ form.addEventListener("submit", async (e) => {
     const payload = {
       title: exam.title,
       duration_minutes: exam.duration,
-      language: (questions[0] && questions[0].lang) || "Python",
+      language: "python",   // Python only for now
       opens_at: exam.start ? new Date(exam.start).toISOString() : null,
       closes_at: exam.start
         ? new Date(new Date(exam.start).getTime() + exam.duration * 60000).toISOString()
@@ -434,19 +499,24 @@ form.addEventListener("submit", async (e) => {
       exam.id = data.id;
       exam.status = data.status === "draft" ? "Draft" : status;
 
-      // Upload the questions that were written before the exam had an id (US-04).
+      // Upload the questions that were written before the exam had an id (US-04),
+      // then their test cases (US-05).
       const failed = [];
+      let failedTests = 0;
       for (const q of exam.questions) {
-        if (q.server) continue;
         try {
-          const saved = await api(`/api/exams/${exam.id}/questions`,
-                                  { method: "POST", body: JSON.stringify(questionBody(q)) });
-          applyServerQuestion(q, saved);
+          if (!q.server) {
+            const saved = await api(`/api/exams/${exam.id}/questions`,
+                                    { method: "POST", body: JSON.stringify(questionBody(q)) });
+            applyServerQuestion(q, saved);
+          }
+          failedTests += (await syncTests(q)).length;
         } catch (err) {
           failed.push(q.title || "Untitled question");
         }
       }
       if (failed.length) warning = `Exam saved, but ${failed.length} question(s) could not be saved: ${failed.join(", ")}`;
+      else if (failedTests) warning = `Exam saved, but ${failedTests} test case(s) could not be saved.`;
     } catch (err) {
       toast("Could not reach the server. The exam was not saved.");
       return;
