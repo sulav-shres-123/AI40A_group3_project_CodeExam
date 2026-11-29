@@ -1,16 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Create Exam – CodeExam Instructor Portal</title>
-  <link rel="stylesheet" href="teacher_dashboard.css">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}Instructor Portal · CodeExam{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_dashboard.css') }}">{% endblock %}
+
+{% block body %}
   <header class="topbar">
     <button type="button" class="menu-btn" id="menuBtn" aria-label="Toggle menu">☰</button>
-    <a href="#dashboard" class="logo-link" aria-label="Go to dashboard"><img src="logo.png" alt="CodeExam" class="logo"></a>
+    <a href="#dashboard" class="logo-link" aria-label="Go to dashboard"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam" class="logo"></a>
     <span class="muted">Instructor Portal</span>
+    <span class="muted" style="margin-left:auto">{{ current_user.name }}</span>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn small">Log out</button>
+    </form>
   </header>
 
   <div class="layout">
@@ -24,7 +25,7 @@
       <section id="dashView">
         <div class="dash-head">
           <div>
-            <h1>Welcome back</h1>
+            <h1>Welcome back, {{ current_user.name }}</h1>
             <p class="muted" id="today"></p>
           </div>
           <button type="button" class="btn primary" id="newExamBtn">+ Create New Exam</button>
@@ -139,7 +140,6 @@
 
   <footer class="footer">CodeExam · Softwarica College of IT &amp; E-Commerce</footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+{% endblock %}
 
-  <script src="teacher_dashboard.js"></script>
-</body>
-</html>
+{% block scripts %}<script src="{{ url_for('static', filename='js/teacher_dashboard.js') }}"></script>{% endblock %}

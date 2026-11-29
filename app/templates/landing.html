@@ -1,17 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CodeExam – Academic Platform Landing Page</title>
+{% extends "base.html" %}
+{% block title %}CodeExam – Academic Platform{% endblock %}
+{% block styles %}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
 
+{% block body %}
 <header>
  <div class="container nav">
-  <a href="#top" class="logo"><img src="logo.png" alt="CodeExam home" width="227" height="71"></a>
+  <a href="#top" class="logo"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam home" width="227" height="71"></a>
   <nav id="menu" aria-label="Main navigation">
    <ul>
     <li><a href="#architecture" class="active">Architecture</a></li>
@@ -22,7 +19,7 @@
    </ul>
   </nav>
   <div class="nav-actions">
-   <a href="teacher_auth.html" class="btn btn-primary">SignUp/Login</a>
+   <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Log in</a>
    <button class="menu-btn" id="menuBtn" aria-label="Toggle menu" aria-expanded="false" aria-controls="menu">☰</button>
   </div>
  </div>
@@ -221,8 +218,6 @@
   </div>
  </section>
 </main>
+{% endblock %}
 
-
-<script src="script.js"></script>
-</body>
-</html>
+{% block scripts %}<script src="{{ url_for('static', filename='js/landing.js') }}"></script>{% endblock %}
