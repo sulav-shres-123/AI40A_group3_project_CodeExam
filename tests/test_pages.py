@@ -1,0 +1,78 @@
+"""The frontend pages are wired into Flask: right page per role, role checks, static files."""
+import pytest
+
+from tests.conftest import STUDENT, TEACHER
+
+
+def test_login_form_posts_real_fields(client):
+    page = client.get("/login").data
+    assert b'method="post"' in page
+    assert b'name="email"' in page
+    assert b'name="password"' in page
+    assert b'name="csrf_token"' in page
+
+
+def test_teacher_lands_on_teacher_dashboard(client, login):
+    login(TEACHER)
+    response = client.get("/")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/teacher/dashboard")
+    page = client.get("/teacher/dashboard")
+    assert page.status_code == 200
+    assert b"Instructor Portal" in page.data
+
+
+def test_student_lands_on_student_dashboard(client, login):
+    login(STUDENT)
+    response = client.get("/")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/student/dashboard")
+    page = client.get("/student/dashboard")
+    assert page.status_code == 200
+    assert b"Test Student" in page.data
+
+
+def test_student_cannot_open_teacher_dashboard(client, login):
+    login(STUDENT)
+    assert client.get("/teacher/dashboard").status_code == 403
+
+
+def test_teacher_cannot_open_student_dashboard(client, login):
+    login(TEACHER)
+    assert client.get("/student/dashboard").status_code == 403
+
+
+@pytest.mark.parametrize("url", ["/teacher/dashboard", "/student/dashboard"])
+def test_dashboards_need_login(client, url):
+    response = client.get(url)
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_student_overview_api(client, login):
+    login(STUDENT)
+    data = client.get("/api/student/overview").get_json()
+    assert data["student"]["name"] == STUDENT["name"]
+    assert data["courses"] == []
+
+
+def test_student_overview_api_needs_login(client):
+    response = client.get("/api/student/overview")
+    assert response.status_code == 401
+    assert response.get_json()["error"] == "login_required"
+
+
+@pytest.mark.parametrize("path", [
+    "/static/css/app.css",
+    "/static/css/login.css",
+    "/static/css/landing.css",
+    "/static/css/teacher_dashboard.css",
+    "/static/css/student_dashboard.css",
+    "/static/js/login.js",
+    "/static/js/landing.js",
+    "/static/js/teacher_dashboard.js",
+    "/static/js/student_dashboard.js",
+    "/static/images/logo.png",
+])
+def test_static_files_exist(client, path):
+    assert client.get(path).status_code == 200

@@ -9,16 +9,17 @@ def test_login_page_loads(client):
     assert b"Log in" in response.data
 
 
-def test_home_requires_login(client):
+def test_home_shows_landing_page_to_visitors(client):
     response = client.get("/")
-    assert response.status_code == 302
-    assert "/login" in response.headers["Location"]
+    assert response.status_code == 200
+    assert b"Sandboxed Code" in response.data
+    assert b'href="/login"' in response.data
 
 
 def test_teacher_can_log_in(client, login):
     response = login(TEACHER)
     assert response.status_code == 302
-    home = client.get("/")
+    home = client.get("/", follow_redirects=True)
     assert home.status_code == 200
     assert b"Test Teacher" in home.data
 
@@ -54,7 +55,7 @@ def test_logout_needs_post(client, login):
     assert client.get("/logout").status_code == 405
     response = client.post("/logout")
     assert response.status_code == 302
-    assert client.get("/").status_code == 302      # logged out → back to login
+    assert client.get("/teacher/dashboard").status_code == 302   # logged out → back to login
 
 
 def test_login_ignores_outside_next_links(client):
