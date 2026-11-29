@@ -6,6 +6,8 @@
         <a href="{{ url_for('teacher.dashboard') }}">Dashboard</a>
       {% elif current_user.role == "student" %}
         <a href="{{ url_for('student.dashboard') }}">Dashboard</a>
+      {% elif current_user.role == "admin" %}
+        <a href="{{ url_for('admin.sandbox') }}">Sandbox check</a>
       {% endif %}
       <span class="nav-user">{{ current_user.name }} ({{ current_user.role }})</span>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
