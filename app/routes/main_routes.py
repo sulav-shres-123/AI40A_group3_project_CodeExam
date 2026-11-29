@@ -1,7 +1,6 @@
-"""URL for the home page → MainController."""
+"""URL for the home page → MainController. Public: visitors see the landing page."""
 from flask import Blueprint
 
-from app.auth import login_required
 from app.controllers.main_controller import MainController
 
 
@@ -11,5 +10,5 @@ class MainRoutes:
         self.controller = MainController()
 
     def register(self):
-        self.bp.add_url_rule("/", "home", login_required(self.controller.home))
+        self.bp.add_url_rule("/", "home", self.controller.home)
         return self.bp

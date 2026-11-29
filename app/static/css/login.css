@@ -225,3 +225,35 @@ input:focus {
 .btn-sso:hover {
     background-color: #f8fafc;
 }
+
+/* Added when connecting to Flask: server error message, flash messages, keyboard focus */
+.form-error {
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b42318;
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+}
+
+.flash-list {
+    margin-bottom: 16px;
+}
+
+.flash {
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+}
+
+.flash-success { border-color: #067647; color: #067647; }
+.flash-error { border-color: #b42318; color: #b42318; }
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+    outline: 3px solid #93b4ff;
+    outline-offset: 2px;
+}
