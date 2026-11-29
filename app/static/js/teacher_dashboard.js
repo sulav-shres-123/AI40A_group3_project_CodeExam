@@ -1,0 +1,338 @@
+const $ = (id) => document.getElementById(id);
+const form = $("examForm");
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); }
+
+const sectionSize = { "CS200-A": 15, "CS200-B": 15 };
+const LANGS = {
+  "Python": { label: "Python 3.12", file: "solution.py", tpl: "def solve():\n    # TODO: write your solution\n    pass\n" },
+  "Java": { label: "Java 21", file: "Main.java", tpl: "public class Main {\n    public static void main(String[] args) {\n        // TODO: write your solution\n    }\n}\n" },
+  "C++": { label: "C++17", file: "main.cpp", tpl: "#include <iostream>\nusing namespace std;\n\nint main() {\n    // TODO: write your solution\n    return 0;\n}\n" },
+  "JavaScript": { label: "JavaScript (Node 20)", file: "solution.js", tpl: "function solve() {\n  // TODO: write your solution\n}\n" },
+  "SQL": { label: "SQL", file: "query.sql", tpl: "-- TODO: write your query\nSELECT 1;\n" }
+};
+
+let questions = [];   // saved questions of this exam
+let draft = null;     // the question being added or edited (a copy)
+let editingId = null; // null = adding a new question
+let nextId = 0;
+
+const blankTest = () => ({ input: "", output: "", hidden: false });
+function newQuestion() {
+  return { id: ++nextId, title: "", topic: "", points: 10, body: "", cpu: 1000, mem: 256, lang: "Python",
+    starter: LANGS.Python.tpl, tests: [blankTest()], split: false };
+}
+const goodTests = (q) => q.tests.filter((t) => t.input.trim() && t.output.trim());
+function problems(q) {
+  const p = [];
+  if (!q.title.trim()) p.push("Add a question title.");
+  if (!q.body.trim()) p.push("Write the problem statement.");
+  if (!(q.points > 0)) p.push("Points must be more than 0.");
+  if (q.tests.some((t) => (t.input.trim() || t.output.trim()) && !(t.input.trim() && t.output.trim()))) p.push("Each test case needs both an input and an expected output.");
+  else if (!goodTests(q).length) p.push("Add at least one test case.");
+  return p;
+}
+function metaHTML(q) {
+  const t = goodTests(q), vis = t.filter((x) => !x.hidden).length, hid = t.length - vis;
+  const tests = t.length ? `<span class="auto">Auto-graded (${vis} visible, ${hid} hidden tests)</span>` : `<span class="warn">No test cases yet</span>`;
+  return `Points: ${q.points || 0} · ${tests} · ${LANGS[q.lang].label}${q.starter.trim() ? " · Starter ready" : ""}`;
+}
+// tiny Markdown preview: **bold**, `code`, line breaks (everything else is escaped)
+const md = (text) => esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\n/g, "<br>") || '<span class="muted">Nothing to preview yet.</span>';
+
+/* ================= PAGE 1: exam + question list ================= */
+function renderRows() {
+  $("qRows").innerHTML = questions.length ? questions.map((q, i) => `
+    <div class="qrow" data-id="${q.id}">
+      <span class="qnum">Q${i + 1}</span>
+      <div><div class="qtitle">${esc(q.title)}</div>
+        ${q.topic ? `<div class="qmeta">${esc(q.topic)}</div>` : ""}
+        <div class="qmeta">${metaHTML(q)}</div></div>
+      <span class="status" title="Ready">✔</span>
+      <div class="qactions">
+        <button type="button" class="btn small" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
+        <button type="button" class="btn small" data-act="down" ${i === questions.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+        <button type="button" class="btn small" data-act="edit">Edit</button>
+        <button type="button" class="btn small danger" data-act="del">Delete</button>
+      </div>
+    </div>`).join("")
+    : `<div class="empty"><p>No questions yet.</p><button type="button" class="btn primary" data-act="add">+ Add your first question</button></div>`;
+  renderSummary();
+}
+const fmt = (d) => d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function renderSummary() {
+  const dur = Number(form.duration.value) || 0;
+  $("sCourse").textContent = form.course.value;
+  $("sStudents").textContent = sectionSize[form.course.value];
+  $("sDur").textContent = dur + " min";
+  $("sCount").textContent = questions.length;
+  $("sPoints").textContent = questions.reduce((s, q) => s + (Number(q.points) || 0), 0);
+  const start = form.start.value ? new Date(form.start.value) : null;
+  $("sStart").textContent = start ? fmt(start) : "Not set";
+  $("sEnd").textContent = start && dur ? fmt(new Date(start.getTime() + dur * 60000)) : "—";
+  $("sPicked").innerHTML = questions.map((q) => `<li>${esc(q.title)} (${q.points})</li>`).join("");
+}
+form.addEventListener("input", renderSummary);
+
+function openEditor(q) {
+  editingId = q ? q.id : null;
+  draft = q ? JSON.parse(JSON.stringify(q)) : newQuestion();
+  $("qPageTitle").textContent = q ? "Edit Question" : "Add Question";
+  renderEditor();
+  location.hash = "question";
+}
+$("addQ").addEventListener("click", () => openEditor(null));
+$("importBtn").addEventListener("click", () => toast("Question bank import will be connected later"));
+$("qRows").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "add") return openEditor(null);
+  const i = questions.findIndex((q) => q.id === Number(b.closest(".qrow").dataset.id));
+  if (b.dataset.act === "edit") return openEditor(questions[i]);
+  if (b.dataset.act === "del" && confirm("Delete this question?")) questions.splice(i, 1);
+  if (b.dataset.act === "up" && i > 0) [questions[i - 1], questions[i]] = [questions[i], questions[i - 1]];
+  if (b.dataset.act === "down" && i < questions.length - 1) [questions[i + 1], questions[i]] = [questions[i], questions[i + 1]];
+  renderRows();
+});
+
+/* ================= PAGE 2: question editor ================= */
+function testRow(t, i) {
+  return `<div class="test" data-t="${i}">
+    <textarea rows="2" data-tf="input" placeholder="Input" aria-label="Test input">${esc(t.input)}</textarea>
+    <textarea rows="2" data-tf="output" placeholder="Expected output" aria-label="Expected output">${esc(t.output)}</textarea>
+    <select data-tf="hidden" aria-label="Visibility"><option value="0" ${t.hidden ? "" : "selected"}>Visible</option><option value="1" ${t.hidden ? "selected" : ""}>Hidden</option></select>
+    <button type="button" class="btn small danger" data-act="delTest" aria-label="Remove test case">✕</button>
+  </div>`;
+}
+function renderEditor() {
+  const q = draft, L = LANGS[q.lang];
+  $("qForm").innerHTML = `
+    <div class="qtop">
+      <div>
+        <input class="titlein" data-f="title" value="${esc(q.title)}" placeholder="Question title" aria-label="Question title" maxlength="100">
+        <input class="topicin" data-f="topic" value="${esc(q.topic)}" placeholder="Topic, e.g. Data Structures &amp; Space-Time Tradeoffs" aria-label="Topic">
+      </div>
+      <label class="pointsbox">Points: <input type="number" data-f="points" min="1" max="100" value="${q.points}"></label>
+    </div>
+
+    <div>
+      <div class="block-head"><span>Problem statement <span class="hint">(Markdown: **bold**, \`code\`)</span></span>
+        <span class="toggle"><button type="button" class="btn small ${q.split ? "" : "on"}" data-act="edit">Edit</button><button type="button" class="btn small ${q.split ? "on" : ""}" data-act="split">Split preview</button></span>
+      </div>
+      <div class="stmt ${q.split ? "split" : ""}">
+        <textarea data-f="body" rows="7" placeholder="Describe the task, the input and output format, and any constraints." aria-label="Problem statement">${esc(q.body)}</textarea>
+        <div class="preview" id="preview">${md(q.body)}</div>
+      </div>
+    </div>
+
+    <div class="limits">
+      <div class="limit"><span>⏱ CPU time limit</span><span class="num"><input type="number" data-f="cpu" min="100" max="20000" step="100" value="${q.cpu}" aria-label="CPU time limit in ms"><span class="unit">ms</span></span></div>
+      <div class="limit"><span>▤ Memory allocation</span><span class="num"><input type="number" data-f="mem" min="16" max="2048" step="16" value="${q.mem}" aria-label="Memory in MB"><span class="unit">MB</span></span></div>
+    </div>
+
+    <div>
+      <div class="block-head"><span>&lt;/&gt; Starter code boilerplate</span>
+        <select data-f="lang" aria-label="Language">${Object.keys(LANGS).map((k) => `<option value="${k}" ${k === q.lang ? "selected" : ""}>${LANGS[k].label}</option>`).join("")}</select>
+      </div>
+      <div class="code">
+        <div class="bar"><span>${L.file}</span><span>Pre-populated in candidate terminal</span></div>
+        <textarea data-f="starter" rows="10" spellcheck="false" aria-label="Starter code">${esc(q.starter)}</textarea>
+      </div>
+    </div>
+
+    <div>
+      <div class="block-head"><span>Test cases <span class="hint">(visible ones are shown to students; hidden ones are only for grading)</span></span></div>
+      <div class="tests">${q.tests.map(testRow).join("")}</div>
+      <button type="button" class="btn small" data-act="addTest" style="margin-top:8px">+ Add test case</button>
+    </div>
+
+    <p class="error" id="editorErr" role="alert"></p>
+    <div class="editor-foot">
+      <button type="button" class="btn" data-act="cancel">Cancel</button>
+      <button type="submit" class="btn primary">${editingId ? "Save changes" : "Save question"}</button>
+    </div>`;
+}
+$("qForm").addEventListener("input", (e) => {
+  const f = e.target.dataset.f, tf = e.target.dataset.tf;
+  if (tf) {
+    const t = draft.tests[Number(e.target.closest(".test").dataset.t)];
+    if (tf === "hidden") t.hidden = e.target.value === "1"; else t[tf] = e.target.value;
+  } else if (f === "lang") {
+    const wasDefault = !draft.starter.trim() || draft.starter === LANGS[draft.lang].tpl;
+    draft.lang = e.target.value;
+    if (wasDefault) draft.starter = LANGS[draft.lang].tpl;
+    renderEditor();
+  } else if (f) {
+    draft[f] = ["points", "cpu", "mem"].includes(f) ? Number(e.target.value) : e.target.value;
+    if (f === "body") $("preview").innerHTML = md(draft.body);
+    if (f === "title") e.target.classList.remove("field-err");
+  }
+});
+// Tab key inserts spaces in the starter code editor
+$("qForm").addEventListener("keydown", (e) => {
+  if (e.key === "Tab" && e.target.dataset.f === "starter") {
+    e.preventDefault();
+    e.target.setRangeText("    ", e.target.selectionStart, e.target.selectionEnd, "end");
+    e.target.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});
+$("qForm").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act;
+  if (act === "cancel") return leaveEditor();
+  if (act === "edit") draft.split = false;
+  if (act === "split") draft.split = true;
+  if (act === "addTest") draft.tests.push(blankTest());
+  if (act === "delTest") { draft.tests.splice(Number(b.closest(".test").dataset.t), 1); if (!draft.tests.length) draft.tests.push(blankTest()); }
+  renderEditor();
+});
+$("qForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const p = problems(draft);
+  if (p.length) {
+    $("editorErr").innerHTML = p.map(esc).join("<br>");
+    if (!draft.title.trim()) $("qForm").querySelector('[data-f="title"]').classList.add("field-err");
+    return;
+  }
+  draft.title = draft.title.trim(); draft.topic = draft.topic.trim();
+  draft.tests = goodTests(draft);
+  if (editingId) questions[questions.findIndex((q) => q.id === editingId)] = draft;
+  else questions.push(draft);
+  toast(editingId ? "Question updated" : "Question added");
+  $("qErr").textContent = "";
+  leaveEditor();
+});
+$("backBtn").addEventListener("click", () => {
+  if (!draft || confirm("Leave without saving this question?")) leaveEditor();
+});
+function leaveEditor() { draft = null; editingId = null; location.hash = "create"; }
+
+/* ================= exams (saved in this browser) ================= */
+let exams = [];
+let editingExamId = null;
+try { exams = JSON.parse(localStorage.getItem("codeexam_exams") || "[]"); } catch (err) { exams = []; }
+exams.forEach((x) => x.questions.forEach((q) => { nextId = Math.max(nextId, q.id); }));
+function persist() { try { localStorage.setItem("codeexam_exams", JSON.stringify(exams)); } catch (err) { /* storage unavailable */ } }
+
+function examStatus(e) {
+  if (e.status === "Draft") return "Draft";
+  const s = new Date(e.start).getTime(), end = s + e.duration * 60000, now = Date.now();
+  return now < s ? "Scheduled" : now < end ? "Live" : "Completed";
+}
+function examTable(list) {
+  return `<div class="table-wrap"><table>
+    <thead><tr><th>Exam</th><th>Course</th><th>Starts</th><th>Duration</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>${list.map((e) => { const s = examStatus(e); return `<tr data-id="${e.id}">
+      <td><strong>${esc(e.title)}</strong></td><td>${esc(e.course)}</td>
+      <td>${e.start ? fmt(new Date(e.start)) : "Not set"}</td><td>${e.duration} min</td>
+      <td>${e.questions.length} · ${e.questions.reduce((t, q) => t + (Number(q.points) || 0), 0)} pts</td>
+      <td><span class="pill ${s}">${s}</span></td>
+      <td><button type="button" class="btn small" data-act="edit">Edit</button><button type="button" class="btn small danger" data-act="del">Delete</button></td>
+    </tr>`; }).join("")}</tbody></table></div>`;
+}
+const emptyExams = `<div class="empty" style="margin-top:12px"><p>You haven't created any exams yet.</p><button type="button" class="btn primary" data-act="new">+ Create your first exam</button></div>`;
+
+function renderDashboard() {
+  $("today").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const st = exams.map(examStatus);
+  $("stTotal").textContent = exams.length;
+  $("stUpcoming").textContent = st.filter((s) => s === "Scheduled").length;
+  $("stLive").textContent = st.filter((s) => s === "Live").length;
+  $("stDraft").textContent = st.filter((s) => s === "Draft").length;
+  $("examList").innerHTML = exams.length
+    ? examTable(exams)
+    : emptyExams;
+}
+function startNewExam() {
+  const inForm = !$("examView").hidden || !$("questionView").hidden;
+  if (inForm && (form.title.value.trim() || questions.length) && !confirm("Start a new exam? What you typed so far will be cleared.")) return;
+  draft = null; resetAll(); editingExamId = null; location.hash = "create";
+  if (location.hash === "#create") route();
+}
+function openExam(e) {
+  resetAll();
+  editingExamId = e.id;
+  form.title.value = e.title; form.course.value = e.course; form.duration.value = e.duration;
+  form.start.value = e.start; form.warn.value = String(e.warnAfter); form.notes.value = e.notes;
+  questions = JSON.parse(JSON.stringify(e.questions));
+  location.hash = "create";
+  route();
+}
+function onExamTableClick(ev) {
+  const b = ev.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "new") return startNewExam();
+  const ex = exams.find((x) => x.id === Number(b.closest("tr").dataset.id));
+  if (b.dataset.act === "edit") return openExam(ex);
+  if (b.dataset.act === "del" && confirm("Delete this exam?")) { exams = exams.filter((x) => x !== ex); persist(); toast("Exam deleted"); route(); }
+}
+$("examList").addEventListener("click", onExamTableClick);
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
+$("newExamBtn").addEventListener("click", startNewExam);
+$("sideCreate").addEventListener("click", startNewExam);
+$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("toDash").addEventListener("click", () => {
+  if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
+  location.hash = "dashboard";
+});
+
+/* ================= routing between the pages ================= */
+const VIEWS = { dashboard: "dashView", create: "examView", question: "questionView" };
+function route() {
+  let view = location.hash.slice(1) || "dashboard";
+  if (view === "question" && !draft) { location.replace("#create"); return; }
+  if (!VIEWS[view]) view = "dashboard";
+  ["dashView", "examView", "questionView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
+  document.querySelectorAll(".sidebar a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
+  $("sideCreate").classList.toggle("active", view === "create" || view === "question");
+  $("sidebar").classList.remove("open");
+  if (view === "dashboard") renderDashboard();
+  if (view === "create") { renderRows(); $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam"; }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ================= submit exam ================= */
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const status = e.submitter.dataset.status;
+  ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
+  form.title.classList.remove("field-err");
+  let ok = true;
+
+  if (!form.title.value.trim()) {
+    $("titleErr").textContent = "Enter a title so you can find this exam later.";
+    form.title.classList.add("field-err"); ok = false;
+  }
+  if (status === "Scheduled") {
+    const dur = Number(form.duration.value);
+    if (!form.start.value) { $("timeErr").textContent = "Choose a start date and time to schedule the exam."; ok = false; }
+    else if (new Date(form.start.value) <= new Date()) { $("timeErr").textContent = "The start time must be in the future."; ok = false; }
+    else if (!dur || dur < 5 || dur > 300) { $("timeErr").textContent = "Duration must be between 5 and 300 minutes."; ok = false; }
+    if (!questions.length) { $("qErr").textContent = "Add at least one question to schedule the exam, or save it as a draft."; ok = false; }
+  }
+  if (!ok) { (document.querySelector(".error:not(:empty)") || form).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+
+  const exam = {
+    id: editingExamId || Date.now(), title: form.title.value.trim(), course: form.course.value,
+    start: form.start.value, duration: Number(form.duration.value),
+    status, warnAfter: Number(form.warn.value), notes: form.notes.value.trim(),
+    questions: JSON.parse(JSON.stringify(questions))
+  };
+  // TODO: also send `exam` to your server here.
+  console.log("Exam saved:", exam);
+  const at = exams.findIndex((x) => x.id === exam.id);
+  if (at >= 0) exams[at] = exam; else exams.unshift(exam);
+  persist();
+  toast(status === "Draft" ? "Draft saved" : at >= 0 ? "Exam updated" : "Exam scheduled");
+  resetAll();
+  location.hash = "dashboard";
+});
+function resetAll() {
+  form.reset();
+  ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
+  questions = [];
+  editingExamId = null;
+  renderRows();
+}
+$("cancelBtn").addEventListener("click", resetAll);
+
+route();
