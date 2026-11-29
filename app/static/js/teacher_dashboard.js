@@ -3,6 +3,50 @@ const form = $("examForm");
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); }
 
+/* ---------- server helpers (US-02 exams, US-04 questions) ---------- */
+function csrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.content : (form.csrf_token ? form.csrf_token.value : "");
+}
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      "Accept": "application/json",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      "X-CSRFToken": csrfToken(),
+      ...(options.headers || {})
+    }
+  });
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (response.status === 401) { location.href = "/login?next=/teacher/dashboard"; throw new Error("Please log in again."); }
+  if (!response.ok) throw new Error((data && data.message) || "The server could not save this.");
+  return data;
+}
+function questionBody(q) {
+  return {
+    title: q.title,
+    statement: q.body,
+    starter_code: q.starter,
+    points: Number(q.points),
+    cpu_limit: Math.max(0.01, Number(q.cpu) / 1000),   // UI is ms, the API is seconds
+    memory_limit: Math.max(1, Math.round(Number(q.mem) * 1024))   // UI is MB, the API is KiB
+  };
+}
+function applyServerQuestion(q, data) {
+  q.id = data.id;
+  q.server = true;
+  q.title = data.title;
+  q.body = data.statement;
+  q.starter = data.starter_code;
+  q.points = Number(data.points);
+  q.cpu = Math.round(Number(data.cpu_limit) * 1000);
+  q.mem = Math.round(Number(data.memory_limit) / 1024);
+  nextId = Math.max(nextId, q.id);
+  return q;
+}
+
 const sectionSize = { "CS200-A": 15, "CS200-B": 15 };
 const LANGS = {
   "Python": { label: "Python 3.12", file: "solution.py", tpl: "def solve():\n    # TODO: write your solution\n    pass\n" },
@@ -83,12 +127,25 @@ function openEditor(q) {
 }
 $("addQ").addEventListener("click", () => openEditor(null));
 $("importBtn").addEventListener("click", () => toast("Question bank import will be connected later"));
-$("qRows").addEventListener("click", (e) => {
+$("qRows").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "add") return openEditor(null);
   const i = questions.findIndex((q) => q.id === Number(b.closest(".qrow").dataset.id));
   if (b.dataset.act === "edit") return openEditor(questions[i]);
-  if (b.dataset.act === "del" && confirm("Delete this question?")) questions.splice(i, 1);
+  if (b.dataset.act === "del" && confirm("Delete this question?")) {
+    const q = questions[i];
+    if (editingExamId && q.server) {
+      b.disabled = true;
+      try {
+        await api(`/api/questions/${q.id}`, { method: "DELETE" });
+      } catch (err) {
+        toast(err.message || "Could not delete the question.");
+        b.disabled = false;
+        return;
+      }
+    }
+    questions.splice(i, 1);
+  }
   if (b.dataset.act === "up" && i > 0) [questions[i - 1], questions[i]] = [questions[i], questions[i - 1]];
   if (b.dataset.act === "down" && i < questions.length - 1) [questions[i + 1], questions[i]] = [questions[i], questions[i + 1]];
   renderRows();
@@ -185,7 +242,7 @@ $("qForm").addEventListener("click", (e) => {
   if (act === "delTest") { draft.tests.splice(Number(b.closest(".test").dataset.t), 1); if (!draft.tests.length) draft.tests.push(blankTest()); }
   renderEditor();
 });
-$("qForm").addEventListener("submit", (e) => {
+$("qForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const p = problems(draft);
   if (p.length) {
@@ -195,8 +252,33 @@ $("qForm").addEventListener("submit", (e) => {
   }
   draft.title = draft.title.trim(); draft.topic = draft.topic.trim();
   draft.tests = goodTests(draft);
-  if (editingId) questions[questions.findIndex((q) => q.id === editingId)] = draft;
-  else questions.push(draft);
+
+  // Save the question on the server when its exam already exists (US-04).
+  // Before the exam is saved, questions stay local and are uploaded with it.
+  if (editingExamId) {
+    const button = e.submitter;
+    if (button) button.disabled = true;
+    $("editorErr").textContent = "";
+    try {
+      const data = editingId && draft.server
+        ? await api(`/api/questions/${draft.id}`, { method: "PATCH", body: JSON.stringify(questionBody(draft)) })
+        : await api(`/api/exams/${editingExamId}/questions`, { method: "POST", body: JSON.stringify(questionBody(draft)) });
+      applyServerQuestion(draft, data);
+    } catch (err) {
+      $("editorErr").textContent = err.message || "Could not save the question.";
+      if (button) button.disabled = false;
+      return;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  if (editingId) {
+    const at = questions.findIndex((q) => q.id === editingId);
+    if (at >= 0) questions[at] = draft; else questions.push(draft);
+  } else {
+    questions.push(draft);
+  }
   toast(editingId ? "Question updated" : "Question added");
   $("qErr").textContent = "";
   leaveEditor();
@@ -321,6 +403,7 @@ form.addEventListener("submit", async (e) => {
   // New exams are created on the server (US-02). Questions and test cases are
   // saved separately by US-04/US-05. Editing an existing exam still updates the
   // local copy only until US-06 adds an update endpoint.
+  let warning = "";
   if (!editingExamId) {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const payload = {
@@ -350,6 +433,20 @@ form.addEventListener("submit", async (e) => {
       if (!response.ok) { toast(data.message || "Could not save the exam. Check the details and try again."); return; }
       exam.id = data.id;
       exam.status = data.status === "draft" ? "Draft" : status;
+
+      // Upload the questions that were written before the exam had an id (US-04).
+      const failed = [];
+      for (const q of exam.questions) {
+        if (q.server) continue;
+        try {
+          const saved = await api(`/api/exams/${exam.id}/questions`,
+                                  { method: "POST", body: JSON.stringify(questionBody(q)) });
+          applyServerQuestion(q, saved);
+        } catch (err) {
+          failed.push(q.title || "Untitled question");
+        }
+      }
+      if (failed.length) warning = `Exam saved, but ${failed.length} question(s) could not be saved: ${failed.join(", ")}`;
     } catch (err) {
       toast("Could not reach the server. The exam was not saved.");
       return;
@@ -361,7 +458,7 @@ form.addEventListener("submit", async (e) => {
   const at = exams.findIndex((x) => x.id === exam.id);
   if (at >= 0) exams[at] = exam; else exams.unshift(exam);
   persist();
-  toast(exam.status === "Draft" ? "Draft saved" : at >= 0 ? "Exam updated" : "Exam scheduled");
+  toast(warning || (exam.status === "Draft" ? "Draft saved" : at >= 0 ? "Exam updated" : "Exam scheduled"));
   resetAll();
   location.hash = "dashboard";
 });

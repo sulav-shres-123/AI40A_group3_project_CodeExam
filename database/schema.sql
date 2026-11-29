@@ -25,3 +25,21 @@ CREATE TABLE exams (
     CONSTRAINT fk_exams_teacher FOREIGN KEY (teacher_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_exams_status CHECK (status IN ('draft', 'published', 'closed', 'archived'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE questions (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    exam_id       INT NULL,
+    position      INT NOT NULL,
+    title         VARCHAR(255) NOT NULL,
+    statement     TEXT NOT NULL,
+    starter_code  TEXT NOT NULL,
+    points        DECIMAL(8, 2) NOT NULL,
+    cpu_limit     DECIMAL(8, 2) NOT NULL,
+    memory_limit  INT NOT NULL,
+    author_id     INT NULL,
+    source        VARCHAR(20) NOT NULL,
+    approved_at   DATETIME NULL,
+    CONSTRAINT fk_questions_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
+    CONSTRAINT fk_questions_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
