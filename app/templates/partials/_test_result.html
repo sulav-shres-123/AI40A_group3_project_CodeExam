@@ -1,0 +1,30 @@
+{# One test result from the sandbox (US-21). Reused later by Run (US-15) and Submission review (US-23).
+   Needs:     result       a TestRunResult (status, stdout, stderr, time_ms, memory_kb)
+   Optional:  title        e.g. "Sample test 1"
+              show_output  set to false for HIDDEN tests shown to students: they may only see the status
+   Everything here is auto-escaped by Jinja, so student output can never inject HTML. #}
+{% set status_class = result.status|lower|replace(" ", "-") %}
+<article class="test-result" aria-label="Test result: {{ result.status }}">
+  <header class="test-result-head">
+    <span class="status-badge status-{{ status_class }}">{{ result.status }}</span>
+    {% if title %}<span class="test-result-title">{{ title }}</span>{% endif %}
+    <span class="test-result-meta">
+      {{ result.time_ms if result.time_ms is not none else "–" }} ms
+      · {{ result.memory_kb if result.memory_kb is not none else "–" }} KB
+    </span>
+  </header>
+  {% if show_output is not defined or show_output %}
+  <div class="test-result-io">
+    <div>
+      <h3>Output (stdout)</h3>
+      <pre class="io">{{ result.stdout or "(empty)" }}</pre>
+    </div>
+    {% if result.stderr %}
+    <div>
+      <h3>Errors (stderr)</h3>
+      <pre class="io io-error">{{ result.stderr }}</pre>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</article>

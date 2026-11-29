@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Sandbox check · CodeExam{% endblock %}
+
+{% block content %}
+<section class="card sandbox-intro">
+  <h1>Sandbox check</h1>
+  <p class="muted">
+    Run a Python program in the Judge0 sandbox to check it is set up safely. For admins and testers only.
+    Student code is never run from a page like this: it is queued and graded in the background.
+  </p>
+  {% if judge0_alive %}
+    <p class="judge0-state judge0-ok">● Judge0 is running at {{ judge0_url }}</p>
+  {% else %}
+    <p class="judge0-state judge0-down">● Judge0 is not reachable at {{ judge0_url }}.
+      Start it with <code>cd judge0</code> then <code>docker compose up -d</code>.</p>
+  {% endif %}
+  <p class="muted">
+    Limits per run: {{ limits.cpu_time_s }} s CPU · {{ limits.wall_time_s }} s wall time ·
+    {{ (limits.memory_kb / 1000)|round|int }} MB memory · {{ limits.max_processes }} processes · network off
+  </p>
+</section>
+
+<section class="card sandbox-form">
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="preset">Try an example</label>
+    <select id="preset" aria-describedby="preset-hint">
+      <option value="">Choose an example…</option>
+      <option value="hello">Adds two numbers (should be Accepted)</option>
+      <option value="wrong">Wrong answer</option>
+      <option value="loop">Infinite loop (should hit the Time Limit)</option>
+      <option value="sleep">Sleeps forever (wall-time limit)</option>
+      <option value="fork">Fork bomb (must be stopped)</option>
+      <option value="network">Tries the internet (must fail)</option>
+      <option value="memory">Uses 512 MB (Memory Limit)</option>
+      <option value="syntax">Syntax error (Compile Error)</option>
+      <option value="crash">Division by zero (Runtime Error)</option>
+      <option value="files">Reads a server file (must not see ours)</option>
+    </select>
+    <p class="muted" id="preset-hint">Fills in the boxes below. You can still edit them.</p>
+
+    <label for="code">Python code</label>
+    <textarea id="code" name="code" rows="12" spellcheck="false" class="code-input" required>{{ form.code }}</textarea>
+
+    <div class="sandbox-row">
+      <div>
+        <label for="stdin">Input (stdin)</label>
+        <textarea id="stdin" name="stdin" rows="4" spellcheck="false" class="code-input">{{ form.stdin }}</textarea>
+      </div>
+      <div>
+        <label for="expected">Expected output <span class="muted">(optional)</span></label>
+        <textarea id="expected" name="expected" rows="4" spellcheck="false" class="code-input">{{ form.expected }}</textarea>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Run in sandbox</button>
+  </form>
+</section>
+
+<div aria-live="polite">
+  {% if error %}<p class="form-error sandbox-error" role="alert">{{ error }}</p>{% endif %}
+  {% if result %}
+    {% with title = "Your program" %}{% include "partials/_test_result.html" %}{% endwith %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/sandbox_check.js') }}"></script>{% endblock %}
