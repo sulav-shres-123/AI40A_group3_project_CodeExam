@@ -291,7 +291,7 @@ function route() {
 window.addEventListener("hashchange", route);
 
 /* ================= submit exam ================= */
-form.addEventListener("submit", (e) => {
+form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const status = e.submitter.dataset.status;
   ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
@@ -312,17 +312,56 @@ form.addEventListener("submit", (e) => {
   if (!ok) { (document.querySelector(".error:not(:empty)") || form).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
 
   const exam = {
-    id: editingExamId || Date.now(), title: form.title.value.trim(), course: form.course.value,
+    id: editingExamId || null, title: form.title.value.trim(), course: form.course.value,
     start: form.start.value, duration: Number(form.duration.value),
     status, warnAfter: Number(form.warn.value), notes: form.notes.value.trim(),
     questions: JSON.parse(JSON.stringify(questions))
   };
-  // TODO: also send `exam` to your server here.
-  console.log("Exam saved:", exam);
+
+  // New exams are created on the server (US-02). Questions and test cases are
+  // saved separately by US-04/US-05. Editing an existing exam still updates the
+  // local copy only until US-06 adds an update endpoint.
+  if (!editingExamId) {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const payload = {
+      title: exam.title,
+      duration_minutes: exam.duration,
+      language: (questions[0] && questions[0].lang) || "Python",
+      opens_at: exam.start ? new Date(exam.start).toISOString() : null,
+      closes_at: exam.start
+        ? new Date(new Date(exam.start).getTime() + exam.duration * 60000).toISOString()
+        : null
+    };
+    const button = e.submitter;
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/exams", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-CSRFToken": csrfMeta ? csrfMeta.content : ""
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) { location.href = "/login?next=/teacher/dashboard"; return; }
+      if (!response.ok) { toast(data.message || "Could not save the exam. Check the details and try again."); return; }
+      exam.id = data.id;
+      exam.status = data.status === "draft" ? "Draft" : status;
+    } catch (err) {
+      toast("Could not reach the server. The exam was not saved.");
+      return;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   const at = exams.findIndex((x) => x.id === exam.id);
   if (at >= 0) exams[at] = exam; else exams.unshift(exam);
   persist();
-  toast(status === "Draft" ? "Draft saved" : at >= 0 ? "Exam updated" : "Exam scheduled");
+  toast(exam.status === "Draft" ? "Draft saved" : at >= 0 ? "Exam updated" : "Exam scheduled");
   resetAll();
   location.hash = "dashboard";
 });
