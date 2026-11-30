@@ -41,6 +41,24 @@ class User(BaseModel):
                 (name.strip(), email.strip().lower(), generate_password_hash(password), role, int(active)))
         return cls.find_by_id(new_id)
 
+    @classmethod
+    def list_all(cls):
+        rows = cls.db().fetch_all("SELECT * FROM users ORDER BY role, name, id")
+        return [cls.from_row(row) for row in rows]
+
+    def set_role(self, role):
+        if role not in self.ROLES:
+            raise ValueError(f"Unknown role: {role}")
+        db = self.db()
+        with db.transaction():
+            db.execute("UPDATE users SET role = %s WHERE id = %s", (role, self.id))
+        self.role = role
+
+    def to_dict(self):
+        """Safe to send to the browser: never includes password_hash."""
+        return {"id": self.id, "name": self.name, "email": self.email,
+                "role": self.role, "active": self.active}
+
     def set_active(self, active):
         db = self.db()
         with db.transaction():

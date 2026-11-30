@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Classes · CodeExam{% endblock %}
+{# Every value is auto-escaped by Jinja. Never add |safe to user text here. #}
+{% block content %}
+<section class="card">
+  <h1>Classes</h1>
+  {% if classes %}
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Section</th><th>Teacher</th><th>Students</th></tr>
+    </thead>
+    <tbody>
+      {% for school_class in classes %}
+      <tr>
+        <td>{{ school_class.id }}</td>
+        <td>{{ school_class.name }}</td>
+        <td>{{ school_class.section }}</td>
+        <td>{{ school_class.teacher_name }}</td>
+        <td>{{ school_class.student_count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No classes yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

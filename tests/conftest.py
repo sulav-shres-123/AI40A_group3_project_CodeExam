@@ -13,6 +13,7 @@ SCHEMA_FILE = Path(__file__).resolve().parent.parent / "database" / "schema.sql"
 
 TEACHER = {"name": "Test Teacher", "email": "teacher@test.local", "password": "teacher-pass-1"}
 STUDENT = {"name": "Test Student", "email": "student@test.local", "password": "student-pass-1"}
+ADMIN = {"name": "Test Admin", "email": "admin@test.local", "password": "admin-pass-1"}
 
 
 def _sql_statements(text):
@@ -50,7 +51,42 @@ def app():
     with app.app_context():
         User.create(TEACHER["name"], TEACHER["email"], TEACHER["password"], "teacher")
         User.create(STUDENT["name"], STUDENT["email"], STUDENT["password"], "student")
+        User.create(ADMIN["name"], ADMIN["email"], ADMIN["password"], "admin")
     yield app
+
+
+@pytest.fixture
+def make_user(app):
+    """Usage in a test:  user_id = make_user("teacher")  -> a new user's id"""
+    count = {"n": 0}
+
+    def do_make(role, active=True):
+        count["n"] += 1
+        email = f"extra{count['n']}-{role}@test.local"
+        with app.app_context():
+            return User.create(f"Extra {role} {count['n']}", email, "extra-pass-1", role,
+                               active=active).id
+    return do_make
+
+
+@pytest.fixture
+def user_id(app):
+    """Usage in a test:  user_id(TEACHER)  -> that test user's id"""
+    def find(person):
+        with app.app_context():
+            return User.find_by_email(person["email"]).id
+    return find
+
+
+@pytest.fixture
+def audit_rows(app):
+    """Usage in a test:  audit_rows()  -> every audit_log row, oldest first"""
+    from app.models.audit_log import AuditLog
+
+    def read():
+        with app.app_context():
+            return [row.to_dict() for row in reversed(AuditLog.list_recent(1000))]
+    return read
 
 
 @pytest.fixture
