@@ -19,6 +19,7 @@ class Database:
             charset="utf8mb4",
             init_command="SET time_zone = '+00:00'",  # all times in UTC
         )
+        self.__depth = 0   # how many transaction() blocks are open right now
 
     def fetch_one(self, sql, params=()):
         with self.__connection.cursor() as cur:
@@ -38,13 +39,22 @@ class Database:
 
     @contextmanager
     def transaction(self):
-        """Everything inside commits together, or rolls back together on an error."""
+        """Everything inside commits together, or rolls back together on an error.
+
+        A transaction() opened inside another one joins it: only the outermost block
+        commits. That lets a change and its audit_log row be saved together.
+        """
+        self.__depth += 1
         try:
             yield self
-            self.__connection.commit()
+            if self.__depth == 1:
+                self.__connection.commit()
         except Exception:
-            self.__connection.rollback()
+            if self.__depth == 1:
+                self.__connection.rollback()
             raise
+        finally:
+            self.__depth -= 1
 
     def close(self):
         self.__connection.rollback()   # throw away anything that was never committed

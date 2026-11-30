@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Users · CodeExam{% endblock %}
+{# Every value is auto-escaped by Jinja. Never add |safe to user text here. #}
+{% block content %}
+<section class="card">
+  <h1>Users</h1>
+  {% if users %}
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Active</th></tr>
+    </thead>
+    <tbody>
+      {% for user in users %}
+      <tr>
+        <td>{{ user.id }}</td>
+        <td>{{ user.name }}</td>
+        <td>{{ user.email }}</td>
+        <td>{{ user.role }}</td>
+        <td>{{ "Yes" if user.active else "No" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No users yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

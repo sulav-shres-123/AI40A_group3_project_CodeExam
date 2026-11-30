@@ -30,6 +30,9 @@ def create_app(test_config=None):
 
 
 def _register_routes(app):
+    from app.routes.admin_routes import AdminRoutes
+    from app.routes.api.admin_api_routes import AdminApiRoutes
+    from app.routes.api.class_api_routes import ClassApiRoutes
     from app.routes.api.exam_api_routes import ExamApiRoutes
     from app.routes.api.question_api_routes import QuestionApiRoutes
     from app.routes.auth_routes import AuthRoutes
@@ -38,8 +41,8 @@ def _register_routes(app):
     from app.routes.teacher_routes import TeacherRoutes
 
     # Add one line per routes class as stories are built.
-    for routes in (AuthRoutes(), MainRoutes(), TeacherRoutes(), StudentRoutes(),
-                   ExamApiRoutes(), QuestionApiRoutes()):
+    for routes in (AuthRoutes(), MainRoutes(), TeacherRoutes(), StudentRoutes(), AdminRoutes(),
+                   ExamApiRoutes(), QuestionApiRoutes(), AdminApiRoutes(), ClassApiRoutes()):
         app.register_blueprint(routes.register())
 
 
