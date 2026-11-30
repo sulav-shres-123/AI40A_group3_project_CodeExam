@@ -1,0 +1,17 @@
+"""JSON routes for exams (US-02)."""
+from flask import Blueprint
+
+from app.auth import role_required
+from app.controllers.api.exam_api import ExamApiController
+
+
+class ExamApiRoutes:
+    def __init__(self):
+        self.bp = Blueprint("exam_api", __name__, url_prefix="/api")
+        self.controller = ExamApiController()
+
+    def register(self):
+        self.bp.add_url_rule("/exams", "create_exam",
+                             role_required("teacher")(self.controller.create),
+                             methods=["POST"])
+        return self.bp

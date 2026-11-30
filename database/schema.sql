@@ -1,0 +1,57 @@
+-- CodeExam schema. Every table is created here.
+-- Load into an EMPTY database (see SKELETON_SETUP.md). Later changes go in database/patches/.
+-- The rest of the tables are added by the stories that need them, once the team has
+-- chosen between the README section 10 schema and the proposal's ERD.
+
+CREATE TABLE users (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    name          VARCHAR(120) NOT NULL,
+    email         VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role          ENUM('student', 'teacher', 'admin') NOT NULL,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE exams (
+    id               INT AUTO_INCREMENT PRIMARY KEY,
+    title            VARCHAR(255) NOT NULL,
+    teacher_id       INT NOT NULL,
+    duration_minutes INT NOT NULL,
+    opens_at         DATETIME NULL,
+    closes_at        DATETIME NULL,
+    language         VARCHAR(50) NOT NULL,
+    status           VARCHAR(20) NOT NULL,
+    CONSTRAINT fk_exams_teacher FOREIGN KEY (teacher_id) REFERENCES users (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_exams_status CHECK (status IN ('draft', 'published', 'closed', 'archived'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE questions (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    exam_id       INT NULL,
+    position      INT NOT NULL,
+    title         VARCHAR(255) NOT NULL,
+    statement     TEXT NOT NULL,
+    starter_code  TEXT NOT NULL,
+    points        DECIMAL(8, 2) NOT NULL,
+    cpu_limit     DECIMAL(8, 2) NOT NULL,
+    memory_limit  INT NOT NULL,
+    author_id     INT NULL,
+    source        VARCHAR(20) NOT NULL,
+    approved_at   DATETIME NULL,
+    CONSTRAINT fk_questions_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
+    CONSTRAINT fk_questions_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE test_cases (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    question_id     INT NOT NULL,
+    stdin           TEXT NOT NULL,
+    expected_stdout TEXT NOT NULL,
+    is_hidden       TINYINT(1) NOT NULL,
+    weight          DECIMAL(8, 2) NOT NULL,
+    position        INT NOT NULL,
+    CONSTRAINT fk_test_cases_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
