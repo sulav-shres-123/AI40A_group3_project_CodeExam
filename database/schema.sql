@@ -44,6 +44,18 @@ CREATE TABLE questions (
     CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE test_cases (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    question_id     INT NOT NULL,
+    stdin           TEXT NOT NULL,
+    expected_stdout TEXT NOT NULL,
+    is_hidden       TINYINT(1) NOT NULL,
+    weight          DECIMAL(8, 2) NOT NULL,
+    position        INT NOT NULL,
+    CONSTRAINT fk_test_cases_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- US-29: classes, class membership and the audit log (also in database/patches/2026-11-30_classes.sql)
 CREATE TABLE classes (
     id         INT AUTO_INCREMENT PRIMARY KEY,
