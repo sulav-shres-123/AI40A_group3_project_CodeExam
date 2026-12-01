@@ -50,6 +50,30 @@ class Exam(BaseModel):
                 (title, teacher_id, duration_minutes, opens_at, closes_at, language, status))
         return cls.find_by_id(new_id)
 
+    def has_started(self):
+        """True once any student has started this exam. After that, only archiving is allowed."""
+        # US-18: also check submissions
+        return self.db().fetch_one(
+            "SELECT 1 AS found FROM exam_sessions WHERE exam_id = %s LIMIT 1",
+            (self.id,)) is not None
+
+    def class_ids(self):
+        """Ids of the classes this exam is assigned to."""
+        rows = self.db().fetch_all(
+            "SELECT class_id FROM exam_classes WHERE exam_id = %s ORDER BY class_id", (self.id,))
+        return [row["class_id"] for row in rows]
+
+    def is_assigned_to_student(self, student_id):
+        """True if the student is in at least one class assigned to this exam."""
+        return self.db().fetch_one(
+            """
+            SELECT 1 AS found
+            FROM exam_classes ec
+            JOIN class_students cs ON cs.class_id = ec.class_id
+            WHERE ec.exam_id = %s AND cs.student_id = %s
+            LIMIT 1
+            """, (self.id, student_id)) is not None
+
     def is_owned_by(self, user):
         """Teachers may only touch their own exams; admins may touch any."""
         return user is not None and (user.role == "admin" or self.teacher_id == user.id)

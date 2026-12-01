@@ -15,6 +15,7 @@ from app.models.user import User
 
 MAX_NAME = 120
 MAX_SECTION = 40
+HAS_EXAMS = "This class has exams assigned."
 
 
 def _find_class(class_id):
@@ -99,11 +100,16 @@ class ClassApiController:
         school_class, failure = _find_class(class_id)
         if failure:
             return failure
-        # TODO(US-08): refuse if exam_classes has rows
-        with get_db().transaction():
-            SchoolClass.delete(school_class.id)
-            AuditLog.write(g.user.id, "class.deleted", "class", school_class.id,
-                           {"name": school_class.name, "section": school_class.section})
+        if school_class.has_exams():
+            return error(HAS_EXAMS, status=409)
+        try:
+            with get_db().transaction():
+                SchoolClass.delete(school_class.id)
+                AuditLog.write(g.user.id, "class.deleted", "class", school_class.id,
+                               {"name": school_class.name, "section": school_class.section})
+        except pymysql.err.IntegrityError:
+            # An exam was assigned between the check and the delete (exam_classes is RESTRICT).
+            return error(HAS_EXAMS, status=409)
         return "", 204
 
     def add_student(self, class_id):
