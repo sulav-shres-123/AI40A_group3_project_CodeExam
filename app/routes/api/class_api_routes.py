@@ -26,4 +26,6 @@ class ClassApiRoutes:
         self.bp.add_url_rule("/classes/<int:class_id>/students/<int:student_id>",
                              "remove_student", admin_required(c.remove_student),
                              methods=["DELETE"])
+        self.bp.add_url_rule("/classes/<int:class_id>/students/<int:student_id>/move",
+                             "move_student", admin_required(c.move_student), methods=["POST"])
         return self.bp

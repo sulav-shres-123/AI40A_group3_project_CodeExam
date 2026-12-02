@@ -19,6 +19,28 @@ def _wants_json():
     return request.path.startswith("/api/")
 
 
+# What a user with a temporary password may still open (US-11): the page to set their own
+# password, logout, login (so someone else can sign in on this browser) and static files.
+PASSWORD_CHANGE_ALLOWED = {"auth.change_password", "auth.logout", "auth.login", "static"}
+
+
+def require_password_change():
+    """Runs before every request, after load_current_user (registered in create_app).
+
+    A user signed in with a temporary password can't use the app until they set their own:
+    pages redirect to /account/password, and /api/ routes answer 403.
+    """
+    user = g.get("user")
+    if user is None or not user.must_change_password:
+        return None
+    if request.endpoint in PASSWORD_CHANGE_ALLOWED:
+        return None
+    if _wants_json():
+        return jsonify(error="password_change_required",
+                       message="Set your own password before continuing."), 403
+    return redirect(url_for("auth.change_password"))
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
