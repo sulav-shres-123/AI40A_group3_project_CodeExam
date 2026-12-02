@@ -149,3 +149,35 @@ class ClassApiController:
             AuditLog.write(g.user.id, "class.student_removed", "class", school_class.id,
                            {"student_id": student_id})
         return "", 204
+
+    def move_student(self, class_id, student_id):
+        """Move a student from this class to another in one step (US-29, added 1 Dec)."""
+        from_class, failure = _find_class(class_id)
+        if failure:
+            return failure
+        if not from_class.has_student(student_id):
+            return error("That student is not in this class.", status=404)
+
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return error("Send a JSON object.")
+        errors = {}
+        to_class_id = _read_user_id(data, "to_class_id", errors)
+        if errors:
+            return error("Please fix the highlighted fields.", fields=errors)
+        if to_class_id == from_class.id:
+            message = "Choose a different class."
+            return error(message, fields={"to_class_id": message})
+        to_class = SchoolClass.find_by_id(to_class_id)
+        if to_class is None:
+            return error("Class not found.", status=404)
+
+        with get_db().transaction():
+            from_class.remove_student(student_id)
+            to_class.add_student(student_id)      # no duplicate if already there
+            AuditLog.write(g.user.id, "class.student_moved", "class", to_class.id,
+                           {"student_id": student_id, "from": from_class.id, "to": to_class.id})
+
+        body = SchoolClass.find_by_id(to_class.id).to_dict()
+        body["students"] = to_class.students()
+        return jsonify(body)

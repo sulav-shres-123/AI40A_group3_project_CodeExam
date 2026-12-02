@@ -10,6 +10,8 @@ CREATE TABLE users (
     password_hash VARCHAR(255) NOT NULL,
     role          ENUM('student', 'teacher', 'admin') NOT NULL,
     active        TINYINT(1) NOT NULL DEFAULT 1,
+    -- 1 = signed in with a temporary password and must set their own first (US-11, added 2 Dec)
+    must_change_password TINYINT(1) NOT NULL DEFAULT 0,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
