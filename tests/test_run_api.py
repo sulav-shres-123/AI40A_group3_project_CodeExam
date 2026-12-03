@@ -84,6 +84,30 @@ def test_wrong_answer_status_is_passed_through(client, login, monkeypatch):
     assert response.get_json()["status"] == "Wrong Answer"
 
 
+def test_stdin_is_forwarded_to_the_sandbox(client, login, monkeypatch):
+    login(STUDENT)
+    seen = {}
+
+    def fake_run(code, tests, **kwargs):
+        seen["stdin"] = tests[0].stdin
+        return [TestRunResult(tests[0].id, "Accepted", "9\n", "", 12, 9000, "tok")]
+
+    monkeypatch.setattr(run_api, "run_tests", fake_run)
+    response = client.post("/api/student/run",
+                           json={"code": "print(int(a) + int(b))", "stdin": "4 5\n"})
+
+    assert response.status_code == 200
+    assert seen["stdin"] == "4 5\n"
+
+
+def test_oversized_stdin_is_rejected(client, login):
+    login(STUDENT)
+    response = client.post("/api/student/run",
+                           json={"code": "print(1)", "stdin": "x" * 20001})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "validation"
+
+
 # ---------- sandbox failures ----------
 
 def test_sandbox_down_is_a_friendly_error(client, login, monkeypatch):

@@ -222,22 +222,29 @@
                   autocapitalize="off" wrap="off" aria-label="Solution code"></textarea>
       </div>
 
+      <!-- stdin for input()-based programs; sent to Judge0 with the code. -->
+      <div class="stdin-pane">
+        <label class="stdin-label" for="stdinInput">{{ icon("terminal") }} Input (stdin)</label>
+        <textarea id="stdinInput" class="stdin-input" spellcheck="false"
+                  placeholder="Type the input your program reads with input() — one line per call"></textarea>
+      </div>
+
       <div class="console" id="console">
         <div class="console-tabs">
           <div class="console-tablist" role="tablist" aria-label="Test output">
             <button type="button" class="console-tab is-active" id="resultsTab" role="tab"
                     aria-selected="true" aria-controls="resultsPanel">
-              {{ icon("check-box") }} Sample tests (4)
-              <span class="count" id="passCount">3/4</span>
+              {{ icon("check-box") }} Result
+              <span class="count" id="passCount">–</span>
             </button>
             <button type="button" class="console-tab" id="consoleTab" role="tab"
                     aria-selected="false" aria-controls="consolePanel">
-              {{ icon("terminal") }} Console / stderr
+              {{ icon("terminal") }} Console
             </button>
           </div>
 
           <div class="console-meta">
-            <span id="runtimeMeta">Runtime: 42 ms · 12.4 MB</span>
+            <span id="runtimeMeta">Runtime: –</span>
             <button type="button" class="btn btn-quiet btn-xs" id="collapseConsole" aria-expanded="true">
               {{ icon("chevron-down") }} <span>Collapse</span>
             </button>
@@ -246,34 +253,11 @@
 
         <div class="console-body" id="consoleBody">
           <div class="results" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab">
-            <div class="result-card" data-test="test_empty">
-              <div><span class="result-name"><span class="mark pass">✓</span> test_empty</span><span class="result-time">(0.04 s)</span></div>
-              <span class="pill pill-green">Pass</span>
-            </div>
-            <div class="result-card" data-test="test_single">
-              <div><span class="result-name"><span class="mark pass">✓</span> test_single</span><span class="result-time">(0.05 s)</span></div>
-              <span class="pill pill-green">Pass</span>
-            </div>
-            <div class="result-card" data-test="test_three">
-              <div><span class="result-name"><span class="mark pass">✓</span> test_three</span><span class="result-time">(0.04 s)</span></div>
-              <span class="pill pill-green">Pass</span>
-            </div>
-            <div class="result-card is-fail" data-test="test_long_list">
-              <div><span class="result-name"><span class="mark fail">✗</span> test_long_list</span><span class="result-time">(0.05 s)</span></div>
-              <span class="pill pill-red">Fail</span>
-            </div>
+            <p class="notice">Write your solution and press Run code to run it in the sandbox.</p>
           </div>
 
           <div class="console-panel" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
-            <pre class="console-output" id="consoleOutput">$ run solution.py --tests sample
-✓ test_empty      0.04 s  8.4 MB
-✓ test_single     0.05 s  8.6 MB
-✓ test_three      0.04 s  8.5 MB
-✗ test_long_list  0.05 s  9.1 MB
-
-Expected: [5000, ..., 1]
-Received: [1, ..., 5000]
-AssertionError: list is not reversed</pre>
+            <pre class="console-output" id="consoleOutput">Console is empty. Press Run code to see the program output and errors here.</pre>
           </div>
         </div>
       </div>
