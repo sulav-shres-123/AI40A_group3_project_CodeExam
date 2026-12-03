@@ -9,6 +9,7 @@
       {% elif current_user.role == "admin" %}
         <a href="{{ url_for('admin.users') }}">Users</a>
         <a href="{{ url_for('admin.classes') }}">Classes</a>
+        <a href="{{ url_for('admin.roster') }}">Roster</a>
       {% endif %}
       <span class="nav-user">{{ current_user.name }} ({{ current_user.role }})</span>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">

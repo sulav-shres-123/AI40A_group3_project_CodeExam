@@ -10,6 +10,8 @@ CREATE TABLE users (
     password_hash VARCHAR(255) NOT NULL,
     role          ENUM('student', 'teacher', 'admin') NOT NULL,
     active        TINYINT(1) NOT NULL DEFAULT 1,
+    -- 1 = signed in with a temporary password and must set their own first (US-11, added 2 Dec)
+    must_change_password TINYINT(1) NOT NULL DEFAULT 0,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -85,4 +87,31 @@ CREATE TABLE audit_log (
     details     JSON NULL,
     created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_audit_actor FOREIGN KEY (actor_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Foundation (US-03/08/12/13): exam classes and exam sessions (also in database/patches/2026-12-01_exam_classes_sessions.sql)
+CREATE TABLE exam_classes (
+    exam_id  INT NOT NULL,
+    class_id INT NOT NULL,
+    PRIMARY KEY (exam_id, class_id),
+    CONSTRAINT fk_ec_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ec_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- started_at and deadline_at are always set by the server (app/services/clock.py), never the browser.
+-- RESTRICT on exam_id is intended: an exam that students have started can't be deleted (US-03).
+CREATE TABLE exam_sessions (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    exam_id         INT NOT NULL,
+    student_id      INT NOT NULL,
+    started_at      DATETIME NOT NULL,
+    deadline_at     DATETIME NOT NULL,
+    time_multiplier DECIMAL(4, 2) NOT NULL DEFAULT 1.00,
+    extra_minutes   INT NOT NULL DEFAULT 0,
+    status          VARCHAR(20) NOT NULL DEFAULT 'active',
+    submitted_at    DATETIME NULL,
+    CONSTRAINT uq_session_per_student UNIQUE (exam_id, student_id),
+    CONSTRAINT fk_es_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_es_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_es_status CHECK (status IN ('active', 'submitted', 'expired'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

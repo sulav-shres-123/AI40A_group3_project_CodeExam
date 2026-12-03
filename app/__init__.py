@@ -1,9 +1,9 @@
 """App factory: builds the Flask app. The website, the worker and the tests all call create_app()."""
-from flask import Flask, g, render_template
+from flask import Flask, g, jsonify, render_template
 from flask_wtf.csrf import CSRFProtect
 
 import config
-from app.auth import load_current_user
+from app.auth import load_current_user, require_password_change
 from app.database import close_db
 
 csrf = CSRFProtect()
@@ -17,6 +17,7 @@ def create_app(test_config=None):
 
     csrf.init_app(app)                      # every POST needs a CSRF token
     app.before_request(load_current_user)   # g.user = who is logged in (or None)
+    app.before_request(require_password_change)   # temporary password -> set your own first
     app.teardown_appcontext(close_db)       # always close the DB connection
 
     @app.context_processor
@@ -35,6 +36,7 @@ def _register_routes(app):
     from app.routes.api.class_api_routes import ClassApiRoutes
     from app.routes.api.exam_api_routes import ExamApiRoutes
     from app.routes.api.question_api_routes import QuestionApiRoutes
+    from app.routes.api.student_exam_api_routes import StudentExamApiRoutes
     from app.routes.api.test_case_api_routes import TestCaseApiRoutes
     from app.routes.auth_routes import AuthRoutes
     from app.routes.main_routes import MainRoutes
@@ -44,7 +46,7 @@ def _register_routes(app):
     # Add one line per routes class as stories are built.
     for routes in (AuthRoutes(), MainRoutes(), TeacherRoutes(), StudentRoutes(), AdminRoutes(),
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
-                   AdminApiRoutes(), ClassApiRoutes()):
+                   AdminApiRoutes(), ClassApiRoutes(), StudentExamApiRoutes()):
         app.register_blueprint(routes.register())
 
 
@@ -60,3 +62,8 @@ def _register_error_pages(app):
     @app.errorhandler(500)
     def server_error(error):
         return render_template("errors/500.html"), 500
+
+    @app.errorhandler(413)
+    def request_entity_too_large(error):
+        # MAX_CONTENT_LENGTH refused the upload (US-07); answer in JSON, not an HTML page.
+        return jsonify(error="too_large", message="Upload a file smaller than 1 MB."), 413

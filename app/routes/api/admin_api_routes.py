@@ -13,8 +13,12 @@ class AdminApiRoutes:
     def register(self):
         self.bp.add_url_rule("/users", "list_users",
                              admin_required(self.controller.list_users), methods=["GET"])
+        self.bp.add_url_rule("/users", "create_user",
+                             admin_required(self.controller.create_user), methods=["POST"])
         self.bp.add_url_rule("/users/<int:user_id>", "update_user",
                              admin_required(self.controller.update_user), methods=["PATCH"])
+        self.bp.add_url_rule("/users/<int:user_id>/reset-password", "reset_password",
+                             admin_required(self.controller.reset_password), methods=["POST"])
         self.bp.add_url_rule("/audit-log", "audit_log",
                              admin_required(self.controller.audit_log), methods=["GET"])
         return self.bp

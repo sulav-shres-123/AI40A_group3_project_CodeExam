@@ -12,9 +12,11 @@ from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.school_class import SchoolClass
 from app.models.user import User
+from app.services.roster import RosterError, enroll, parse_roster
 
 MAX_NAME = 120
 MAX_SECTION = 40
+HAS_EXAMS = "This class has exams assigned."
 
 
 def _find_class(class_id):
@@ -99,11 +101,16 @@ class ClassApiController:
         school_class, failure = _find_class(class_id)
         if failure:
             return failure
-        # TODO(US-08): refuse if exam_classes has rows
-        with get_db().transaction():
-            SchoolClass.delete(school_class.id)
-            AuditLog.write(g.user.id, "class.deleted", "class", school_class.id,
-                           {"name": school_class.name, "section": school_class.section})
+        if school_class.has_exams():
+            return error(HAS_EXAMS, status=409)
+        try:
+            with get_db().transaction():
+                SchoolClass.delete(school_class.id)
+                AuditLog.write(g.user.id, "class.deleted", "class", school_class.id,
+                               {"name": school_class.name, "section": school_class.section})
+        except pymysql.err.IntegrityError:
+            # An exam was assigned between the check and the delete (exam_classes is RESTRICT).
+            return error(HAS_EXAMS, status=409)
         return "", 204
 
     def add_student(self, class_id):
@@ -143,3 +150,59 @@ class ClassApiController:
             AuditLog.write(g.user.id, "class.student_removed", "class", school_class.id,
                            {"student_id": student_id})
         return "", 204
+
+    def upload_roster(self, class_id):
+        """US-07: enroll a class from an uploaded CSV. Admins only (route decorator)."""
+        school_class, failure = _find_class(class_id)
+        if failure:
+            return failure
+
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return error("Choose a CSV file to upload.", fields={"file": "Choose a CSV file."})
+        if not upload.filename.lower().endswith(".csv"):
+            return error("Upload a .csv file.", fields={"file": "Upload a .csv file."})
+        try:
+            # utf-8-sig drops the BOM that Excel puts at the start of a saved CSV.
+            text = upload.read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return error("The file must be UTF-8 text.",
+                         fields={"file": "The file must be UTF-8 text."})
+        try:
+            rows = parse_roster(text)
+        except RosterError as problem:
+            return error(str(problem), fields={"file": str(problem)})
+
+        return jsonify(enroll(school_class, rows, g.user.id))
+
+    def move_student(self, class_id, student_id):
+        """Move a student from this class to another in one step (US-29, added 1 Dec)."""
+        from_class, failure = _find_class(class_id)
+        if failure:
+            return failure
+        if not from_class.has_student(student_id):
+            return error("That student is not in this class.", status=404)
+
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return error("Send a JSON object.")
+        errors = {}
+        to_class_id = _read_user_id(data, "to_class_id", errors)
+        if errors:
+            return error("Please fix the highlighted fields.", fields=errors)
+        if to_class_id == from_class.id:
+            message = "Choose a different class."
+            return error(message, fields={"to_class_id": message})
+        to_class = SchoolClass.find_by_id(to_class_id)
+        if to_class is None:
+            return error("Class not found.", status=404)
+
+        with get_db().transaction():
+            from_class.remove_student(student_id)
+            to_class.add_student(student_id)      # no duplicate if already there
+            AuditLog.write(g.user.id, "class.student_moved", "class", to_class.id,
+                           {"student_id": student_id, "from": from_class.id, "to": to_class.id})
+
+        body = SchoolClass.find_by_id(to_class.id).to_dict()
+        body["students"] = to_class.students()
+        return jsonify(body)

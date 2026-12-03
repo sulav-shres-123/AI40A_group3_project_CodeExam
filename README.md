@@ -188,7 +188,7 @@ Equal in importance to the must-ship exam list, but deliberately sequenced after
 
 ### Teacher — exam authoring (12)
 
-1. Register and log in as a teacher
+1. Log in as a teacher (accounts are created by an admin; there is no public sign-up)
 2. Create an exam with title, duration and open/close window
 3. Edit exam details
 4. Archive or delete an exam
@@ -203,7 +203,7 @@ Equal in importance to the must-ship exam list, but deliberately sequenced after
 
 ### Teacher — delivery (8)
 
-13. Upload a class roster from CSV
+13. Upload a class roster from CSV (admin only; teachers see their class lists read-only)
 14. Assign an exam to a class or section
 15. Publish and schedule an exam to open automatically
 16. Unpublish or cancel a scheduled exam

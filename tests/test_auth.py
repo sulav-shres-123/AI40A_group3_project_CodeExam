@@ -43,6 +43,15 @@ def test_deactivated_user_cannot_log_in(app, client):
     assert response.status_code == 401
 
 
+def test_session_cookie_is_httponly_and_samesite_lax(client, login):
+    """US-11: the session cookie can't be read by JavaScript or sent by other sites' forms."""
+    response = login(STUDENT)
+    cookie = next(value for value in response.headers.getlist("Set-Cookie")
+                  if value.startswith("session="))
+    assert "HttpOnly" in cookie
+    assert "SameSite=Lax" in cookie
+
+
 def test_passwords_are_hashed(app):
     with app.app_context():
         user = User.find_by_email(TEACHER["email"])

@@ -1,5 +1,7 @@
 """Exam model: one row of the exams table (US-02 create exam)."""
 from app.models.base_model import BaseModel
+from app.models.question import Question
+from app.models.test_case import TestCase
 
 STATUSES = ("draft", "published", "closed", "archived")
 
@@ -50,6 +52,51 @@ class Exam(BaseModel):
                 (title, teacher_id, duration_minutes, opens_at, closes_at, language, status))
         return cls.find_by_id(new_id)
 
+    @classmethod
+    def list_published_for_student(cls, student_id):
+        """Published exams assigned to any class the student is in (US-12), soonest first."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT DISTINCT e.*
+            FROM exams e
+            JOIN exam_classes ec ON ec.exam_id = e.id
+            JOIN class_students cs ON cs.class_id = ec.class_id
+            WHERE e.status = 'published' AND cs.student_id = %s
+            ORDER BY e.opens_at IS NULL, e.opens_at, e.id
+            """, (student_id,))
+        return [cls.from_row(row) for row in rows]
+
+    def question_summary(self):
+        """(question_count, total_points) only: no statements or code, safe for students."""
+        row = self.db().fetch_one(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(points), 0) AS total"
+            " FROM questions WHERE exam_id = %s", (self.id,))
+        return int(row["n"]), float(row["total"])
+
+    def has_started(self):
+        """True once any student has started this exam. After that, only archiving is allowed."""
+        # US-18: also check submissions
+        return self.db().fetch_one(
+            "SELECT 1 AS found FROM exam_sessions WHERE exam_id = %s LIMIT 1",
+            (self.id,)) is not None
+
+    def class_ids(self):
+        """Ids of the classes this exam is assigned to."""
+        rows = self.db().fetch_all(
+            "SELECT class_id FROM exam_classes WHERE exam_id = %s ORDER BY class_id", (self.id,))
+        return [row["class_id"] for row in rows]
+
+    def is_assigned_to_student(self, student_id):
+        """True if the student is in at least one class assigned to this exam."""
+        return self.db().fetch_one(
+            """
+            SELECT 1 AS found
+            FROM exam_classes ec
+            JOIN class_students cs ON cs.class_id = ec.class_id
+            WHERE ec.exam_id = %s AND cs.student_id = %s
+            LIMIT 1
+            """, (self.id, student_id)) is not None
+
     def is_owned_by(self, user):
         """Teachers may only touch their own exams; admins may touch any."""
         return user is not None and (user.role == "admin" or self.teacher_id == user.id)
@@ -65,3 +112,18 @@ class Exam(BaseModel):
             "language": self.language,
             "status": self.status,
         }
+
+    def publish_problems(self):
+        """Human-readable reasons this exam cannot be published yet; empty when it can.
+
+        Each rule is its own check, so US-08 can add the class and window rules
+        without changing the shape of the result.
+        """
+        problems = []
+        questions = Question.list_for_exam(self.id)
+        if not questions:
+            problems.append("The exam has no questions.")
+        for question in questions:
+            if TestCase.hidden_count(question.id) == 0:
+                problems.append(f"Question {question.position} has no hidden test.")
+        return problems
