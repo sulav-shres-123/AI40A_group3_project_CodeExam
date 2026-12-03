@@ -32,17 +32,7 @@ def _temporary_password():
     return secrets.token_urlsafe(16)
 
 
-def _temporary_password():
-    """A random password for a freshly imported student.
-
-    Sending it out is a separate job (a reset/notification story); for now the
-    account exists with a password nobody knows, which is safer than a shared
-    default everyone could guess.
-    """
-    return secrets.token_urlsafe(16)
-=======
 HAS_EXAMS = "This class has exams assigned."
->>>>>>> origin/dev
 
 
 def _find_class(class_id):
