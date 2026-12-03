@@ -10,3 +10,7 @@ class AdminController(BaseController):
 
     def classes(self):
         return self.render("admin/classes.html", classes=SchoolClass.list_all())
+
+    def roster(self):
+        """US-07: the admin's roster upload page (data loads from the JSON API)."""
+        return self.render("admin/roster.html")
