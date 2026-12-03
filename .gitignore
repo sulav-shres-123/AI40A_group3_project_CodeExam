@@ -18,3 +18,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Judge0 secrets (copy judge0/judge0.conf.example)
+judge0/judge0.conf
+judge0/linux_test_report.txt
