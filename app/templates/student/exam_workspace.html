@@ -222,13 +222,6 @@
                   autocapitalize="off" wrap="off" aria-label="Solution code"></textarea>
       </div>
 
-      <!-- stdin for input()-based programs; sent to Judge0 with the code. -->
-      <div class="stdin-pane">
-        <label class="stdin-label" for="stdinInput">{{ icon("terminal") }} Input (stdin)</label>
-        <textarea id="stdinInput" class="stdin-input" spellcheck="false"
-                  placeholder="Type the input your program reads with input() — one line per call"></textarea>
-      </div>
-
       <div class="console" id="console">
         <div class="console-tabs">
           <div class="console-tablist" role="tablist" aria-label="Test output">
@@ -257,7 +250,16 @@
           </div>
 
           <div class="console-panel" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
-            <pre class="console-output" id="consoleOutput">Console is empty. Press Run code to see the program output and errors here.</pre>
+            <div class="console-terminal">
+              <pre class="console-output" id="consoleOutput">Console is empty. Press Run code to see the program output and errors here.</pre>
+              <div class="console-input-row">
+                <span class="console-prompt" aria-hidden="true">&gt;</span>
+                <label class="sr-only" for="stdinLine">Program input</label>
+                <input id="stdinLine" class="console-input" type="text" autocomplete="off"
+                       spellcheck="false" placeholder="Type input here and press Enter — it is sent to input()">
+                <button type="button" class="console-clear" id="clearInput" title="Clear the typed input">Clear</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

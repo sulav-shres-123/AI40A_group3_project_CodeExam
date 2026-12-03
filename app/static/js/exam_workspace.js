@@ -6,12 +6,19 @@
 
   const $ = (id) => document.getElementById(id);
   const code = $("code");
-  const stdinInput = $("stdinInput");
+  const stdinLine = $("stdinLine");
+  const consoleBody = $("consoleBody");
   const resultsPanel = $("resultsPanel");
   const consolePanel = $("consolePanel");
   const consoleOutput = $("consoleOutput");
   const passCount = $("passCount");
   const runtimeMeta = $("runtimeMeta");
+  const CONSOLE_EMPTY =
+    "Console is empty. Press Run code to see the program output and errors here.";
+
+  // Lines typed into the console are collected here and sent to Judge0 as stdin.
+  let stdinLines = [];
+  let consoleLog = [];
 
   const STARTER = `# Write your Python solution here.
 # Read input with input() and print the answer with print().
@@ -91,8 +98,21 @@
     return lines.join("\n");
   }
 
-  function writeConsole(text) {
-    if (consoleOutput) consoleOutput.textContent = text;
+  // The console is a small transcript: typed input lines ("> ") and the last run's output.
+  function renderConsole() {
+    if (consoleOutput) {
+      consoleOutput.textContent = consoleLog.length ? consoleLog.join("\n") : CONSOLE_EMPTY;
+    }
+    if (consoleBody) consoleBody.scrollTop = consoleBody.scrollHeight;
+  }
+
+  function finishRun(text) {
+    if (consoleLog.length) {
+      consoleLog[consoleLog.length - 1] = "\n" + text;
+    } else {
+      consoleLog.push("\n" + text);
+    }
+    renderConsole();
   }
 
   function activateTab(name) {
@@ -136,16 +156,18 @@
     const runBtn = $("runCode");
     if (runBtn) runBtn.disabled = true;
     resultsPanel.replaceChildren(el("p", "notice", "Running in the Judge0 sandbox…"));
-    writeConsole("$ python3 solution.py\nRunning in the Judge0 sandbox…");
+    consoleLog.push("\n$ python3 solution.py\nRunning in the Judge0 sandbox…");
+    renderConsole();
     passCount.textContent = "…";
     passCount.classList.remove("all-pass");
     runtimeMeta.textContent = "Runtime: running…";
     activateTab("console");
 
     try {
-      const result = await runOnServer(source, stdinInput ? stdinInput.value : "");
+      const stdin = stdinLines.join("\n") + (stdinLines.length ? "\n" : "");
+      const result = await runOnServer(source, stdin);
       resultsPanel.replaceChildren(resultCard(result));
-      writeConsole(consoleReport(result));
+      finishRun(consoleReport(result));
       const ok = result.status === "Accepted";
       passCount.textContent = ok ? "1/1" : "0/1";
       passCount.classList.toggle("all-pass", ok);
@@ -153,7 +175,7 @@
         + " ms · " + numberOrDash(result.memory_kb) + " KB";
     } catch (error) {
       resultsPanel.replaceChildren(el("p", "notice", error.message));
-      writeConsole("$ python3 solution.py\nError: " + error.message);
+      finishRun("$ python3 solution.py\nError: " + error.message);
       passCount.textContent = "–";
       passCount.classList.remove("all-pass");
       runtimeMeta.textContent = "Runtime: –";
@@ -167,14 +189,33 @@
   // ── Event: Reset code ─────────────────────────────────────────────────────
   function onResetCode() {
     code.value = STARTER;
-    if (stdinInput) stdinInput.value = "";
+    stdinLines = [];
+    consoleLog = [];
+    renderConsole();
     resultsPanel.replaceChildren(
       el("p", "notice", "Code reset. Write your solution and press Run code."));
-    writeConsole("Console is empty. Press Run code to see the program output and errors here.");
     passCount.textContent = "–";
     passCount.classList.remove("all-pass");
     runtimeMeta.textContent = "Runtime: –";
     code.focus();
+  }
+
+  // ── Console input (stdin) ────────────────────────────────────────────────
+  function onStdinKey(event) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const line = stdinLine.value;
+    stdinLines.push(line);
+    consoleLog.push("> " + line);
+    stdinLine.value = "";
+    renderConsole();
+  }
+
+  function onClearInput() {
+    stdinLines = [];
+    consoleLog = consoleLog.filter((line) => !line.startsWith("> "));
+    renderConsole();
+    if (stdinLine) stdinLine.focus();
   }
 
   // ── Event: Submit solution ────────────────────────────────────────────────
@@ -217,8 +258,7 @@
         el("p", "notice", "Write your solution and press Run code to run it in the sandbox."));
     }
     if (consoleOutput) {
-      consoleOutput.textContent =
-        "Console is empty. Press Run code to see the program output and errors here.";
+      consoleOutput.textContent = CONSOLE_EMPTY;
     }
     if (passCount) {
       passCount.textContent = "–";
@@ -239,7 +279,16 @@
     if (submitBtn) submitBtn.addEventListener("click", onSubmitSolution);
 
     if (resultsTab) resultsTab.addEventListener("click", () => activateTab("results"));
-    if (consoleTab) consoleTab.addEventListener("click", () => activateTab("console"));
+    if (consoleTab) {
+      consoleTab.addEventListener("click", () => {
+        activateTab("console");
+        if (stdinLine) stdinLine.focus();
+      });
+    }
+
+    const clearInputBtn = $("clearInput");
+    if (stdinLine) stdinLine.addEventListener("keydown", onStdinKey);
+    if (clearInputBtn) clearInputBtn.addEventListener("click", onClearInput);
 
     const collapseBtn = $("collapseConsole");
     const consoleEl = $("console");
