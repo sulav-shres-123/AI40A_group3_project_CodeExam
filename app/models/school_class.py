@@ -103,6 +103,12 @@ class SchoolClass(BaseModel):
             ORDER BY u.name, u.id
             """, (self.id,))
 
+    def has_exams(self):
+        """True if any exam is assigned to this class (then it can't be deleted)."""
+        return self.db().fetch_one(
+            "SELECT 1 AS found FROM exam_classes WHERE class_id = %s LIMIT 1",
+            (self.id,)) is not None
+
     def is_owned_by(self, user):
         """The class's teacher may see it; admins may see any class."""
         return user is not None and (user.role == "admin" or self.teacher_id == user.id)

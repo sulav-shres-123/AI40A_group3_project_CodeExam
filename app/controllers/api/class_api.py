@@ -32,6 +32,19 @@ def _temporary_password():
     return secrets.token_urlsafe(16)
 
 
+def _temporary_password():
+    """A random password for a freshly imported student.
+
+    Sending it out is a separate job (a reset/notification story); for now the
+    account exists with a password nobody knows, which is safer than a shared
+    default everyone could guess.
+    """
+    return secrets.token_urlsafe(16)
+=======
+HAS_EXAMS = "This class has exams assigned."
+>>>>>>> origin/dev
+
+
 def _find_class(class_id):
     school_class = SchoolClass.find_by_id(class_id)
     if school_class is None:
@@ -114,11 +127,16 @@ class ClassApiController:
         school_class, failure = _find_class(class_id)
         if failure:
             return failure
-        # TODO(US-08): refuse if exam_classes has rows
-        with get_db().transaction():
-            SchoolClass.delete(school_class.id)
-            AuditLog.write(g.user.id, "class.deleted", "class", school_class.id,
-                           {"name": school_class.name, "section": school_class.section})
+        if school_class.has_exams():
+            return error(HAS_EXAMS, status=409)
+        try:
+            with get_db().transaction():
+                SchoolClass.delete(school_class.id)
+                AuditLog.write(g.user.id, "class.deleted", "class", school_class.id,
+                               {"name": school_class.name, "section": school_class.section})
+        except pymysql.err.IntegrityError:
+            # An exam was assigned between the check and the delete (exam_classes is RESTRICT).
+            return error(HAS_EXAMS, status=409)
         return "", 204
 
     def add_student(self, class_id):
@@ -219,3 +237,35 @@ class ClassApiController:
             "total": added + linked + len(skipped),
             "errors": skipped,
         })
+
+    def move_student(self, class_id, student_id):
+        """Move a student from this class to another in one step (US-29, added 1 Dec)."""
+        from_class, failure = _find_class(class_id)
+        if failure:
+            return failure
+        if not from_class.has_student(student_id):
+            return error("That student is not in this class.", status=404)
+
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return error("Send a JSON object.")
+        errors = {}
+        to_class_id = _read_user_id(data, "to_class_id", errors)
+        if errors:
+            return error("Please fix the highlighted fields.", fields=errors)
+        if to_class_id == from_class.id:
+            message = "Choose a different class."
+            return error(message, fields={"to_class_id": message})
+        to_class = SchoolClass.find_by_id(to_class_id)
+        if to_class is None:
+            return error("Class not found.", status=404)
+
+        with get_db().transaction():
+            from_class.remove_student(student_id)
+            to_class.add_student(student_id)      # no duplicate if already there
+            AuditLog.write(g.user.id, "class.student_moved", "class", to_class.id,
+                           {"student_id": student_id, "from": from_class.id, "to": to_class.id})
+
+        body = SchoolClass.find_by_id(to_class.id).to_dict()
+        body["students"] = to_class.students()
+        return jsonify(body)
