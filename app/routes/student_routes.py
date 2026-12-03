@@ -13,5 +13,7 @@ class StudentRoutes:
     def register(self):
         only_students = role_required("student")
         self.bp.add_url_rule("/student/dashboard", "dashboard", only_students(self.controller.dashboard))
+        self.bp.add_url_rule("/student/exams/<int:exam_id>/instructions", "exam_instructions",
+                             only_students(self.controller.exam_instructions))
         self.bp.add_url_rule("/api/student/overview", "overview", only_students(self.controller.overview))
         return self.bp

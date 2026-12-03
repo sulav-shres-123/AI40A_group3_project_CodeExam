@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{# US-12 bare instructions page. Every value is escaped by Jinja: never add |safe here. #}
+{% block title %}{{ info.title }} · Instructions · CodeExam{% endblock %}
+
+{% block content %}
+<div class="page">
+  <h1>{{ info.title }}</h1>
+
+  <dl>
+    <dt>Duration</dt><dd>{{ info.duration_minutes }} minutes</dd>
+    <dt>Questions</dt><dd>{{ info.question_count }}</dd>
+    <dt>Total points</dt><dd>{{ info.total_points }}</dd>
+    <dt>Opens (UTC)</dt><dd>{{ info.opens_at or "Any time" }}</dd>
+    <dt>Closes (UTC)</dt><dd>{{ info.closes_at or "No close time" }}</dd>
+    <dt>Status</dt><dd id="exam-state">{{ info.state }}</dd>
+  </dl>
+
+  <h2>What is monitored</h2>
+  <ul>
+    {% for item in info.monitored %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+  <p class="muted">Your timer starts when you press Start and is kept by the server.
+    Closing the tab does not stop it.</p>
+
+  {% if info.state in ("open", "in_progress") %}
+  <button type="button" id="start-exam" data-exam-id="{{ exam_id }}">
+    {{ "Resume exam" if info.state == "in_progress" else "Start exam" }}
+  </button>
+  <p id="start-result" class="muted"></p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Minimal: the frontend team builds the real exam screen (US-14/US-19).
+  (function () {
+    var button = document.getElementById("start-exam");
+    if (!button) return;
+    var token = document.querySelector('meta[name="csrf-token"]');
+    button.addEventListener("click", function () {
+      fetch("/api/exams/" + button.dataset.examId + "/start", {
+        method: "POST",
+        headers: token ? {"X-CSRFToken": token.content} : {}
+      }).then(function (r) { return r.json(); }).then(function (body) {
+        document.getElementById("start-result").textContent = body.session_id
+          ? "Started. Deadline (UTC): " + body.deadline_at
+          : (body.message || "Could not start the exam.");
+      });
+    });
+  })();
+</script>
+{% endblock %}
