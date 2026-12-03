@@ -50,6 +50,27 @@ class Exam(BaseModel):
                 (title, teacher_id, duration_minutes, opens_at, closes_at, language, status))
         return cls.find_by_id(new_id)
 
+    @classmethod
+    def list_published_for_student(cls, student_id):
+        """Published exams assigned to any class the student is in (US-12), soonest first."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT DISTINCT e.*
+            FROM exams e
+            JOIN exam_classes ec ON ec.exam_id = e.id
+            JOIN class_students cs ON cs.class_id = ec.class_id
+            WHERE e.status = 'published' AND cs.student_id = %s
+            ORDER BY e.opens_at IS NULL, e.opens_at, e.id
+            """, (student_id,))
+        return [cls.from_row(row) for row in rows]
+
+    def question_summary(self):
+        """(question_count, total_points) only: no statements or code, safe for students."""
+        row = self.db().fetch_one(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(points), 0) AS total"
+            " FROM questions WHERE exam_id = %s", (self.id,))
+        return int(row["n"]), float(row["total"])
+
     def has_started(self):
         """True once any student has started this exam. After that, only archiving is allowed."""
         # US-18: also check submissions
