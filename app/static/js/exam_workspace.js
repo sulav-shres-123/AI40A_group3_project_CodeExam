@@ -173,6 +173,14 @@
     }
     updateGutter();
 
+    // Replace the static demo cards with a neutral starting state.
+    if (resultsPanel) {
+      resultsPanel.replaceChildren(
+        el("p", "notice", "Write your solution and press Run code to run it in the sandbox."));
+    }
+    if (passCount) passCount.textContent = "0/1";
+    if (runtimeMeta) runtimeMeta.textContent = "Runtime: –";
+
     const runBtn = $("runCode");
     const runTestsBtn = $("runTests");
     const resetBtn = $("resetCode");
