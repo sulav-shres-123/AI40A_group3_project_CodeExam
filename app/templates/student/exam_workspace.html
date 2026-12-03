@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+{% block title %}Exam Workspace · CodeExam{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/exam_workspace.css') }}">
+{% endblock %}
+
+{# Small inline icon set so the workspace has no icon-font dependency. #}
+{% macro icon(name, cls="") -%}
+<svg class="icon {{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if name == "terminal" -%}<path d="m5 7 4 5-4 5"/><path d="M13 17h6"/>
+  {%- elif name == "check-box" -%}<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>
+  {%- elif name == "chevron-down" -%}<path d="m6 9 6 6 6-6"/>
+  {%- elif name == "chevron-up" -%}<path d="m6 15 6-6 6 6"/>
+  {%- elif name == "arrow-left" -%}<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>
+  {%- elif name == "arrow-right" -%}<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+  {%- elif name == "bookmark" -%}<path d="M6 4h12v17l-6-4-6 4z"/>
+  {%- elif name == "flag" -%}<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>
+  {%- elif name == "timer" -%}<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 3h6"/>
+  {%- elif name == "cloud" -%}<path d="M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.6A3.5 3.5 0 0 0 7 18z"/><path d="m9.5 13 2 2 3.5-4"/>
+  {%- elif name == "user" -%}<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>
+  {%- elif name == "play" -%}<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>
+  {%- elif name == "refresh" -%}<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>
+  {%- elif name == "keyboard" -%}<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>
+  {%- elif name == "lock" -%}<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+  {%- elif name == "check" -%}<path d="m4 12 5 5L20 6"/>
+  {%- elif name == "x" -%}<path d="M6 6l12 12M18 6 6 18"/>
+  {%- elif name == "shield" -%}<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>
+  {%- elif name == "code" -%}<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 5-2 14"/>
+  {%- elif name == "upload" -%}<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+  {%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% block body %}
+<div class="workspace">
+
+  <header class="ws-topbar">
+    <div class="ws-brand">
+      <a class="ws-logo" href="{{ url_for('main.home') }}" aria-label="CodeExam home">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam">
+      </a>
+      <div class="ws-course">
+        <span class="ws-course-name">CS204: Data Structures &amp; Algorithms</span>
+        <span class="ws-sep">/</span>
+        <span class="ws-exam-badge">Midterm Exam · Spring 2026</span>
+      </div>
+    </div>
+
+    <nav class="ws-nav" aria-label="Exam sections">
+      <a class="ws-nav-link is-active" href="#" aria-current="page">{{ icon("code") }} Problems</a>
+      <a class="ws-nav-link" href="#">{{ icon("refresh") }} Submissions</a>
+      <a class="ws-nav-link" href="#">{{ icon("bookmark") }} Reference Docs</a>
+    </nav>
+
+    <div class="ws-top-actions">
+      <div class="ws-timer" title="Time remaining, from the server clock">
+        {{ icon("timer") }}
+        <div class="ws-timer-text">
+          <strong id="examTimer">08:41</strong>
+          <small>Server clock</small>
+        </div>
+      </div>
+      <span class="ws-proctor" title="Proctoring service is running">{{ icon("cloud") }} Proctor active</span>
+      <button type="button" class="icon-btn" id="topFlag" aria-pressed="false" aria-label="Flag this question" title="Flag question">
+        {{ icon("flag") }}
+      </button>
+      <div class="ws-avatar" title="{{ current_user.name if current_user else 'Student' }}">
+        <span>{{ current_user.name[:2]|upper if current_user else "ST" }}</span>
+        <i aria-hidden="true"></i>
+      </div>
+      <button type="button" class="btn btn-danger" id="submitExam">
+        {{ icon("check") }} Submit Exam
+      </button>
+    </div>
+  </header>
+
+  <main class="ws-shell">
+
+    <!-- ============================================================ -->
+    <!-- Pane 1: question navigator + problem statement               -->
+    <!-- ============================================================ -->
+    <section class="ws-problem" aria-label="Problem description">
+      <div class="qnav">
+        <div class="qnav-head">
+          <span class="qnav-title">{{ icon("terminal") }} Midterm Assessment</span>
+          <span class="qnav-pts">100 pts total</span>
+        </div>
+
+        <div class="qnav-current">
+          <span class="qnav-check">{{ icon("check-box") }}</span>
+          <div class="qnav-label">
+            <strong>Q1 of 5</strong>
+            <span>Reverse Singly Linked List</span>
+          </div>
+          <span class="pill pill-blue">10 pts</span>
+        </div>
+
+        <div class="qnav-actions">
+          <button type="button" class="btn btn-quiet" data-question-nav="prev">
+            {{ icon("arrow-left") }} Prev
+          </button>
+          <button type="button" class="btn btn-quiet" data-question-nav="next">
+            Next {{ icon("arrow-right") }}
+          </button>
+          <button type="button" class="btn btn-warn" id="markQuestion" aria-pressed="false">
+            {{ icon("bookmark") }} Mark
+          </button>
+        </div>
+      </div>
+
+      <div class="problem-scroll">
+        <header class="problem-head">
+          <div class="problem-title-row">
+            <h1>1. Reverse a Singly Linked List</h1>
+            <span class="pill pill-blue">Easy · 10 pts</span>
+          </div>
+          <p class="problem-meta">
+            <span>Time limit <strong>1.0 s</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Memory <strong>128 MB</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Judge <strong>Judge0</strong></span>
+          </p>
+        </header>
+
+        <hr class="rule">
+
+        <section class="problem-block">
+          <h2 class="block-title">Problem statement</h2>
+          <p>
+            Given the <code>head</code> of a singly linked list, reverse the list and return the
+            reversed list.
+          </p>
+        </section>
+
+        <section class="problem-block">
+          <h2 class="block-title">Method signature</h2>
+          <pre class="signature"><span class="tok-kw">def</span> <span class="tok-fn">reverseList</span>(head: Optional[ListNode]) -&gt; Optional[ListNode]:</pre>
+        </section>
+
+        <section class="problem-block constraints">
+          <h2 class="block-title">Constraints &amp; invariants</h2>
+          <ul>
+            <li>Number of nodes is in the range <code>[0, 5000]</code>.</li>
+            <li>Node value domain: <code>-5000 ≤ Node.val ≤ 5000</code>.</li>
+            <li>Target complexity: <strong>O(N)</strong> time, <strong>O(1)</strong> extra space.</li>
+          </ul>
+        </section>
+
+        <section class="problem-block">
+          <h2 class="block-title">Sample test cases</h2>
+
+          <article class="sample">
+            <h3>Example 1 · Multiple nodes</h3>
+            <pre class="sample-diagram">Input:  [1] -&gt; [2] -&gt; [3] -&gt; [4] -&gt; [5] -&gt; None
+<span>Output: [5] -&gt; [4] -&gt; [3] -&gt; [2] -&gt; [1] -&gt; None</span></pre>
+            <dl class="sample-io">
+              <div><dt>Input</dt><dd>head = [1,2,3,4,5]</dd></div>
+              <div><dt>Output</dt><dd>[5,4,3,2,1]</dd></div>
+            </dl>
+          </article>
+
+          <article class="sample">
+            <h3>Example 2 · Edge case</h3>
+            <dl class="sample-io">
+              <div><dt>Input</dt><dd>head = []</dd></div>
+              <div><dt>Output</dt><dd>[]</dd></div>
+            </dl>
+            <p class="sample-note">The empty list trivially reverses to an empty list.</p>
+          </article>
+        </section>
+      </div>
+
+      <footer class="problem-foot">
+        <button type="button" class="btn btn-quiet" id="flagReview">
+          {{ icon("flag") }} Flag for review
+        </button>
+        <span class="honor">{{ icon("shield") }} Honor code pledge</span>
+      </footer>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- Pane 2: editor + sample test console                         -->
+    <!-- ============================================================ -->
+    <section class="ws-editor" aria-label="Code editor">
+      <div class="editor-toolbar">
+        <div class="editor-file">
+          {{ icon("terminal") }}
+          <span class="file-name" id="fileName">solution.py</span>
+          <label class="lang-select">
+            <span class="sr-only">Programming language</span>
+            <select id="language">
+              <option value="python">Python 3.10</option>
+              <option value="java">Java 17</option>
+              <option value="cpp">C++ 20</option>
+            </select>
+          </label>
+          <span class="autosave" id="autosave">Auto-save active</span>
+        </div>
+
+        <div class="editor-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="runCode">
+            {{ icon("play") }} Run code
+          </button>
+          <button type="button" class="btn btn-quiet btn-sm" id="resetCode">
+            {{ icon("refresh") }} Reset
+          </button>
+          <button type="button" class="icon-btn" id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+            {{ icon("keyboard") }}
+          </button>
+        </div>
+      </div>
+
+      <div class="lockdown">
+        {{ icon("lock") }}
+        <span>Cheat protections active: autocomplete, IntelliSense and paste are restricted.</span>
+      </div>
+
+      <div class="editor-body">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <textarea id="code" class="code-input" spellcheck="false" autocomplete="off"
+                  autocapitalize="off" wrap="off" aria-label="Solution code"></textarea>
+      </div>
+
+      <div class="console" id="console">
+        <div class="console-tabs">
+          <div class="console-tablist" role="tablist" aria-label="Test output">
+            <button type="button" class="console-tab is-active" id="resultsTab" role="tab"
+                    aria-selected="true" aria-controls="resultsPanel">
+              {{ icon("check-box") }} Sample tests (4)
+              <span class="count" id="passCount">3/4</span>
+            </button>
+            <button type="button" class="console-tab" id="consoleTab" role="tab"
+                    aria-selected="false" aria-controls="consolePanel">
+              {{ icon("terminal") }} Console / stderr
+            </button>
+          </div>
+
+          <div class="console-meta">
+            <span id="runtimeMeta">Runtime: 42 ms · 12.4 MB</span>
+            <button type="button" class="btn btn-quiet btn-xs" id="collapseConsole" aria-expanded="true">
+              {{ icon("chevron-down") }} <span>Collapse</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="console-body" id="consoleBody">
+          <div class="results" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab">
+            <div class="result-card" data-test="test_empty">
+              <div><span class="result-name"><span class="mark pass">✓</span> test_empty</span><span class="result-time">(0.04 s)</span></div>
+              <span class="pill pill-green">Pass</span>
+            </div>
+            <div class="result-card" data-test="test_single">
+              <div><span class="result-name"><span class="mark pass">✓</span> test_single</span><span class="result-time">(0.05 s)</span></div>
+              <span class="pill pill-green">Pass</span>
+            </div>
+            <div class="result-card" data-test="test_three">
+              <div><span class="result-name"><span class="mark pass">✓</span> test_three</span><span class="result-time">(0.04 s)</span></div>
+              <span class="pill pill-green">Pass</span>
+            </div>
+            <div class="result-card is-fail" data-test="test_long_list">
+              <div><span class="result-name"><span class="mark fail">✗</span> test_long_list</span><span class="result-time">(0.05 s)</span></div>
+              <span class="pill pill-red">Fail</span>
+            </div>
+          </div>
+
+          <div class="console-panel" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
+            <pre class="console-output" id="consoleOutput">$ run solution.py --tests sample
+✓ test_empty      0.04 s  8.4 MB
+✓ test_single     0.05 s  8.6 MB
+✓ test_three      0.04 s  8.5 MB
+✗ test_long_list  0.05 s  9.1 MB
+
+Expected: [5000, ..., 1]
+Received: [1, ..., 5000]
+AssertionError: list is not reversed</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="editor-status">
+        <div class="status-facts">
+          {{ icon("refresh") }}
+          <span>Tab width: 4 spaces · UTF-8 · LF</span>
+          <span class="status-sep" aria-hidden="true">·</span>
+          <span class="status-saved" id="saveState">Saved just now</span>
+        </div>
+        <div class="status-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="runTests">
+            {{ icon("play") }} Run tests <kbd>⌘↵</kbd>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="submitSolution">
+            {{ icon("upload") }} Submit solution (Q1)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- Pane 3: question map, submission state, sandbox limits       -->
+    <!-- ============================================================ -->
+    <aside class="ws-side" aria-label="Exam and sandbox information">
+      <section class="side-block">
+        <h2>Question map</h2>
+        <div class="question-map">
+          <span class="qdot is-current" title="Question 1, current">1</span>
+          <span class="qdot is-done" title="Question 2, answered">2</span>
+          <span class="qdot" title="Question 3, not answered">3</span>
+          <span class="qdot" title="Question 4, not answered">4</span>
+          <span class="qdot" title="Question 5, not answered">5</span>
+        </div>
+        <ul class="legend">
+          <li><i class="qdot is-current"></i> Current</li>
+          <li><i class="qdot is-done"></i> Answered</li>
+          <li><i class="qdot"></i> Remaining</li>
+        </ul>
+      </section>
+
+      <section class="side-block">
+        <h2>Submission</h2>
+        <dl class="facts">
+          <div><dt>Attempts</dt><dd id="attemptCount">1</dd></div>
+          <div><dt>Last status</dt><dd id="lastStatus"><span class="pill pill-amber">Partial</span></dd></div>
+          <div><dt>Score</dt><dd id="lastScore">7.5 / 10</dd></div>
+        </dl>
+        <p class="side-note">Only the last submission before the deadline is graded.</p>
+      </section>
+
+      <section class="side-block sandbox">
+        <h2>Sandbox limits</h2>
+        <dl class="facts">
+          <div><dt>CPU time</dt><dd>1.0 s</dd></div>
+          <div><dt>Wall time</dt><dd>2.0 s</dd></div>
+          <div><dt>Memory</dt><dd>128 MB</dd></div>
+          <div><dt>Processes</dt><dd>30</dd></div>
+          <div><dt>Network</dt><dd class="off">Disabled</dd></div>
+        </dl>
+        <p class="side-note">
+          {{ icon("shield") }} Each test runs in an isolated Judge0 container. Infinite loops and
+          fork bombs are killed without affecting other submissions.
+        </p>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/exam_workspace.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,36 @@
+CodeExam US-21 Judge0 test report: 2026-11-30 14:00 UTC
+Branch:   Commit: 
+OS: Ubuntu 24.04.5 LTS  Kernel: 6.8.0-147-generic
+systemd: 255  cgroup fs: tmpfs  Docker: Docker version 29.1.3, build 29.1.3-0ubuntu3~24.04.2  Docker cgroup: v1
+
+---- python -m scripts.check_judge0 ----
+Judge0 URL: http://localhost:2358
+OK   Reachable: Judge0 1.13.1
+OK   Token accepted. Python languages:
+    70: Python (2.7.17)
+    71: Python (3.8.1)   <- JUDGE0_PYTHON_LANGUAGE_ID
+OK   hello: Accepted (expected Accepted)
+OK   infinite loop: Time Limit (expected Time Limit)
+OK   network: Runtime Error (expected Runtime Error)
+
+---- pytest -m judge0 -v ----
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-8.4.2, pluggy-1.7.0 -- /home/ubuntu/codeexam/venv/bin/python
+rootdir: /home/ubuntu/codeexam
+configfile: pytest.ini
+testpaths: tests
+plugins: cov-7.1.0
+collecting ... collected 135 items / 125 deselected / 10 selected
+
+tests/test_sandbox_judge0.py::test_correct_program_is_accepted_with_time_and_memory PASSED [ 10%]
+tests/test_sandbox_judge0.py::test_wrong_output_is_wrong_answer PASSED   [ 20%]
+tests/test_sandbox_judge0.py::test_one_result_per_test PASSED            [ 30%]
+tests/test_sandbox_judge0.py::test_infinite_loop_is_killed_by_the_time_limit PASSED [ 40%]
+tests/test_sandbox_judge0.py::test_sleeping_forever_is_killed_by_the_wall_time_limit PASSED [ 50%]
+tests/test_sandbox_judge0.py::test_fork_bomb_is_stopped_and_the_next_run_is_fine PASSED [ 60%]
+tests/test_sandbox_judge0.py::test_network_access_is_blocked PASSED      [ 70%]
+tests/test_sandbox_judge0.py::test_too_much_memory_is_memory_limit PASSED [ 80%]
+tests/test_sandbox_judge0.py::test_syntax_error_is_compile_error PASSED  [ 90%]
+tests/test_sandbox_judge0.py::test_crash_is_runtime_error PASSED         [100%]
+
+===================== 10 passed, 125 deselected in 14.85s ======================

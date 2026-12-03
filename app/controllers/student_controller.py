@@ -1,5 +1,5 @@
 """Student pages, and the small JSON endpoint the student dashboard reads."""
-from flask import g, jsonify
+from flask import g, jsonify, redirect, url_for
 
 from app.controllers.base_controller import BaseController
 
@@ -7,6 +7,9 @@ from app.controllers.base_controller import BaseController
 class StudentController(BaseController):
     def dashboard(self):
         return self.render("student/dashboard.html")
+
+    def exam_workspace(self):
+        return self.render("student/exam_workspace.html")
 
     def overview(self):
         # Shape expected by static/js/student_dashboard.js.

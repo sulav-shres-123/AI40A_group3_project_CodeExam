@@ -7,7 +7,7 @@ from app.models.base_model import BaseModel
 # Every list query uses this, so each class comes back with its teacher's name and size.
 _SELECT = """
     SELECT c.*, u.name AS teacher_name,
-           (SELECT COUNT(*) FROM class_students cs WHERE cs.class_id = c.id) AS student_count
+           (SELECT COUNT(*) FROM class_members cs WHERE cs.class_id = c.id) AS student_count
     FROM classes c
     JOIN users u ON u.id = c.teacher_id
 """
@@ -60,7 +60,7 @@ class SchoolClass(BaseModel):
 
     @classmethod
     def delete(cls, class_id):
-        """class_students rows go too (ON DELETE CASCADE)."""
+        """class_members rows go too (ON DELETE CASCADE)."""
         db = cls.db()
         with db.transaction():
             db.execute("DELETE FROM classes WHERE id = %s", (class_id,))
@@ -72,25 +72,25 @@ class SchoolClass(BaseModel):
         db = self.db()
         with db.transaction():
             # IGNORE: if two requests race, the primary key still keeps one row
-            db.execute("INSERT IGNORE INTO class_students (class_id, student_id) VALUES (%s, %s)",
+            db.execute("INSERT IGNORE INTO class_members (class_id, student_id) VALUES (%s, %s)",
                        (self.id, student_id))
         return True
 
     def remove_student(self, student_id):
         db = self.db()
         with db.transaction():
-            db.execute("DELETE FROM class_students WHERE class_id = %s AND student_id = %s",
+            db.execute("DELETE FROM class_members WHERE class_id = %s AND student_id = %s",
                        (self.id, student_id))
 
     def student_ids(self):
         rows = self.db().fetch_all(
-            "SELECT student_id FROM class_students WHERE class_id = %s ORDER BY student_id",
+            "SELECT student_id FROM class_members WHERE class_id = %s ORDER BY student_id",
             (self.id,))
         return [row["student_id"] for row in rows]
 
     def has_student(self, student_id):
         return self.db().fetch_one(
-            "SELECT 1 AS found FROM class_students WHERE class_id = %s AND student_id = %s",
+            "SELECT 1 AS found FROM class_members WHERE class_id = %s AND student_id = %s",
             (self.id, student_id)) is not None
 
     def students(self):
@@ -98,7 +98,7 @@ class SchoolClass(BaseModel):
         return self.db().fetch_all(
             """
             SELECT u.id, u.name, u.email
-            FROM class_students cs JOIN users u ON u.id = cs.student_id
+            FROM class_members cs JOIN users u ON u.id = cs.student_id
             WHERE cs.class_id = %s
             ORDER BY u.name, u.id
             """, (self.id,))

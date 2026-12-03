@@ -415,6 +415,10 @@ $("examList").addEventListener("click", onExamTableClick);
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
 $("newExamBtn").addEventListener("click", startNewExam);
 $("sideCreate").addEventListener("click", startNewExam);
+function goClasses() { location.hash = "classes"; if (location.hash === "#classes") route(); }
+$("classesBtn").addEventListener("click", goClasses);
+$("sideClasses").addEventListener("click", goClasses);
+$("classesToDash").addEventListener("click", () => { location.hash = "dashboard"; if (location.hash === "#dashboard") route(); });
 $("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
 $("toDash").addEventListener("click", () => {
   if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
@@ -422,16 +426,18 @@ $("toDash").addEventListener("click", () => {
 });
 
 /* ================= routing between the pages ================= */
-const VIEWS = { dashboard: "dashView", create: "examView", question: "questionView" };
+const VIEWS = { dashboard: "dashView", create: "examView", question: "questionView", classes: "classesView" };
 function route() {
   let view = location.hash.slice(1) || "dashboard";
   if (view === "question" && !draft) { location.replace("#create"); return; }
   if (!VIEWS[view]) view = "dashboard";
-  ["dashView", "examView", "questionView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
+  ["dashView", "examView", "questionView", "classesView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
   document.querySelectorAll(".sidebar a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
   $("sideCreate").classList.toggle("active", view === "create" || view === "question");
+  $("sideClasses").classList.toggle("active", view === "classes");
   $("sidebar").classList.remove("open");
   if (view === "dashboard") renderDashboard();
+  if (view === "classes") loadRosterClasses();
   if (view === "create") { renderRows(); $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam"; }
   window.scrollTo(0, 0);
 }
@@ -540,5 +546,69 @@ function resetAll() {
   renderRows();
 }
 $("cancelBtn").addEventListener("click", resetAll);
+
+/* ---------- US-07: class roster upload ---------- */
+async function loadRosterClasses() {
+  const select = $("rosterClass");
+  if (!select) return;
+  try {
+    const classes = await api("/api/classes");
+    if (!classes.length) {
+      select.innerHTML = '<option value="">No classes yet</option>';
+      return;
+    }
+    select.innerHTML = classes.map((c) =>
+      `<option value="${c.id}">${esc(c.name)} · Section ${esc(c.section)} (${c.student_count} students)</option>`
+    ).join("");
+  } catch (err) {
+    select.innerHTML = '<option value="">Could not load classes</option>';
+  }
+}
+
+async function uploadRoster() {
+  const select = $("rosterClass");
+  const input = $("rosterFile");
+  const result = $("rosterResult");
+  const button = $("rosterUpload");
+  result.innerHTML = "";
+  if (!select.value) { toast("Choose a class first."); return; }
+  if (!input.files || !input.files.length) { toast("Choose a CSV file first."); return; }
+
+  const data = new FormData();
+  data.append("file", input.files[0]);
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/classes/${select.value}/roster`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json", "X-CSRFToken": csrfToken() },
+      body: data
+    });
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 401) { location.href = "/login?next=/teacher/dashboard"; return; }
+    if (!response.ok) throw new Error(body.message || "The roster could not be uploaded.");
+
+    const errors = (body.errors || []).map((e) =>
+      `<li>Row ${e.row}: ${esc(e.reason)}${e.name ? ` — ${esc(e.name)}` : ""}${e.email ? ` &lt;${esc(e.email)}&gt;` : ""}</li>`
+    ).join("");
+    result.innerHTML = `
+      <div class="roster-summary">
+        <span class="badge ok">Added ${body.added}</span>
+        <span class="badge ok">Linked ${body.linked}</span>
+        <span class="badge warn">Skipped ${body.skipped}</span>
+      </div>
+      ${errors ? `<p class="muted">Skipped rows</p><ul class="roster-errors">${errors}</ul>` : ""}`;
+    input.value = "";
+    toast(`Roster imported: ${body.added} added, ${body.linked} linked, ${body.skipped} skipped.`);
+    loadRosterClasses();
+  } catch (err) {
+    result.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+if ($("rosterUpload")) $("rosterUpload").addEventListener("click", uploadRoster);
+if ($("rosterClass")) loadRosterClasses();
 
 route();

@@ -18,6 +18,9 @@ h2 { font-size: 1.1rem; margin: 0; }
 .sidebar { background: #fff; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
 .side-create { width: 100%; padding: 11px 14px; margin-bottom: 12px; font-weight: 600; text-align: center; }
 .side-create.active { box-shadow: 0 0 0 3px #93b4ff; }
+.side-link { width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px; border-radius: 6px; color: var(--text); font: inherit; cursor: pointer; }
+.side-link:hover { background: var(--bg); }
+.side-link.active { background: var(--blue-soft); color: var(--blue); font-weight: 600; box-shadow: inset 3px 0 var(--blue); }
 .sidebar a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 6px; text-decoration: none; color: var(--text); }
 .sidebar a:hover { background: var(--bg); }
 .sidebar a.active { background: var(--blue-soft); color: var(--blue); font-weight: 600; box-shadow: inset 3px 0 var(--blue); }
@@ -101,6 +104,7 @@ label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
 
 /* dashboard */
 .dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
 .stat h3 { margin: 0; font-size: .85rem; color: var(--muted); font-weight: 600; }
 .stat .big { font-size: 2rem; font-weight: 700; margin: 4px 0 0; line-height: 1.2; }
@@ -134,3 +138,11 @@ td .btn { margin: 2px 4px 2px 0; }
   .qtop, .test { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+/* US-07: roster upload result */
+.roster-summary { display: flex; gap: .5rem; flex-wrap: wrap; margin: .75rem 0 .25rem; }
+.roster-summary .badge { padding: .25rem .65rem; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+.roster-summary .badge.ok { background: #e7f7ed; color: #12663a; }
+.roster-summary .badge.warn { background: #fff4e5; color: #8a5300; }
+.roster-errors { margin: .25rem 0 0; padding-left: 1.1rem; color: #8a1c1c; }
+.roster-errors li { margin: .15rem 0; }

@@ -4,6 +4,8 @@ Admins create and delete classes and choose who is in them. A teacher can see
 only the classes they teach ("My Classes"); an admin can see every class.
 Every change writes an audit_log row in the same transaction.
 """
+import secrets
+
 import pymysql
 from flask import g, jsonify, request
 
@@ -12,9 +14,22 @@ from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.school_class import SchoolClass
 from app.models.user import User
+from app.services.roster import CsvError, parse_roster
 
 MAX_NAME = 120
 MAX_SECTION = 40
+# The browser may send the upload under any of these form field names.
+ROSTER_FIELDS = ("file", "roster", "csv")
+
+
+def _temporary_password():
+    """A random password for a freshly imported student.
+
+    Sending it out is a separate job (a reset/notification story); for now the
+    account exists with a password nobody knows, which is safer than a shared
+    default everyone could guess.
+    """
+    return secrets.token_urlsafe(16)
 
 
 def _find_class(class_id):
@@ -143,3 +158,64 @@ class ClassApiController:
             AuditLog.write(g.user.id, "class.student_removed", "class", school_class.id,
                            {"student_id": student_id})
         return "", 204
+
+    def upload_roster(self, class_id):
+        """US-07: add students to a class from a CSV (name + email columns).
+
+        Existing students are linked to the class, new ones get an account,
+        bad rows are skipped and returned to the browser in `errors`.
+        """
+        school_class, failure = _find_class(class_id)
+        if failure:
+            return failure
+        if not school_class.is_owned_by(g.user):
+            return error("You do not have access to this class.", status=403)
+
+        uploaded = next((request.files[field] for field in ROSTER_FIELDS
+                         if field in request.files), None)
+        if uploaded is None or not uploaded.filename:
+            return error("Choose a CSV file to upload.",
+                         fields={"file": "This field is required."})
+        if not uploaded.filename.lower().endswith(".csv"):
+            return error("Only .csv files are accepted.", fields={"file": "Only .csv files."})
+
+        try:
+            valid_rows, skipped = parse_roster(uploaded.read())
+        except CsvError as exc:
+            return error(str(exc), fields={"file": str(exc)})
+
+        added = linked = 0
+        for row in valid_rows:
+            existing = User.find_by_email(row["email"])
+            try:
+                if existing is None:
+                    student = User.create(row["name"], row["email"],
+                                          _temporary_password(), "student")
+                    school_class.add_student(student.id)
+                    added += 1
+                elif existing.role != "student":
+                    skipped.append({**row, "reason": "This email belongs to a staff account."})
+                elif school_class.has_student(existing.id):
+                    skipped.append({**row, "reason": "Already in this class."})
+                else:
+                    school_class.add_student(existing.id)
+                    linked += 1
+            except pymysql.err.IntegrityError:
+                # The email was inserted between our lookup and this insert.
+                skipped.append({**row, "reason": "Could not be saved (duplicate email)."})
+
+        with get_db().transaction():
+            AuditLog.write(g.user.id, "class.roster_imported", "class", school_class.id,
+                           {"added": added, "linked": linked, "skipped": len(skipped)})
+
+        body = SchoolClass.find_by_id(school_class.id).to_dict()
+        body["students"] = school_class.students()
+        return jsonify({
+            "class": body,
+            "students": body["students"],
+            "added": added,
+            "linked": linked,
+            "skipped": len(skipped),
+            "total": added + linked + len(skipped),
+            "errors": skipped,
+        })

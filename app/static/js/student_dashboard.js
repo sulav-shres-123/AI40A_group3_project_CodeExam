@@ -21,6 +21,14 @@ async function fetchOverview() {
 
 const $ = (id) => document.getElementById(id);
 
+// Exam workspace navigation button
+const examWorkspaceBtn = document.getElementById("exam-workspace-btn");
+if (examWorkspaceBtn) {
+  examWorkspaceBtn.addEventListener("click", () => {
+    window.location.href = "/student/exam-workspace";
+  });
+}
+
 function renderOverview(d) {
   const courses = d.courses || [];
   const exams = d.upcomingExams || [];
