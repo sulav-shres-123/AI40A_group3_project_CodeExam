@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.school_class import SchoolClass
 from app.models.user import User
+from app.services.roster import RosterError, enroll, parse_roster
 
 MAX_NAME = 120
 MAX_SECTION = 40
@@ -149,6 +150,30 @@ class ClassApiController:
             AuditLog.write(g.user.id, "class.student_removed", "class", school_class.id,
                            {"student_id": student_id})
         return "", 204
+
+    def upload_roster(self, class_id):
+        """US-07: enroll a class from an uploaded CSV. Admins only (route decorator)."""
+        school_class, failure = _find_class(class_id)
+        if failure:
+            return failure
+
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return error("Choose a CSV file to upload.", fields={"file": "Choose a CSV file."})
+        if not upload.filename.lower().endswith(".csv"):
+            return error("Upload a .csv file.", fields={"file": "Upload a .csv file."})
+        try:
+            # utf-8-sig drops the BOM that Excel puts at the start of a saved CSV.
+            text = upload.read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return error("The file must be UTF-8 text.",
+                         fields={"file": "The file must be UTF-8 text."})
+        try:
+            rows = parse_roster(text)
+        except RosterError as problem:
+            return error(str(problem), fields={"file": str(problem)})
+
+        return jsonify(enroll(school_class, rows, g.user.id))
 
     def move_student(self, class_id, student_id):
         """Move a student from this class to another in one step (US-29, added 1 Dec)."""
