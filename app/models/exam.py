@@ -1,5 +1,7 @@
 """Exam model: one row of the exams table (US-02 create exam)."""
 from app.models.base_model import BaseModel
+from app.models.question import Question
+from app.models.test_case import TestCase
 
 STATUSES = ("draft", "published", "closed", "archived")
 
@@ -110,3 +112,18 @@ class Exam(BaseModel):
             "language": self.language,
             "status": self.status,
         }
+
+    def publish_problems(self):
+        """Human-readable reasons this exam cannot be published yet; empty when it can.
+
+        Each rule is its own check, so US-08 can add the class and window rules
+        without changing the shape of the result.
+        """
+        problems = []
+        questions = Question.list_for_exam(self.id)
+        if not questions:
+            problems.append("The exam has no questions.")
+        for question in questions:
+            if TestCase.hidden_count(question.id) == 0:
+                problems.append(f"Question {question.position} has no hidden test.")
+        return problems

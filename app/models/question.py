@@ -1,5 +1,6 @@
 """Question model: one row of the questions table (US-04 add/edit/delete questions)."""
 from app.models.base_model import BaseModel
+from app.models.test_case import TestCase
 
 
 def _iso(value):
@@ -107,4 +108,19 @@ class Question(BaseModel):
             "author_id": self.author_id,
             "source": self.source,
             "approved_at": _iso(self.approved_at),
+        }
+
+    def to_student_dict(self):
+        """The student view of a question. It must never include hidden tests."""
+        return {
+            "id": self.id,
+            "title": self.title,
+            "statement": self.statement,
+            "starter_code": self.starter_code,
+            "points": float(self.points),
+            "sample_tests": [
+                {"id": test.id, "stdin": test.stdin, "expected_output": test.expected_stdout}
+                for test in TestCase.visible_for_question(self.id)
+            ],
+            "hidden_test_count": TestCase.hidden_count(self.id),
         }
