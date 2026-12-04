@@ -15,6 +15,10 @@ NOT_OPEN_YET = "This exam hasn't opened yet."
 CLOSED = "This exam has closed."
 ALREADY_SUBMITTED = "You've already submitted this exam."
 TIME_OVER = "Your time for this exam has ended."
+SESSION_NOT_FOUND = "Session not found."
+NOT_YOUR_SESSION = "This isn't your session."
+SESSION_ENDED = "This exam session has ended."
+TIME_IS_UP = "Time is up."
 
 
 class SessionRefused(Exception):
@@ -89,3 +93,36 @@ def start_session(exam, student_id):
             raise
         # Another tab started the exam at the same moment: use that session.
         return _existing_or_refuse(ExamSession.find_for(exam.id, student_id)), False
+
+
+def require_active_session(session_id, student_id):
+    """Return the student's own session if they may still work in it; otherwise raise
+    SessionRefused with the status the API should answer.
+
+    Shared by every in-exam endpoint (US-13 questions, US-15 run, US-16 save, US-18 submit):
+    - 404 if the session doesn't exist
+    - 403 if it belongs to another student
+    - 409 if it is no longer active (submitted or expired)
+    - 409 if the server clock has reached deadline_at. The status is NOT changed here:
+      US-19 auto-submits at the deadline.
+    """
+    session = ExamSession.find_by_id(session_id)
+    if session is None:
+        raise SessionRefused(SESSION_NOT_FOUND, status=404)
+    if session.student_id != student_id:
+        raise SessionRefused(NOT_YOUR_SESSION, status=403)
+    if session.status != "active":
+        raise SessionRefused(SESSION_ENDED)
+    if clock.now() >= session.deadline_at:
+        raise SessionRefused(TIME_IS_UP)
+    return session
+
+
+def question_status(session, question):
+    """Where the student is with this question, for the exam sidebar (US-13).
+
+    Always "not_started" for now. Extend it, in this order of priority:
+    - US-18: a submission for this question in this session -> "submitted"
+    - US-16: a saved code snapshot for this question in this session -> "in_progress"
+    """
+    return "not_started"
