@@ -141,3 +141,9 @@ class TestCaseApiController:
             return failure
         TestCase.delete(test.id)
         return "", 204
+
+    def list(self, question_id):
+        question, failure = _owned_question(question_id)
+        if failure:
+            return failure
+        return jsonify([test.to_dict() for test in TestCase.all_for_question(question.id)])

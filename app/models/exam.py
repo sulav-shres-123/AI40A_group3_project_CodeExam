@@ -1,5 +1,7 @@
 """Exam model: one row of the exams table (US-02 create exam)."""
 from app.models.base_model import BaseModel
+from app.models.question import Question
+from app.models.test_case import TestCase
 
 STATUSES = ("draft", "published", "closed", "archived")
 
@@ -49,6 +51,27 @@ class Exam(BaseModel):
                 """,
                 (title, teacher_id, duration_minutes, opens_at, closes_at, language, status))
         return cls.find_by_id(new_id)
+
+    @classmethod
+    def list_published_for_student(cls, student_id):
+        """Published exams assigned to any class the student is in (US-12), soonest first."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT DISTINCT e.*
+            FROM exams e
+            JOIN exam_classes ec ON ec.exam_id = e.id
+            JOIN class_students cs ON cs.class_id = ec.class_id
+            WHERE e.status = 'published' AND cs.student_id = %s
+            ORDER BY e.opens_at IS NULL, e.opens_at, e.id
+            """, (student_id,))
+        return [cls.from_row(row) for row in rows]
+
+    def question_summary(self):
+        """(question_count, total_points) only: no statements or code, safe for students."""
+        row = self.db().fetch_one(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(points), 0) AS total"
+            " FROM questions WHERE exam_id = %s", (self.id,))
+        return int(row["n"]), float(row["total"])
 
     def update(self, **fields):
         """Change an editable column; None clears a date window (US-03)."""
@@ -120,3 +143,18 @@ class Exam(BaseModel):
             "language": self.language,
             "status": self.status,
         }
+
+    def publish_problems(self):
+        """Human-readable reasons this exam cannot be published yet; empty when it can.
+
+        Each rule is its own check, so US-08 can add the class and window rules
+        without changing the shape of the result.
+        """
+        problems = []
+        questions = Question.list_for_exam(self.id)
+        if not questions:
+            problems.append("The exam has no questions.")
+        for question in questions:
+            if TestCase.hidden_count(question.id) == 0:
+                problems.append(f"Question {question.position} has no hidden test.")
+        return problems

@@ -12,6 +12,8 @@ class TestCaseApiRoutes:
         self.only_teachers = role_required("teacher")
 
     def register(self):
+        self.bp.add_url_rule("/questions/<int:question_id>/tests", "list_tests",
+                             self.only_teachers(self.controller.list), methods=["GET"])
         self.bp.add_url_rule("/questions/<int:question_id>/tests", "create_test",
                              self.only_teachers(self.controller.create), methods=["POST"])
         self.bp.add_url_rule("/tests/<int:test_id>", "update_test",
