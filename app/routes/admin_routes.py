@@ -14,4 +14,5 @@ class AdminRoutes:
         self.bp.add_url_rule("/admin/users", "users", admin_required(self.controller.users))
         self.bp.add_url_rule("/admin/classes", "classes",
                              admin_required(self.controller.classes))
+        self.bp.add_url_rule("/admin/roster", "roster", admin_required(self.controller.roster))
         return self.bp
