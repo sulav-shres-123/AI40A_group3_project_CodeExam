@@ -1,17 +1,40 @@
-"""JSON endpoints for exams (US-02 create exam).
+"""JSON endpoints for exams (US-02 create exam, US-03 view/edit/archive/delete).
 
-Only teachers may create exams, and a new exam always starts as a draft.
+Only teachers may manage exams, and a new exam always starts as a draft.
 """
 from flask import g, jsonify, request
 
 from app.controllers.api.helpers import error, parse_datetime, parse_number
 from app.models.exam import Exam
+from app.models.question import Question
 
 MAX_TITLE = 255
 MAX_LANGUAGE = 50
 
+# Once a student has started the exam these can no longer change; only the title can.
+LOCKED_AFTER_START = ("duration_minutes", "opens_at", "closes_at")
+
+
+def _owned_exam(exam_id):
+    exam = Exam.find_by_id(exam_id)
+    if exam is None:
+        return None, error("Exam not found.", status=404)
+    if not exam.is_owned_by(g.user):
+        return None, error("You do not have access to this exam.", status=403)
+    return exam, None
+
 
 class ExamApiController:
+    def show(self, exam_id):
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+        started = exam.has_started()
+        body = exam.to_dict()
+        body["questions"] = [question.to_dict() for question in Question.list_for_exam(exam.id)]
+        body["can_delete"] = not started
+        body["locked_fields"] = list(LOCKED_AFTER_START) if started else []
+        return jsonify(body)
     def create(self):
         data = request.get_json(silent=True) or {}
         if not isinstance(data, dict):

@@ -1,4 +1,4 @@
-"""JSON routes for exams (US-02)."""
+"""JSON routes for exams (US-02, US-03)."""
 from flask import Blueprint
 
 from app.auth import role_required
@@ -14,4 +14,7 @@ class ExamApiRoutes:
         self.bp.add_url_rule("/exams", "create_exam",
                              role_required("teacher")(self.controller.create),
                              methods=["POST"])
+        self.bp.add_url_rule("/exams/<int:exam_id>", "get_exam",
+                             role_required("teacher")(self.controller.show),
+                             methods=["GET"])
         return self.bp
