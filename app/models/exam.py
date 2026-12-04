@@ -73,6 +73,37 @@ class Exam(BaseModel):
             " FROM questions WHERE exam_id = %s", (self.id,))
         return int(row["n"]), float(row["total"])
 
+    def update(self, **fields):
+        """Change an editable column; None clears a date window (US-03)."""
+        allowed = ("title", "duration_minutes", "opens_at", "closes_at")
+        changes, params = [], []
+        for column in allowed:
+            if column in fields:
+                changes.append(f"{column} = %s")
+                params.append(fields[column])
+        if not changes:
+            return self
+        params.append(self.id)
+        db = self.db()
+        with db.transaction():
+            db.execute(f"UPDATE exams SET {', '.join(changes)} WHERE id = %s", tuple(params))
+        return self.find_by_id(self.id)
+
+    @classmethod
+    def delete(cls, exam_id):
+        """Questions and their test cases go with the exam (ON DELETE CASCADE)."""
+        db = cls.db()
+        with db.transaction():
+            db.execute("DELETE FROM exams WHERE id = %s", (exam_id,))
+
+    def set_status(self, status):
+        if status not in STATUSES:
+            raise ValueError(f"Unknown exam status: {status}")
+        db = self.db()
+        with db.transaction():
+            db.execute("UPDATE exams SET status = %s WHERE id = %s", (status, self.id))
+        return self.find_by_id(self.id)
+
     def has_started(self):
         """True once any student has started this exam. After that, only archiving is allowed."""
         # US-18: also check submissions
