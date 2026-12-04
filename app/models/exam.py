@@ -53,6 +53,77 @@ class Exam(BaseModel):
         return cls.find_by_id(new_id)
 
     @classmethod
+    def list_overview(cls, *, teacher_id=None, status=None):
+        """Teacher/admin exam list (US-10) with classes and question totals.
+
+        Three queries in total, never one per exam: the exams, every class of every
+        exam, then the question counts and point totals in one GROUP BY.
+        """
+        where, params = [], []
+        if status is None:
+            where.append("e.status <> 'archived'")
+        else:
+            where.append("e.status = %s")
+            params.append(status)
+        if teacher_id is not None:
+            where.append("e.teacher_id = %s")
+            params.append(teacher_id)
+
+        rows = cls.db().fetch_all(
+            f"""
+            SELECT e.id, e.title, e.status, e.opens_at, e.closes_at,
+                   e.duration_minutes, u.name AS teacher_name
+            FROM exams e
+            JOIN users u ON u.id = e.teacher_id
+            WHERE {' AND '.join(where)}
+            ORDER BY e.opens_at IS NULL, e.opens_at, e.title, e.id
+            """, tuple(params))
+        if not rows:
+            return []
+
+        exam_ids = [row["id"] for row in rows]
+        placeholders = ", ".join(["%s"] * len(exam_ids))
+
+        classes = {exam_id: [] for exam_id in exam_ids}
+        for row in cls.db().fetch_all(
+                f"""
+                SELECT ec.exam_id, c.id, c.name, c.section
+                FROM exam_classes ec
+                JOIN classes c ON c.id = ec.class_id
+                WHERE ec.exam_id IN ({placeholders})
+                ORDER BY c.name, c.section, c.id
+                """, tuple(exam_ids)):
+            classes[row["exam_id"]].append(
+                {"id": row["id"], "name": row["name"], "section": row["section"]})
+
+        totals = {exam_id: (0, 0.0) for exam_id in exam_ids}
+        for row in cls.db().fetch_all(
+                f"""
+                SELECT exam_id, COUNT(*) AS n, COALESCE(SUM(points), 0) AS total
+                FROM questions
+                WHERE exam_id IN ({placeholders})
+                GROUP BY exam_id
+                """, tuple(exam_ids)):
+            totals[row["exam_id"]] = (int(row["n"]), float(row["total"]))
+
+        overview = []
+        for row in rows:
+            question_count, total_points = totals[row["id"]]
+            overview.append({
+                "id": row["id"],
+                "title": row["title"],
+                "status": row["status"],
+                "opens_at": _iso(row["opens_at"]),
+                "closes_at": _iso(row["closes_at"]),
+                "duration_minutes": row["duration_minutes"],
+                "teacher_name": row["teacher_name"],
+                "classes": classes[row["id"]],
+                "question_count": question_count,
+                "total_points": total_points,
+            })
+        return overview
+
+    @classmethod
     def list_published_for_student(cls, student_id):
         """Published exams assigned to any class the student is in (US-12), soonest first."""
         rows = cls.db().fetch_all(
