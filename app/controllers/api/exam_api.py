@@ -90,6 +90,20 @@ def _read_exam_fields(data, *, partial=False, current=None):
 
 
 class ExamApiController:
+    def list_exams(self):
+        """My exams (US-10): every status except archived unless ?status=archived."""
+        status = request.args.get("status")
+        if status is not None and status not in Exam.STATUSES:
+            message = "status must be one of: draft, published, closed, archived."
+            return error(message, fields={"status": message})
+
+        is_admin = g.user.role == "admin"
+        items = Exam.list_overview(teacher_id=None if is_admin else g.user.id, status=status)
+        if not is_admin:
+            for item in items:
+                item.pop("teacher_name", None)
+        return jsonify(items)
+
     def show(self, exam_id):
         exam, failure = _owned_exam(exam_id)
         if failure:

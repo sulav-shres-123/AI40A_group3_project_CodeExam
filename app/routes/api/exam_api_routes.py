@@ -11,6 +11,9 @@ class ExamApiRoutes:
         self.controller = ExamApiController()
 
     def register(self):
+        self.bp.add_url_rule("/exams", "list_exams",
+                             role_required("teacher", "admin")(self.controller.list_exams),
+                             methods=["GET"])
         self.bp.add_url_rule("/exams", "create_exam",
                              role_required("teacher")(self.controller.create),
                              methods=["POST"])
