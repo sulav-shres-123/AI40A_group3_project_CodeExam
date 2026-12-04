@@ -256,8 +256,9 @@
                 <span class="console-prompt" aria-hidden="true">&gt;</span>
                 <label class="sr-only" for="stdinLine">Program input</label>
                 <input id="stdinLine" class="console-input" type="text" autocomplete="off"
-                       spellcheck="false" placeholder="Type input here and press Enter — it is sent to input()">
-                <button type="button" class="console-clear" id="clearInput" title="Clear the typed input">Clear</button>
+                       spellcheck="false" placeholder="Type input and press Enter — it is queued for input()">
+                <span class="console-queued" id="stdinQueued" title="No input queued">0 lines</span>
+                <button type="button" class="console-clear" id="clearInput" title="Clear the queued input">Clear</button>
               </div>
             </div>
           </div>

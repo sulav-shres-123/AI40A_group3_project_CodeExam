@@ -343,6 +343,10 @@ kbd {
 }
 .console-input::placeholder { color: #64748b; }
 .console-input:focus-visible { outline: 0; }
+.console-queued {
+  flex: 0 0 auto; color: #64748b; font: 500 9px var(--mono); white-space: nowrap;
+}
+.console-queued.has-input { color: #7dd3fc; }
 .console-clear {
   flex: 0 0 auto; border: 1px solid rgba(255, 255, 255, .14); border-radius: 3px;
   padding: 1px 6px; background: transparent; color: #94a3b8;

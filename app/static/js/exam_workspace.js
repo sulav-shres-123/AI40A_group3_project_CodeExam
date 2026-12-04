@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const code = $("code");
   const stdinLine = $("stdinLine");
+  const stdinQueued = $("stdinQueued");
   const consoleBody = $("consoleBody");
   const resultsPanel = $("resultsPanel");
   const consolePanel = $("consolePanel");
@@ -17,6 +18,7 @@
     "Console is empty. Press Run code to see the program output and errors here.";
 
   // Lines typed into the console are collected here and sent to Judge0 as stdin.
+  // They are not echoed into the output: the console only shows what the program prints.
   let stdinLines = [];
   let consoleLog = [];
 
@@ -191,6 +193,7 @@
     code.value = STARTER;
     stdinLines = [];
     consoleLog = [];
+    updateQueuedInput();
     renderConsole();
     resultsPanel.replaceChildren(
       el("p", "notice", "Code reset. Write your solution and press Run code."));
@@ -204,17 +207,24 @@
   function onStdinKey(event) {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    const line = stdinLine.value;
-    stdinLines.push(line);
-    consoleLog.push("> " + line);
+    stdinLines.push(stdinLine.value);
     stdinLine.value = "";
-    renderConsole();
+    updateQueuedInput();
+  }
+
+  function updateQueuedInput() {
+    if (!stdinQueued) return;
+    const count = stdinLines.length;
+    stdinQueued.textContent = count + (count === 1 ? " line" : " lines");
+    stdinQueued.classList.toggle("has-input", count > 0);
+    stdinQueued.title = count
+      ? "Queued stdin:\n" + stdinLines.join("\n")
+      : "No input queued";
   }
 
   function onClearInput() {
     stdinLines = [];
-    consoleLog = consoleLog.filter((line) => !line.startsWith("> "));
-    renderConsole();
+    updateQueuedInput();
     if (stdinLine) stdinLine.focus();
   }
 
@@ -251,6 +261,7 @@
       code.value = STARTER;
     }
     updateGutter();
+    updateQueuedInput();
 
     // Replace any static demo content with a neutral starting state.
     if (resultsPanel) {
