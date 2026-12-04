@@ -23,6 +23,9 @@ JUDGE0_URL = os.getenv("JUDGE0_URL", "http://localhost:2358")
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = APP_ENV != "production"
 
+# Uploads (US-07): a class roster is a small CSV, so anything over 1 MB is refused.
+MAX_CONTENT_LENGTH = 1024 * 1024
+
 # Session cookie safety (US-11: HttpOnly, Secure, SameSite=Lax)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

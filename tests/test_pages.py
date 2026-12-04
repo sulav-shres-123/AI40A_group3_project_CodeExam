@@ -1,7 +1,7 @@
 """The frontend pages are wired into Flask: right page per role, role checks, static files."""
 import pytest
 
-from tests.conftest import STUDENT, TEACHER
+from tests.conftest import ADMIN, STUDENT, TEACHER
 
 
 def test_login_form_posts_real_fields(client):
@@ -62,16 +62,38 @@ def test_student_overview_api_needs_login(client):
     assert response.get_json()["error"] == "login_required"
 
 
+def test_admin_roster_page_renders_upload_form(client, login):
+    login(ADMIN)
+    page = client.get("/admin/roster")
+    assert page.status_code == 200
+    assert b"Upload class roster" in page.data
+    assert b"roster.css" in page.data
+    assert b"admin_roster.js" in page.data
+
+
+def test_roster_page_is_admin_only(client, login):
+    login(TEACHER)
+    assert client.get("/admin/roster").status_code == 403
+
+
+def test_roster_page_needs_login(client):
+    response = client.get("/admin/roster")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
 @pytest.mark.parametrize("path", [
     "/static/css/app.css",
     "/static/css/login.css",
     "/static/css/landing.css",
     "/static/css/teacher_dashboard.css",
     "/static/css/student_dashboard.css",
+    "/static/css/roster.css",
     "/static/js/login.js",
     "/static/js/landing.js",
     "/static/js/teacher_dashboard.js",
     "/static/js/student_dashboard.js",
+    "/static/js/admin_roster.js",
     "/static/images/logo.png",
 ])
 def test_static_files_exist(client, path):

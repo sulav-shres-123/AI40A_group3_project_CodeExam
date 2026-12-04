@@ -28,4 +28,6 @@ class ClassApiRoutes:
                              methods=["DELETE"])
         self.bp.add_url_rule("/classes/<int:class_id>/students/<int:student_id>/move",
                              "move_student", admin_required(c.move_student), methods=["POST"])
+        self.bp.add_url_rule("/classes/<int:class_id>/roster", "upload_roster",
+                             admin_required(c.upload_roster), methods=["POST"])
         return self.bp

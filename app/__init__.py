@@ -1,5 +1,5 @@
 """App factory: builds the Flask app. The website, the worker and the tests all call create_app()."""
-from flask import Flask, g, render_template
+from flask import Flask, g, jsonify, render_template
 from flask_wtf.csrf import CSRFProtect
 
 import config
@@ -64,3 +64,8 @@ def _register_error_pages(app):
     @app.errorhandler(500)
     def server_error(error):
         return render_template("errors/500.html"), 500
+
+    @app.errorhandler(413)
+    def request_entity_too_large(error):
+        # MAX_CONTENT_LENGTH refused the upload (US-07); answer in JSON, not an HTML page.
+        return jsonify(error="too_large", message="Upload a file smaller than 1 MB."), 413

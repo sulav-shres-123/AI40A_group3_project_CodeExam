@@ -1,0 +1,28 @@
+/* US-07 roster upload page. Builds on app.css; only this page loads this file. */
+.card { margin-bottom: 24px; }
+.card:last-child { margin-bottom: 0; }
+.card.c-blue { border-top: 3px solid var(--color-primary); }
+.card.c-green { border-top: 3px solid var(--color-success); }
+
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.actions label { margin: 0; font-weight: 400; }
+select { width: auto; margin-top: 0; }
+.btn { padding: 10px 16px; }
+.btn.primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; margin-top: 0; }
+.btn:focus-visible, select:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+
+.sumrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 18px 0 6px; }
+.pill { padding: 3px 14px; border-radius: 99px; font-weight: 600; font-size: 15px; }
+.p-ok { background: #e7f6ee; color: var(--color-success); }
+.p-info { background: #e8eeff; color: #2447b5; }
+.p-bad { background: #fdecea; color: var(--color-danger); }
+
+.err { color: var(--color-danger); margin: 14px 0 0; }
+.tw { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--color-border); }
+th { color: var(--color-muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.hint { font-size: 14px; color: var(--color-muted); margin: 10px 0 0; }
+.pw { font-family: var(--font-code); font-size: 14px; }
+.hidden { display: none; }
