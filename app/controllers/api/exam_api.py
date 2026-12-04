@@ -2,6 +2,7 @@
 
 Only teachers may manage exams, and a new exam always starts as a draft.
 """
+import pymysql
 from flask import g, jsonify, request
 
 from app.controllers.api.helpers import error, parse_datetime, parse_number
@@ -13,6 +14,7 @@ MAX_LANGUAGE = 50
 
 # Once a student has started the exam these can no longer change; only the title can.
 LOCKED_AFTER_START = ("duration_minutes", "opens_at", "closes_at")
+STARTED_MESSAGE = "Students have started this exam. Archive it instead."
 
 
 def _owned_exam(exam_id):
@@ -148,3 +150,29 @@ class ExamApiController:
 
         updated = exam.update(**values)
         return jsonify(updated.to_dict())
+
+    def delete(self, exam_id):
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+        if exam.has_started():
+            return error(STARTED_MESSAGE, status=409, fields={"exam": STARTED_MESSAGE})
+        try:
+            Exam.delete(exam.id)
+        except pymysql.err.IntegrityError:
+            # A session was created between the check and the delete (exam_sessions RESTRICT).
+            return error(STARTED_MESSAGE, status=409, fields={"exam": STARTED_MESSAGE})
+        return "", 204
+
+    def archive(self, exam_id):
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+        return jsonify(exam.set_status("archived").to_dict())
+
+    def unarchive(self, exam_id):
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+        status = "closed" if exam.has_started() else "draft"
+        return jsonify(exam.set_status(status).to_dict())

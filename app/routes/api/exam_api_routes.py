@@ -20,4 +20,13 @@ class ExamApiRoutes:
         self.bp.add_url_rule("/exams/<int:exam_id>", "update_exam",
                              role_required("teacher")(self.controller.update),
                              methods=["PATCH"])
+        self.bp.add_url_rule("/exams/<int:exam_id>", "delete_exam",
+                             role_required("teacher")(self.controller.delete),
+                             methods=["DELETE"])
+        self.bp.add_url_rule("/exams/<int:exam_id>/archive", "archive_exam",
+                             role_required("teacher")(self.controller.archive),
+                             methods=["POST"])
+        self.bp.add_url_rule("/exams/<int:exam_id>/unarchive", "unarchive_exam",
+                             role_required("teacher")(self.controller.unarchive),
+                             methods=["POST"])
         return self.bp

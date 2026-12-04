@@ -66,6 +66,21 @@ class Exam(BaseModel):
             db.execute(f"UPDATE exams SET {', '.join(changes)} WHERE id = %s", tuple(params))
         return self.find_by_id(self.id)
 
+    @classmethod
+    def delete(cls, exam_id):
+        """Questions and their test cases go with the exam (ON DELETE CASCADE)."""
+        db = cls.db()
+        with db.transaction():
+            db.execute("DELETE FROM exams WHERE id = %s", (exam_id,))
+
+    def set_status(self, status):
+        if status not in STATUSES:
+            raise ValueError(f"Unknown exam status: {status}")
+        db = self.db()
+        with db.transaction():
+            db.execute("UPDATE exams SET status = %s WHERE id = %s", (status, self.id))
+        return self.find_by_id(self.id)
+
     def has_started(self):
         """True once any student has started this exam. After that, only archiving is allowed."""
         # US-18: also check submissions

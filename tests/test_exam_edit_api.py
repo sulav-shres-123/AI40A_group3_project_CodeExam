@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.database import get_db
+from app.models.exam import Exam
+from app.models.question import Question
 from app.models.user import User
 from tests.conftest import STUDENT, TEACHER
 
@@ -24,6 +26,14 @@ def _create_exam(client, **overrides):
 def _add_question(client, exam_id, title="Reverse a string"):
     response = client.post(f"/api/exams/{exam_id}/questions",
                            json={"title": title, "statement": "Return the input reversed."})
+    assert response.status_code == 201
+    return response.get_json()
+
+
+def _add_test_case(client, question_id, **overrides):
+    response = client.post(f"/api/questions/{question_id}/tests",
+                           json={"stdin": "abc", "expected_stdout": "cba",
+                                 "is_hidden": True, "weight": 1, **overrides})
     assert response.status_code == 201
     return response.get_json()
 
@@ -243,3 +253,130 @@ def test_visitors_cannot_edit(client):
     response = client.patch("/api/exams/1", json={"title": "Ghost"})
     assert response.status_code == 401
     assert response.get_json()["error"] == "login_required"
+
+
+# ---------- DELETE /api/exams/<id> ----------
+
+def test_deleting_an_exam_removes_its_questions_and_tests(client, app, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    question = _add_question(client, exam["id"])
+    test = _add_test_case(client, question["id"])
+
+    assert client.delete(f"/api/exams/{exam['id']}").status_code == 204
+
+    with app.app_context():
+        assert Question.find_by_id(question["id"]) is None
+        assert get_db().fetch_one("SELECT 1 FROM test_cases WHERE id = %s",
+                                  (test["id"],)) is None
+    assert client.get(f"/api/exams/{exam['id']}").status_code == 404
+
+
+def test_an_exam_with_a_session_cannot_be_deleted(client, app, login, user_id):
+    login(TEACHER)
+    exam = _create_exam(client)
+    _add_question(client, exam["id"])
+    _start_session(app, exam["id"], user_id(STUDENT))
+
+    response = client.delete(f"/api/exams/{exam['id']}")
+
+    assert response.status_code == 409
+    assert response.get_json()["message"] == \
+        "Students have started this exam. Archive it instead."
+    body = client.get(f"/api/exams/{exam['id']}").get_json()
+    assert len(body["questions"]) == 1
+
+
+def test_delete_race_is_caught_as_409(client, app, login, user_id, monkeypatch):
+    """If a session appears between the check and the delete, exam_sessions RESTRICT
+    refuses the delete and the API still answers 409 rather than 500."""
+    login(TEACHER)
+    exam = _create_exam(client)
+    _start_session(app, exam["id"], user_id(STUDENT))
+    monkeypatch.setattr(Exam, "has_started", lambda self: False)
+
+    assert client.delete(f"/api/exams/{exam['id']}").status_code == 409
+
+
+# ---------- archive and unarchive ----------
+
+def test_teacher_can_archive_an_exam(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+
+    response = client.post(f"/api/exams/{exam['id']}/archive")
+
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "archived"
+
+
+def test_archive_is_allowed_after_students_start(client, app, login, user_id):
+    login(TEACHER)
+    exam = _create_exam(client)
+    _start_session(app, exam["id"], user_id(STUDENT))
+
+    response = client.post(f"/api/exams/{exam['id']}/archive")
+
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "archived"
+
+
+def test_unarchive_before_any_session_returns_to_draft(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    client.post(f"/api/exams/{exam['id']}/archive")
+
+    response = client.post(f"/api/exams/{exam['id']}/unarchive")
+
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "draft"
+
+
+def test_unarchive_after_a_session_returns_to_closed(client, app, login, user_id):
+    login(TEACHER)
+    exam = _create_exam(client)
+    _start_session(app, exam["id"], user_id(STUDENT))
+    client.post(f"/api/exams/{exam['id']}/archive")
+
+    response = client.post(f"/api/exams/{exam['id']}/unarchive")
+
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "closed"
+
+
+# ---------- refusals on the lifecycle endpoints ----------
+
+def test_another_teacher_cannot_delete_or_archive(client, app, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    _login_as_other_teacher(client, app, login)
+
+    assert client.delete(f"/api/exams/{exam['id']}").status_code == 403
+    assert client.post(f"/api/exams/{exam['id']}/archive").status_code == 403
+    assert client.post(f"/api/exams/{exam['id']}/unarchive").status_code == 403
+
+
+def test_students_cannot_delete_or_archive(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    login(STUDENT)
+
+    assert client.delete(f"/api/exams/{exam['id']}").status_code == 403
+    assert client.post(f"/api/exams/{exam['id']}/archive").status_code == 403
+    assert client.post(f"/api/exams/{exam['id']}/unarchive").status_code == 403
+
+
+@pytest.mark.parametrize("method,path", [
+    ("delete", "/api/exams/999999"),
+    ("post", "/api/exams/999999/archive"),
+    ("post", "/api/exams/999999/unarchive"),
+])
+def test_lifecycle_on_a_missing_exam_is_404(client, login, method, path):
+    login(TEACHER)
+    assert getattr(client, method)(path).status_code == 404
+
+
+def test_visitors_cannot_touch_the_lifecycle(client):
+    assert client.delete("/api/exams/1").status_code == 401
+    assert client.post("/api/exams/1/archive").status_code == 401
+    assert client.post("/api/exams/1/unarchive").status_code == 401
