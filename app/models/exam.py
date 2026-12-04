@@ -50,6 +50,22 @@ class Exam(BaseModel):
                 (title, teacher_id, duration_minutes, opens_at, closes_at, language, status))
         return cls.find_by_id(new_id)
 
+    def update(self, **fields):
+        """Change an editable column; None clears a date window (US-03)."""
+        allowed = ("title", "duration_minutes", "opens_at", "closes_at")
+        changes, params = [], []
+        for column in allowed:
+            if column in fields:
+                changes.append(f"{column} = %s")
+                params.append(fields[column])
+        if not changes:
+            return self
+        params.append(self.id)
+        db = self.db()
+        with db.transaction():
+            db.execute(f"UPDATE exams SET {', '.join(changes)} WHERE id = %s", tuple(params))
+        return self.find_by_id(self.id)
+
     def has_started(self):
         """True once any student has started this exam. After that, only archiving is allowed."""
         # US-18: also check submissions

@@ -1,6 +1,8 @@
 """US-03: a teacher can view, edit, archive and delete their own exam."""
 from datetime import datetime, timedelta
 
+import pytest
+
 from app.database import get_db
 from app.models.user import User
 from tests.conftest import STUDENT, TEACHER
@@ -103,5 +105,141 @@ def test_viewing_a_missing_exam_is_404(client, login):
 def test_visitors_cannot_view_exams(client):
     exam_id = 1
     response = client.get(f"/api/exams/{exam_id}")
+    assert response.status_code == 401
+    assert response.get_json()["error"] == "login_required"
+
+
+# ---------- PATCH /api/exams/<id> ----------
+
+def test_teacher_can_edit_the_title_and_duration_before_anyone_starts(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+
+    response = client.patch(f"/api/exams/{exam['id']}",
+                            json={"title": "Corrected Midterm", "duration_minutes": 120})
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["title"] == "Corrected Midterm"
+    assert body["duration_minutes"] == 120
+    saved = client.get(f"/api/exams/{exam['id']}").get_json()
+    assert saved["title"] == "Corrected Midterm"
+    assert saved["duration_minutes"] == 120
+
+
+def test_teacher_can_move_the_window_before_anyone_starts(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+
+    response = client.patch(f"/api/exams/{exam['id']}",
+                            json={"opens_at": "2026-12-11T09:00:00",
+                                  "closes_at": "2026-12-11T10:30:00"})
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["opens_at"] == "2026-12-11T09:00:00"
+    assert body["closes_at"] == "2026-12-11T10:30:00"
+
+
+def test_after_a_session_only_the_title_can_change(client, app, login, user_id):
+    login(TEACHER)
+    exam = _create_exam(client)
+    _start_session(app, exam["id"], user_id(STUDENT))
+
+    duration = client.patch(f"/api/exams/{exam['id']}", json={"duration_minutes": 30})
+    assert duration.status_code == 409
+    assert "duration_minutes" in duration.get_json()["fields"]
+
+    title = client.patch(f"/api/exams/{exam['id']}", json={"title": "Still editable"})
+    assert title.status_code == 200
+    assert title.get_json()["title"] == "Still editable"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("opens_at", "2026-12-10T08:00:00"),
+    ("closes_at", "2026-12-10T12:00:00"),
+])
+def test_after_a_session_the_window_is_locked(client, app, login, user_id, field, value):
+    login(TEACHER)
+    exam = _create_exam(client)
+    _start_session(app, exam["id"], user_id(STUDENT))
+
+    response = client.patch(f"/api/exams/{exam['id']}", json={field: value})
+
+    assert response.status_code == 409
+    assert field in response.get_json()["fields"]
+
+
+def test_patch_enforces_close_after_open_against_the_stored_window(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)          # opens 09:00, closes 11:00
+
+    closes_too_early = client.patch(f"/api/exams/{exam['id']}",
+                                    json={"closes_at": "2026-12-10T08:00:00"})
+    assert closes_too_early.status_code == 400
+    assert "closes_at" in closes_too_early.get_json()["fields"]
+
+    opens_too_late = client.patch(f"/api/exams/{exam['id']}",
+                                  json={"opens_at": "2026-12-10T12:00:00"})
+    assert opens_too_late.status_code == 400
+    assert "closes_at" in opens_too_late.get_json()["fields"]
+
+
+@pytest.mark.parametrize("body,field", [
+    ({"title": "   "}, "title"),
+    ({"duration_minutes": 0}, "duration_minutes"),
+    ({"duration_minutes": 1.5}, "duration_minutes"),
+    ({"opens_at": "not-a-date"}, "opens_at"),
+])
+def test_patch_uses_the_create_validation(client, login, body, field):
+    login(TEACHER)
+    exam = _create_exam(client)
+
+    response = client.patch(f"/api/exams/{exam['id']}", json=body)
+
+    assert response.status_code == 400
+    assert field in response.get_json()["fields"]
+
+
+def test_empty_patch_is_400(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    assert client.patch(f"/api/exams/{exam['id']}", json={}).status_code == 400
+
+
+def test_patch_cannot_change_status(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+
+    response = client.patch(f"/api/exams/{exam['id']}", json={"status": "published"})
+
+    assert response.status_code == 400
+    assert client.get(f"/api/exams/{exam['id']}").get_json()["status"] == "draft"
+
+
+def test_another_teacher_cannot_edit(client, app, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    _login_as_other_teacher(client, app, login)
+
+    assert client.patch(f"/api/exams/{exam['id']}",
+                        json={"title": "Not mine"}).status_code == 403
+
+
+def test_students_cannot_edit(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    login(STUDENT)
+
+    assert client.patch(f"/api/exams/{exam['id']}", json={"title": "Hacked"}).status_code == 403
+
+
+def test_editing_a_missing_exam_is_404(client, login):
+    login(TEACHER)
+    assert client.patch("/api/exams/999999", json={"title": "Ghost"}).status_code == 404
+
+
+def test_visitors_cannot_edit(client):
+    response = client.patch("/api/exams/1", json={"title": "Ghost"})
     assert response.status_code == 401
     assert response.get_json()["error"] == "login_required"

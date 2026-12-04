@@ -17,4 +17,7 @@ class ExamApiRoutes:
         self.bp.add_url_rule("/exams/<int:exam_id>", "get_exam",
                              role_required("teacher")(self.controller.show),
                              methods=["GET"])
+        self.bp.add_url_rule("/exams/<int:exam_id>", "update_exam",
+                             role_required("teacher")(self.controller.update),
+                             methods=["PATCH"])
         return self.bp
