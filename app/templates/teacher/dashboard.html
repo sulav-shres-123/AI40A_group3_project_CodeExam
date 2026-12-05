@@ -17,7 +17,6 @@
   <div class="layout">
     <nav class="sidebar" id="sidebar" aria-label="Main navigation">
       <button type="button" class="btn primary side-create" id="sideCreate">+ Create New Exam</button>
-      <button type="button" class="btn side-link" id="sideClasses">Classes</button>
     </nav>
 
     <main class="content">
@@ -29,10 +28,7 @@
             <h1>Welcome back, {{ current_user.name }}</h1>
             <p class="muted" id="today"></p>
           </div>
-          <div class="head-actions">
-            <button type="button" class="btn" id="classesBtn">Classes</button>
-            <button type="button" class="btn primary" id="newExamBtn">+ Create New Exam</button>
-          </div>
+          <button type="button" class="btn primary" id="newExamBtn">+ Create New Exam</button>
         </div>
 
         <div class="stats">
@@ -46,35 +42,7 @@
           <h2>Your exams</h2>
           <div id="examList"></div>
         </article>
-
       </section>
-
-      <!-- ============ PAGE: CLASSES / ROSTER (US-07) ============ -->
-      <section id="classesView" hidden>
-        <div class="page-head">
-          <button type="button" class="back" id="classesToDash">← Back to dashboard</button>
-          <h1>Classes</h1>
-          <p class="muted">
-            Upload a CSV with <strong>name</strong> and <strong>email</strong> columns. New students
-            get accounts; existing students are added to the class; bad rows are skipped.
-          </p>
-        </div>
-
-        <article class="card" id="rosterCard">
-          <h2>Upload class roster</h2>
-          <div class="row">
-            <label for="rosterClass">Class
-              <select id="rosterClass"><option value="">Loading classes…</option></select>
-            </label>
-            <label for="rosterFile">CSV file
-              <input id="rosterFile" type="file" accept=".csv,text/csv">
-            </label>
-          </div>
-          <button type="button" class="btn primary" id="rosterUpload">Upload roster</button>
-          <div id="rosterResult" aria-live="polite"></div>
-        </article>
-      </section>
-
 
       <!-- ============ PAGE 1: CREATE EXAM ============ -->
       <section id="examView" hidden>

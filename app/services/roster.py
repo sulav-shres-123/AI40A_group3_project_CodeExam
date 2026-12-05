@@ -1,95 +1,95 @@
-"""Parse a class-roster CSV for US-07 (teacher uploads a roster).
+"""Class rosters from CSV (US-07).
 
-This module is pure parsing: it never touches the database. The controller
-(app.controllers.api.class_api.upload_roster) does the creating/linking, which
-keeps the rules here easy to unit-test.
-
-Accepted format: a header row with at least `name` and `email` columns
-(case-insensitive; extra columns such as id/section are ignored). Every row
-needs a non-empty name and a valid email. Bad rows are collected in `skipped`
-with a human-readable reason instead of aborting the whole file.
+Parsing and enrolling live here because a roster touches users and class_students:
+an existing student is only linked, a new email gets an account with a temporary
+password. Everything happens in one transaction, so a failure saves nothing.
 """
 import csv
 import io
 import re
 
-MAX_BYTES = 1_000_000        # 1 MB is plenty for a class roster
-MAX_ROWS = 2000
-MAX_NAME = 120
-MAX_EMAIL = 255
+from app.database import get_db
+from app.models.audit_log import AuditLog
+from app.models.user import User
 
-# Deliberately simple: one @, no spaces, a dot in the domain. Good enough to
-# catch typos; the users table's UNIQUE(email) is the real guard against dupes.
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+REQUIRED_COLUMNS = ("name", "email")
 
 
-class CsvError(ValueError):
-    """The whole file is unusable (too big, wrong encoding, missing columns)."""
+class RosterError(ValueError):
+    """The file can't be used as a roster at all (missing columns, broken CSV)."""
 
 
-def parse_roster(raw):
-    """Return (rows, skipped) for one uploaded CSV.
+def parse_roster(text):
+    """CSV text -> list of {"row", "name", "email"} dicts; the header line is row 1.
 
-    rows    -> [{"row": int, "name": str, "email": str}] for valid rows
-    skipped -> [{"row": int, "name": str, "email": str, "reason": str}]
-
-    Row numbers are 1-based and include the header, so they match what the
-    person sees in a spreadsheet.
+    Header names are matched case-insensitively with surrounding spaces trimmed.
+    Unknown columns are ignored.
     """
-    if isinstance(raw, str):
-        raw = raw.encode("utf-8")
-    if raw is None:
-        raise CsvError("No file received.")
-    if len(raw) > MAX_BYTES:
-        raise CsvError("The file is larger than 1 MB.")
     try:
-        text = raw.decode("utf-8-sig")     # utf-8-sig also strips a stray BOM
-    except UnicodeDecodeError:
-        raise CsvError("The file must be UTF-8 text.")
+        reader = csv.DictReader(io.StringIO(text))
+        headers = {(header or "").strip().lower() for header in (reader.fieldnames or [])}
+        if not set(REQUIRED_COLUMNS) <= headers:
+            raise RosterError("The CSV needs a name column and an email column.")
+        rows = []
+        for raw in reader:
+            values = {(key or "").strip().lower(): (value or "")
+                      for key, value in raw.items() if key is not None}
+            rows.append({
+                "row": reader.line_num,
+                "name": values.get("name", "").strip(),
+                "email": values.get("email", "").strip().lower(),
+            })
+        return rows
+    except csv.Error as exc:
+        raise RosterError("That file isn't valid CSV.") from exc
 
-    reader = csv.DictReader(io.StringIO(text))
-    headers = [(header or "").strip().lower() for header in (reader.fieldnames or [])]
-    if "name" not in headers or "email" not in headers:
-        raise CsvError("The CSV must have 'name' and 'email' columns.")
 
-    rows, skipped = [], []
-    seen = {}
-    for index, record in enumerate(reader, start=2):
-        # Header casing is preserved by DictReader, so normalise the keys here.
-        data = {}
-        for key, value in record.items():
-            if key is None:                 # extra cells beyond the header row
+def enroll(school_class, rows, actor_id):
+    """Create or link every parsed row, then write one audit row. Returns the response body.
+
+    A skipped row never stops the upload: its reason goes into "errors" and the other
+    rows still count. The temporary password of a new account appears only here.
+    """
+    added = linked = 0
+    errors = []
+    new_accounts = []
+    seen = set()
+    with get_db().transaction():
+        for row in rows:
+            name, email = row["name"], row["email"]
+            if not name or not email:
+                errors.append(_skip(row, "Missing name or email"))
                 continue
-            data[key.strip().lower()] = (value or "").strip()
+            if not EMAIL_PATTERN.match(email):
+                errors.append(_skip(row, "Invalid email"))
+                continue
+            if email in seen:
+                errors.append(_skip(row, "Duplicate in file"))
+                continue
+            seen.add(email)
 
-        name = data.get("name", "")
-        email = data.get("email", "").lower()
-        reason = _row_error(name, email)
-        if reason:
-            skipped.append({"row": index, "name": name, "email": email, "reason": reason})
-            continue
-        if email in seen:
-            skipped.append({"row": index, "name": name, "email": email,
-                            "reason": f"Duplicate of row {seen[email]} in this file."})
-            continue
-        seen[email] = index
-        rows.append({"row": index, "name": name, "email": email})
-        if len(rows) > MAX_ROWS:
-            raise CsvError(f"The roster has more than {MAX_ROWS} students.")
+            existing = User.find_by_email(email)
+            if existing is not None and existing.role != "student":
+                errors.append(_skip(row, "Not a student account"))
+                continue
+            if existing is not None:
+                school_class.add_student(existing.id)      # no-op if already in the class
+                linked += 1
+            else:
+                student, temporary_password = User.create_with_temporary_password(
+                    name, email, "student")
+                school_class.add_student(student.id)
+                new_accounts.append({"name": name, "email": email,
+                                     "temporary_password": temporary_password})
+                added += 1
 
-    return rows, skipped
+        AuditLog.write(actor_id, "class.roster_uploaded", "class", school_class.id,
+                       {"added": added, "linked": linked, "skipped": len(errors)})
+
+    return {"added": added, "linked": linked, "skipped": len(errors),
+            "errors": errors, "new_accounts": new_accounts}
 
 
-def _row_error(name, email):
-    """Return a reason string for an unusable row, or '' when the row is fine."""
-    if not name:
-        return "Missing name."
-    if len(name) > MAX_NAME:
-        return f"Name is longer than {MAX_NAME} characters."
-    if not email:
-        return "Missing email."
-    if len(email) > MAX_EMAIL:
-        return f"Email is longer than {MAX_EMAIL} characters."
-    if not _EMAIL_RE.match(email):
-        return "Invalid email address."
-    return ""
+def _skip(row, reason):
+    return {"row": row["row"], "email": row["email"], "reason": reason}

@@ -28,7 +28,6 @@ class ClassApiRoutes:
                              methods=["DELETE"])
         self.bp.add_url_rule("/classes/<int:class_id>/students/<int:student_id>/move",
                              "move_student", admin_required(c.move_student), methods=["POST"])
-        # US-07: a teacher (their own class) or an admin imports a roster CSV.
         self.bp.add_url_rule("/classes/<int:class_id>/roster", "upload_roster",
-                             self.teachers_and_admins(c.upload_roster), methods=["POST"])
+                             admin_required(c.upload_roster), methods=["POST"])
         return self.bp

@@ -1,260 +1,228 @@
-"""US-07: a teacher uploads a class roster from CSV.
+"""US-07: an admin uploads a class roster from CSV and every student lands in the right class.
 
-New students get accounts, existing students are linked to the class, and bad
-or duplicate rows are skipped and listed in the summary.
+A mixed roster covers every outcome: new accounts, existing students and the four
+reasons a row is skipped. The temporary password is shown once, in new_accounts.
 """
-import io
+import json
+from io import BytesIO
 
 import pytest
 
 from app.models.school_class import SchoolClass
 from app.models.user import User
-from app.services.roster import CsvError, parse_roster
 from tests.conftest import ADMIN, STUDENT, TEACHER
-
-HEADER = "id,name,email,section\n"
 
 
 @pytest.fixture
-def teacher_class(client, login, user_id):
-    """A class owned by TEACHER. Usage:  class_id = teacher_class()"""
-    def create(name="CS200", section="A"):
+def new_class(client, login, user_id):
+    """Usage in a test:  class_id = new_class()  (logs in as the admin to create it)"""
+    def create(name="CS200", section="A", teacher_id=None):
         login(ADMIN)
         response = client.post("/api/classes", json={
-            "name": name, "section": section, "teacher_id": user_id(TEACHER)})
+            "name": name, "section": section,
+            "teacher_id": teacher_id or user_id(TEACHER)})
         assert response.status_code == 201, response.get_json()
         return response.get_json()["id"]
     return create
 
 
-def _upload(client, class_id, csv_text, filename="roster.csv", field="file"):
-    return client.post(
-        f"/api/classes/{class_id}/roster",
-        data={field: (io.BytesIO(csv_text.encode("utf-8")), filename)},
-        content_type="multipart/form-data",
-    )
+def upload(client, class_id, text, filename="roster.csv", encoding="utf-8"):
+    return client.post(f"/api/classes/{class_id}/roster",
+                       data={"file": (BytesIO(text.encode(encoding)), filename)},
+                       content_type="multipart/form-data")
 
 
-def _students_in(app, class_id):
-    with app.app_context():
-        return SchoolClass.find_by_id(class_id).students()
+MIXED = (
+    "name,email\n"
+    "New One,new1@test.local\n"
+    "New Two,new2@test.local\n"
+    f"{STUDENT['name']},{STUDENT['email']}\n"
+    "Bad Email,not-an-email\n"
+    "Duplicate,new1@test.local\n"
+    f"Test Teacher,{TEACHER['email']}\n"
+)
 
 
-# ---------- the happy path ----------
+# ---------- the mixed roster ----------
 
-def test_teacher_uploads_a_roster_and_new_students_get_accounts(
-        client, login, app, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
-    csv_text = HEADER + (
-        "1,Aarav Sharma,aarav@test.local,CS200-A\n"
-        "2,Anisha Thapa,anisha@test.local,CS200-A\n"
-        "3,Bibek Adhikari,bibek@test.local,CS200-A\n")
+def test_mixed_roster_adds_links_and_skips_with_row_numbers(client, login, new_class, app):
+    class_id = new_class()
+    response = upload(client, class_id, MIXED)
+    assert response.status_code == 200
 
-    response = _upload(client, class_id, csv_text)
-
-    assert response.status_code == 200, response.get_json()
     body = response.get_json()
-    assert body["added"] == 3
-    assert body["linked"] == 0
-    assert body["skipped"] == 0
-    assert body["total"] == 3
-    assert body["errors"] == []
-    assert body["class"]["student_count"] == 3
-    assert len(body["students"]) == 3
-
-    with app.app_context():
-        for email in ("aarav@test.local", "anisha@test.local", "bibek@test.local"):
-            user = User.find_by_email(email)
-            assert user is not None
-            assert user.role == "student"
-
-
-def test_existing_student_is_linked_not_duplicated(client, login, app, teacher_class):
-    class_id = teacher_class()
-    with app.app_context():
-        User.create("Existing Student", "existing@test.local", "pass-123", "student")
-    login(TEACHER)
-
-    response = _upload(client, class_id,
-                       HEADER + "9,Existing Student,existing@test.local,CS200-A\n")
-
-    assert response.status_code == 200, response.get_json()
-    body = response.get_json()
-    assert body["added"] == 0
+    assert body["added"] == 2
     assert body["linked"] == 1
-    assert body["skipped"] == 0
-    assert [s["email"] for s in _students_in(app, class_id)] == ["existing@test.local"]
+    assert body["skipped"] == 3
+    assert body["errors"] == [
+        {"row": 5, "email": "not-an-email", "reason": "Invalid email"},
+        {"row": 6, "email": "new1@test.local", "reason": "Duplicate in file"},
+        {"row": 7, "email": TEACHER["email"], "reason": "Not a student account"},
+    ]
+    assert sorted(account["email"] for account in body["new_accounts"]) == [
+        "new1@test.local", "new2@test.local"]
 
     with app.app_context():
-        rows = User.db().fetch_all(
-            "SELECT id FROM users WHERE email = %s", ("existing@test.local",))
-        assert len(rows) == 1        # linked, not duplicated
+        members = SchoolClass.find_by_id(class_id).students()
+    assert sorted(member["email"] for member in members) == sorted(
+        [STUDENT["email"], "new1@test.local", "new2@test.local"])
 
 
-def test_a_student_already_in_the_class_is_skipped(client, login, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
-    csv_text = HEADER + "1,Some Student,some@test.local,CS200-A\n"
-    assert _upload(client, class_id, csv_text).status_code == 200
+def test_uploading_the_same_roster_twice_links_instead_of_duplicating(client, login,
+                                                                      new_class, app):
+    class_id = new_class()
+    assert upload(client, class_id, MIXED).get_json()["added"] == 2
 
-    body = _upload(client, class_id, csv_text).get_json()
+    second = upload(client, class_id, MIXED).get_json()
+    assert second["added"] == 0
+    assert second["linked"] == 3          # the two new students now exist, plus the original
+    assert second["new_accounts"] == []
 
-    assert body["added"] == 0
-    assert body["linked"] == 0
-    assert body["skipped"] == 1
-    assert body["errors"][0]["reason"] == "Already in this class."
-
-
-# ---------- skipped rows and the summary ----------
-
-def test_invalid_and_duplicate_rows_are_skipped_and_listed(client, login, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
-    csv_text = HEADER + (
-        "1,Good One,good@test.local,CS200-A\n"
-        "2,No Email,,CS200-A\n"
-        "3,Bad Email,not-an-email,CS200-A\n"
-        "4,Good One Again,GOOD@test.local,CS200-A\n"      # duplicate email, different case
-        "5,,missing@test.local,CS200-A\n")                 # missing name
-
-    body = _upload(client, class_id, csv_text).get_json()
-
-    assert body["added"] == 1
-    assert body["linked"] == 0
-    assert body["skipped"] == 4
-    reasons = {error["row"]: error["reason"] for error in body["errors"]}
-    assert reasons[3] == "Missing email."
-    assert reasons[4] == "Invalid email address."
-    assert "Duplicate of row 2" in reasons[5]
-    assert reasons[6] == "Missing name."
-
-
-def test_a_staff_email_is_skipped(client, login, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
-    csv_text = HEADER + f"1,{TEACHER['name']},{TEACHER['email']},CS200-A\n"
-
-    body = _upload(client, class_id, csv_text).get_json()
-
-    assert body["added"] == 0
-    assert body["linked"] == 0
-    assert body["skipped"] == 1
-    assert body["errors"][0]["reason"] == "This email belongs to a staff account."
-
-
-def test_emails_are_normalised(client, login, app, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
-    csv_text = HEADER + "1,Mixed Case,  Mixed.Case@Test.Local  ,CS200-A\n"
-
-    body = _upload(client, class_id, csv_text).get_json()
-
-    assert body["added"] == 1
     with app.app_context():
-        assert User.find_by_email("mixed.case@test.local") is not None
+        assert len(SchoolClass.find_by_id(class_id).students()) == 3
+        emails = [user.email for user in User.list_all()]
+    assert len(emails) == 5               # 3 seeded users + the 2 created; nobody added twice
+    assert len(emails) == len(set(emails))
 
 
-# ---------- whole-file validation ----------
+def test_created_users_are_students_with_a_temporary_password(client, login, new_class, app):
+    class_id = new_class()
+    body = upload(client, class_id, MIXED).get_json()
+    assert len(body["new_accounts"]) == 2
 
-def test_a_missing_name_or_email_column_rejects_the_file(client, login, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
+    for account in body["new_accounts"]:
+        with app.app_context():
+            stored = User.find_by_email(account["email"])
+            assert stored.role == "student"
+            assert stored.must_change_password is True
+            assert stored.password_hash != account["temporary_password"]
+            assert stored.check_password(account["temporary_password"])
 
-    response = _upload(client, class_id, "id,full_name,mail\n1,A,a@test.local\n")
+    # The temporary password signs the new student in exactly once (then they must change it).
+    account = body["new_accounts"][0]
+    student_client = app.test_client()
+    signed_in = student_client.post("/login", data={
+        "email": account["email"], "password": account["temporary_password"]})
+    assert signed_in.status_code == 302
+    assert student_client.get("/student/dashboard").headers["Location"].endswith(
+        "/account/password")
 
+
+def test_roster_upload_is_audited_without_passwords(client, login, new_class, audit_rows,
+                                                    user_id):
+    class_id = new_class()
+    body = upload(client, class_id, MIXED).get_json()
+
+    row = audit_rows()[-1]
+    assert row["action"] == "class.roster_uploaded"
+    assert row["actor_id"] == user_id(ADMIN)
+    assert row["target_type"] == "class"
+    assert row["target_id"] == class_id
+    assert row["details"] == {"added": 2, "linked": 1, "skipped": 3}
+
+    details = json.dumps(row["details"])
+    for account in body["new_accounts"]:
+        assert account["temporary_password"] not in details
+
+
+# ---------- reading the file ----------
+
+def test_excel_bom_and_messy_headers_are_accepted(client, login, new_class, app):
+    class_id = new_class()
+    text = "Name, Email \nBom Student,bom@test.local\n"
+    response = client.post(f"/api/classes/{class_id}/roster",
+                           data={"file": (BytesIO(text.encode("utf-8-sig")), "roster.csv")},
+                           content_type="multipart/form-data")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["added"] == 1
+    assert body["errors"] == []
+
+
+@pytest.mark.parametrize("filename", ["roster.txt", "roster", "roster.csv.txt"])
+def test_non_csv_filename_is_rejected(client, login, new_class, filename):
+    class_id = new_class()
+    response = upload(client, class_id, MIXED, filename=filename)
     assert response.status_code == 400
-    assert "name" in response.get_json()["message"]
-    assert "email" in response.get_json()["message"]
+    assert response.get_json()["fields"]["file"] == "Upload a .csv file."
 
 
-def test_a_non_csv_file_is_rejected(client, login, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
-
-    response = _upload(client, class_id, HEADER + "1,A,a@test.local,A\n",
-                       filename="roster.txt")
-
+def test_csv_without_an_email_column_is_rejected(client, login, new_class):
+    response = upload(client, new_class(), "name\nAlice\n")
     assert response.status_code == 400
-    assert response.get_json()["message"] == "Only .csv files are accepted."
+    assert "file" in response.get_json()["fields"]
 
 
-def test_a_missing_file_is_rejected(client, login, teacher_class):
-    class_id = teacher_class()
-    login(TEACHER)
+def test_csv_without_a_name_column_is_rejected(client, login, new_class):
+    response = upload(client, new_class(), "email\nalice@test.local\n")
+    assert response.status_code == 400
+    assert "file" in response.get_json()["fields"]
 
+
+def test_no_file_is_rejected(client, login, new_class):
+    class_id = new_class()
     response = client.post(f"/api/classes/{class_id}/roster",
                            data={}, content_type="multipart/form-data")
-
     assert response.status_code == 400
-    assert response.get_json()["message"] == "Choose a CSV file to upload."
+    assert "file" in response.get_json()["fields"]
+
+
+def test_non_utf8_file_is_rejected(client, login, new_class):
+    class_id = new_class()
+    response = client.post(f"/api/classes/{class_id}/roster",
+                           data={"file": (BytesIO(b"name,email\nAndr\xe9,a@test.local\n"),
+                                          "roster.csv")},
+                           content_type="multipart/form-data")
+    assert response.status_code == 400
+    assert "file" in response.get_json()["fields"]
+
+
+def test_rows_missing_a_name_or_email_are_skipped(client, login, new_class):
+    class_id = new_class()
+    csv_text = "name,email\nMissing Person,\n,empty@test.local\nFine,fine@test.local\n"
+    body = upload(client, class_id, csv_text).get_json()
+    assert body["added"] == 1
+    assert body["skipped"] == 2
+    assert [error["row"] for error in body["errors"]] == [2, 3]
+    assert {error["reason"] for error in body["errors"]} == {"Missing name or email"}
+
+
+def test_oversized_upload_is_a_json_413(client, login, new_class, app):
+    class_id = new_class()
+    app.config["MAX_CONTENT_LENGTH"] = 200
+    try:
+        response = client.post(f"/api/classes/{class_id}/roster",
+                               data={"file": (BytesIO(b"name,email\n" + b"x" * 500),
+                                              "roster.csv")},
+                               content_type="multipart/form-data")
+    finally:
+        app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
+    assert response.status_code == 413
+    assert response.is_json
 
 
 # ---------- who may upload ----------
 
-def test_students_cannot_upload_a_roster(client, login, teacher_class):
-    class_id = teacher_class()
+def test_teacher_cannot_upload_even_to_their_own_class(client, login, new_class):
+    class_id = new_class()                # taught by TEACHER
+    login(TEACHER)
+    assert upload(client, class_id, MIXED).status_code == 403
+
+
+def test_students_cannot_upload(client, login, new_class):
+    class_id = new_class()
     login(STUDENT)
-    response = _upload(client, class_id, HEADER + "1,A,a@test.local,A\n")
-    assert response.status_code == 403
+    assert upload(client, class_id, MIXED).status_code == 403
 
 
-def test_visitors_cannot_upload_a_roster(client, teacher_class):
-    class_id = teacher_class()
-    client.post("/logout")          # teacher_class() left the admin logged in
-    response = _upload(client, class_id, HEADER + "1,A,a@test.local,A\n")
+def test_visitors_are_asked_to_log_in(client, new_class):
+    class_id = new_class()
+    client.post("/logout")
+    response = upload(client, class_id, MIXED)
     assert response.status_code == 401
     assert response.get_json()["error"] == "login_required"
 
 
-def test_another_teacher_cannot_upload_to_someone_elses_class(
-        client, login, app, teacher_class):
-    class_id = teacher_class()
-    with app.app_context():
-        User.create("Other Teacher", "other@test.local", "pass-123", "teacher")
-    login({"name": "Other Teacher", "email": "other@test.local", "password": "pass-123"})
-
-    response = _upload(client, class_id, HEADER + "1,A,a@test.local,A\n")
-
-    assert response.status_code == 403
-
-
-def test_admin_can_upload_to_any_class(client, login, teacher_class):
-    class_id = teacher_class()
+def test_missing_class_is_404(client, login):
     login(ADMIN)
-
-    response = _upload(client, class_id, HEADER + "1,Admin Added,adminadded@test.local,A\n")
-
-    assert response.status_code == 200, response.get_json()
-    assert response.get_json()["added"] == 1
-
-
-# ---------- audit ----------
-
-def test_upload_writes_one_audit_row(client, login, teacher_class, audit_rows):
-    class_id = teacher_class()
-    login(TEACHER)
-    _upload(client, class_id, HEADER + "1,A,a@test.local,A\n")
-
-    rows = [row for row in audit_rows() if row["action"] == "class.roster_imported"]
-    assert len(rows) == 1
-    assert rows[0]["details"] == {"added": 1, "linked": 0, "skipped": 0}
-
-
-# ---------- the parser on its own ----------
-
-def test_parser_accepts_a_bom_and_extra_columns():
-    rows, skipped = parse_roster("\ufeffname,email,anything\nA,a@test.local,x\n")
-    assert rows == [{"row": 2, "name": "A", "email": "a@test.local"}]
-    assert skipped == []
-
-
-def test_parser_strips_whitespace_and_lowercases_email():
-    rows, _ = parse_roster("Name,Email\n  A B  ,  A@B.COM \n")
-    assert rows[0]["name"] == "A B"
-    assert rows[0]["email"] == "a@b.com"
-
-
-def test_parser_rejects_a_file_without_headers():
-    with pytest.raises(CsvError):
-        parse_roster("")
+    assert upload(client, 99999, MIXED).status_code == 404

@@ -4,8 +4,6 @@ Admins create and delete classes and choose who is in them. A teacher can see
 only the classes they teach ("My Classes"); an admin can see every class.
 Every change writes an audit_log row in the same transaction.
 """
-import secrets
-
 import pymysql
 from flask import g, jsonify, request
 
@@ -14,24 +12,10 @@ from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.school_class import SchoolClass
 from app.models.user import User
-from app.services.roster import CsvError, parse_roster
+from app.services.roster import RosterError, enroll, parse_roster
 
 MAX_NAME = 120
 MAX_SECTION = 40
-# The browser may send the upload under any of these form field names.
-ROSTER_FIELDS = ("file", "roster", "csv")
-
-
-def _temporary_password():
-    """A random password for a freshly imported student.
-
-    Sending it out is a separate job (a reset/notification story); for now the
-    account exists with a password nobody knows, which is safer than a shared
-    default everyone could guess.
-    """
-    return secrets.token_urlsafe(16)
-
-
 HAS_EXAMS = "This class has exams assigned."
 
 
@@ -168,65 +152,28 @@ class ClassApiController:
         return "", 204
 
     def upload_roster(self, class_id):
-        """US-07: add students to a class from a CSV (name + email columns).
-
-        Existing students are linked to the class, new ones get an account,
-        bad rows are skipped and returned to the browser in `errors`.
-        """
+        """US-07: enroll a class from an uploaded CSV. Admins only (route decorator)."""
         school_class, failure = _find_class(class_id)
         if failure:
             return failure
-        if not school_class.is_owned_by(g.user):
-            return error("You do not have access to this class.", status=403)
 
-        uploaded = next((request.files[field] for field in ROSTER_FIELDS
-                         if field in request.files), None)
-        if uploaded is None or not uploaded.filename:
-            return error("Choose a CSV file to upload.",
-                         fields={"file": "This field is required."})
-        if not uploaded.filename.lower().endswith(".csv"):
-            return error("Only .csv files are accepted.", fields={"file": "Only .csv files."})
-
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return error("Choose a CSV file to upload.", fields={"file": "Choose a CSV file."})
+        if not upload.filename.lower().endswith(".csv"):
+            return error("Upload a .csv file.", fields={"file": "Upload a .csv file."})
         try:
-            valid_rows, skipped = parse_roster(uploaded.read())
-        except CsvError as exc:
-            return error(str(exc), fields={"file": str(exc)})
+            # utf-8-sig drops the BOM that Excel puts at the start of a saved CSV.
+            text = upload.read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return error("The file must be UTF-8 text.",
+                         fields={"file": "The file must be UTF-8 text."})
+        try:
+            rows = parse_roster(text)
+        except RosterError as problem:
+            return error(str(problem), fields={"file": str(problem)})
 
-        added = linked = 0
-        for row in valid_rows:
-            existing = User.find_by_email(row["email"])
-            try:
-                if existing is None:
-                    student = User.create(row["name"], row["email"],
-                                          _temporary_password(), "student")
-                    school_class.add_student(student.id)
-                    added += 1
-                elif existing.role != "student":
-                    skipped.append({**row, "reason": "This email belongs to a staff account."})
-                elif school_class.has_student(existing.id):
-                    skipped.append({**row, "reason": "Already in this class."})
-                else:
-                    school_class.add_student(existing.id)
-                    linked += 1
-            except pymysql.err.IntegrityError:
-                # The email was inserted between our lookup and this insert.
-                skipped.append({**row, "reason": "Could not be saved (duplicate email)."})
-
-        with get_db().transaction():
-            AuditLog.write(g.user.id, "class.roster_imported", "class", school_class.id,
-                           {"added": added, "linked": linked, "skipped": len(skipped)})
-
-        body = SchoolClass.find_by_id(school_class.id).to_dict()
-        body["students"] = school_class.students()
-        return jsonify({
-            "class": body,
-            "students": body["students"],
-            "added": added,
-            "linked": linked,
-            "skipped": len(skipped),
-            "total": added + linked + len(skipped),
-            "errors": skipped,
-        })
+        return jsonify(enroll(school_class, rows, g.user.id))
 
     def move_student(self, class_id, student_id):
         """Move a student from this class to another in one step (US-29, added 1 Dec)."""
