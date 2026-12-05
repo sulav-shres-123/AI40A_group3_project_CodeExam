@@ -188,6 +188,21 @@ class Exam(BaseModel):
             "SELECT class_id FROM exam_classes WHERE exam_id = %s ORDER BY class_id", (self.id,))
         return [row["class_id"] for row in rows]
 
+    def set_classes(self, class_ids):
+        """Replace this exam's assigned classes in one transaction (US-08).
+
+        Duplicates are ignored. Returns the saved ids, sorted.
+        """
+        unique = sorted(set(int(class_id) for class_id in class_ids))
+        db = self.db()
+        with db.transaction():
+            db.execute("DELETE FROM exam_classes WHERE exam_id = %s", (self.id,))
+            for class_id in unique:
+                db.execute(
+                    "INSERT INTO exam_classes (exam_id, class_id) VALUES (%s, %s)",
+                    (self.id, class_id))
+        return unique
+
     def is_assigned_to_student(self, student_id):
         """True if the student is in at least one class assigned to this exam."""
         return self.db().fetch_one(
@@ -218,13 +233,21 @@ class Exam(BaseModel):
     def publish_problems(self):
         """Human-readable reasons this exam cannot be published yet; empty when it can.
 
-        Each rule is its own check, so US-08 can add the class and window rules
-        without changing the shape of the result.
+        Each rule is its own check, so the class and window rules (US-08) and the
+        question rules (US-06) stay independent.
         """
         problems = []
+        if not self.class_ids():
+            problems.append("Assign at least one class.")
+        if self.opens_at is None or self.closes_at is None:
+            problems.append("Set the open and close time.")
+        elif self.closes_at <= self.opens_at:
+            problems.append("The close time must be after the open time.")
         questions = Question.list_for_exam(self.id)
         if not questions:
             problems.append("The exam has no questions.")
+        # The team plans to require a hidden test on every question. To relax this to
+        # "at least one question with a hidden test", replace the loop with one any().
         for question in questions:
             if TestCase.hidden_count(question.id) == 0:
                 problems.append(f"Question {question.position} has no hidden test.")
