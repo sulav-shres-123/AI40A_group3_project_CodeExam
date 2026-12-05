@@ -369,9 +369,38 @@ kbd {
 .ws-side { border-left: 1px solid var(--line); background: #f8fafc; overflow-y: auto; padding: 10px; }
 .side-block { background: #fff; border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px; margin-bottom: 8px; }
 .side-block h2 { margin: 0 0 8px; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side-count {
+  font: 600 9.5px var(--mono); letter-spacing: 0; text-transform: none;
+  color: var(--muted); background: var(--bg); border: 1px solid var(--line-soft);
+  border-radius: 999px; padding: 1px 7px;
+}
 
 /* US-13 question sidebar */
-.question-list { display: flex; flex-direction: column; gap: 6px; }
+.question-tools { display: flex; flex-direction: column; gap: 5px; margin-bottom: 7px; }
+.question-filter {
+  width: 100%; padding: 5px 8px; font: 500 11px var(--font); color: var(--text);
+  border: 1px solid var(--line); border-radius: 6px; background: #fff;
+}
+.question-filter:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 2px #e4ecff; }
+.question-filter::placeholder { color: #9aa4b5; }
+.question-filter-status { display: flex; gap: 3px; }
+.qfilter {
+  flex: 1; padding: 3px 4px; border: 1px solid var(--line); border-radius: 5px;
+  background: #fff; color: var(--muted);
+  font: 600 9px var(--mono); letter-spacing: .02em; cursor: pointer;
+}
+.qfilter:hover { border-color: var(--blue-line); color: var(--blue); }
+.qfilter.is-active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.qfilter:focus-visible { outline: 0; box-shadow: 0 0 0 2px #cddcff; }
+.question-list {
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: min(46vh, 380px); overflow-y: auto; padding-right: 2px;
+  scrollbar-width: thin;
+}
+.question-list::-webkit-scrollbar { width: 7px; }
+.question-list::-webkit-scrollbar-thumb { background: #d4dbe6; border-radius: 999px; }
+.question-empty { margin: 8px 0 0; padding: 10px 8px; text-align: center; font-size: 10.5px; color: var(--muted); }
 .question-item {
   display: flex; flex-direction: column; gap: 4px; width: 100%;
   text-align: left; padding: 7px 8px;

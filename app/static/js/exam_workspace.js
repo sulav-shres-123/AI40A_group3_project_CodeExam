@@ -22,7 +22,7 @@
   let stdinLines = [];
   let consoleLog = [];
 
-  // US-13: three questions, each with its own statement and its own saved code.
+  // US-13: every question has its own statement and its own saved code.
   const QUESTIONS = [
     {
       number: 1,
@@ -108,6 +108,266 @@
         { title: "Example 1 - Three lists", input: "lists = [[1,4,5],[1,3,4],[2,6]]", output: "[1,1,2,3,4,4,5,6]", note: "" },
         { title: "Example 2 - No lists", input: "lists = []", output: "[]", note: "With no lists there is nothing to merge." }
       ]
+    },
+    {
+      number: 4,
+      title: "Two Sum",
+      points: 5,
+      difficulty: "Easy",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target. Each input has exactly one solution.",
+      signature: "def twoSum(nums: List[int], target: int) -> List[int]:",
+      starter: [
+        "# Q4: Two Sum",
+        "# Return the two indices that add up to target.",
+        "class Solution:",
+        "    def twoSum(self, nums, target):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "2 <= nums.length <= 10^4.",
+        "Exactly one valid answer exists.",
+        "Target complexity: O(N) time."
+      ],
+      samples: [
+        { title: "Example 1 - Pair in the middle", input: "nums = [2,7,11,15], target = 9", output: "[0,1]", note: "" },
+        { title: "Example 2 - Same value twice", input: "nums = [3,3], target = 6", output: "[0,1]", note: "" }
+      ]
+    },
+    {
+      number: 5,
+      title: "Merge Intervals",
+      points: 5,
+      difficulty: "Medium",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given an array of intervals, merge all overlapping intervals and return the non-overlapping intervals that cover every input interval.",
+      signature: "def merge(intervals: List[List[int]]) -> List[List[int]]:",
+      starter: [
+        "# Q5: Merge Intervals",
+        "# Merge every overlapping interval.",
+        "class Solution:",
+        "    def merge(self, intervals):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "1 <= intervals.length <= 10^4.",
+        "0 <= start <= end <= 10^4.",
+        "Target complexity: O(N log N) time."
+      ],
+      samples: [
+        { title: "Example 1 - Overlap", input: "intervals = [[1,3],[2,6],[8,10],[15,18]]", output: "[[1,6],[8,10],[15,18]]", note: "" },
+        { title: "Example 2 - Touching intervals", input: "intervals = [[1,4],[4,5]]", output: "[[1,5]]", note: "Intervals that merely touch are merged." }
+      ]
+    },
+    {
+      number: 6,
+      title: "Longest Substring Without Repeating Characters",
+      points: 5,
+      difficulty: "Medium",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given a string s, find the length of the longest substring that contains no repeated characters.",
+      signature: "def lengthOfLongestSubstring(s: str) -> int:",
+      starter: [
+        "# Q6: Longest Substring Without Repeating Characters",
+        "# Return the length of the longest unique-character substring.",
+        "class Solution:",
+        "    def lengthOfLongestSubstring(self, s):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "0 <= s.length <= 5 * 10^4.",
+        "s consists of printable ASCII characters.",
+        "Target complexity: O(N) time."
+      ],
+      samples: [
+        { title: "Example 1 - Repeat at the end", input: "s = \"abcabcbb\"", output: "3", note: "\"abc\" is the longest substring." },
+        { title: "Example 2 - Empty string", input: "s = \"\"", output: "0", note: "" }
+      ]
+    },
+    {
+      number: 7,
+      title: "Binary Tree Level Order Traversal",
+      points: 5,
+      difficulty: "Medium",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given the root of a binary tree, return the values level by level, from left to right.",
+      signature: "def levelOrder(root: Optional[TreeNode]) -> List[List[int]]:",
+      starter: [
+        "# Q7: Binary Tree Level Order Traversal",
+        "# Return node values grouped by level.",
+        "class Solution:",
+        "    def levelOrder(self, root):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "The number of nodes is in the range [0, 2000].",
+        "-1000 <= Node.val <= 1000.",
+        "Target complexity: O(N) time."
+      ],
+      samples: [
+        { title: "Example 1 - Three levels", input: "root = [3,9,20,null,null,15,7]", output: "[[3],[9,20],[15,7]]", note: "" },
+        { title: "Example 2 - Empty tree", input: "root = []", output: "[]", note: "" }
+      ]
+    },
+    {
+      number: 8,
+      title: "LRU Cache",
+      points: 10,
+      difficulty: "Hard",
+      timeLimit: "1.5 s",
+      memory: "256 MB",
+      statement: "Design a cache with a fixed capacity that evicts the least recently used key when full. get and put must both run in O(1) average time.",
+      signature: "class LRUCache:\n    def __init__(self, capacity: int): ...\n    def get(self, key: int) -> int: ...\n    def put(self, key: int, value: int) -> None: ...",
+      starter: [
+        "# Q8: LRU Cache",
+        "# Implement get() and put() with O(1) average time.",
+        "class LRUCache:",
+        "    def __init__(self, capacity):",
+        "        # your code here",
+        "        pass",
+        "",
+        "    def get(self, key):",
+        "        # your code here",
+        "        pass",
+        "",
+        "    def put(self, key, value):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "1 <= capacity <= 3000.",
+        "0 <= key, value <= 10^4.",
+        "At most 2 * 10^5 calls to get and put."
+      ],
+      samples: [
+        { title: "Example 1 - Eviction", input: "put(1,1), put(2,2), get(1), put(3,3), get(2)", output: "1, then -1", note: "Key 2 was evicted because it was least recently used." },
+        { title: "Example 2 - Update recency", input: "put(1,1), put(2,2), get(1), put(1,10), get(1)", output: "1, then 10", note: "" }
+      ]
+    },
+    {
+      number: 9,
+      title: "Number of Islands",
+      points: 5,
+      difficulty: "Medium",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given a 2D grid of '1' (land) and '0' (water), count the number of islands. An island is land connected horizontally or vertically.",
+      signature: "def numIslands(grid: List[List[str]]) -> int:",
+      starter: [
+        "# Q9: Number of Islands",
+        "# Count connected groups of land.",
+        "class Solution:",
+        "    def numIslands(self, grid):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "m == grid.length, n == grid[i].length.",
+        "1 <= m, n <= 300.",
+        "Target complexity: O(m * n) time."
+      ],
+      samples: [
+        { title: "Example 1 - Three islands", input: "grid = [[\"1\",\"1\",\"0\"],[\"1\",\"0\",\"0\"],[\"0\",\"0\",\"1\"]]", output: "2", note: "" },
+        { title: "Example 2 - No land", input: "grid = [[\"0\",\"0\"],[\"0\",\"0\"]]", output: "0", note: "" }
+      ]
+    },
+    {
+      number: 10,
+      title: "Coin Change",
+      points: 10,
+      difficulty: "Medium",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given coin denominations and an amount, return the fewest coins needed to make that amount. Return -1 if it cannot be made.",
+      signature: "def coinChange(coins: List[int], amount: int) -> int:",
+      starter: [
+        "# Q10: Coin Change",
+        "# Return the minimum number of coins, or -1.",
+        "class Solution:",
+        "    def coinChange(self, coins, amount):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "1 <= coins.length <= 12.",
+        "0 <= amount <= 10^4.",
+        "Target complexity: O(amount * coins.length) time."
+      ],
+      samples: [
+        { title: "Example 1 - Fewest coins", input: "coins = [1,2,5], amount = 11", output: "3", note: "5 + 5 + 1." },
+        { title: "Example 2 - Impossible", input: "coins = [2], amount = 3", output: "-1", note: "" }
+      ]
+    },
+    {
+      number: 11,
+      title: "Course Schedule",
+      points: 5,
+      difficulty: "Medium",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given the number of courses and prerequisite pairs, determine whether all courses can be finished. This is equivalent to detecting a cycle.",
+      signature: "def canFinish(numCourses: int, prerequisites: List[List[int]]) -> bool:",
+      starter: [
+        "# Q11: Course Schedule",
+        "# Return True if every course can be completed.",
+        "class Solution:",
+        "    def canFinish(self, numCourses, prerequisites):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "1 <= numCourses <= 2000.",
+        "0 <= prerequisites.length <= 5000.",
+        "Target complexity: O(V + E) time."
+      ],
+      samples: [
+        { title: "Example 1 - No cycle", input: "numCourses = 2, prerequisites = [[1,0]]", output: "true", note: "" },
+        { title: "Example 2 - Cycle", input: "numCourses = 2, prerequisites = [[1,0],[0,1]]", output: "false", note: "" }
+      ]
+    },
+    {
+      number: 12,
+      title: "Trapping Rain Water",
+      points: 5,
+      difficulty: "Hard",
+      timeLimit: "2.0 s",
+      memory: "256 MB",
+      statement: "Given elevation heights, compute how much rain water is trapped between the bars after it rains.",
+      signature: "def trap(height: List[int]) -> int:",
+      starter: [
+        "# Q12: Trapping Rain Water",
+        "# Return the total trapped water.",
+        "class Solution:",
+        "    def trap(self, height):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "1 <= height.length <= 2 * 10^4.",
+        "0 <= height[i] <= 10^5.",
+        "Target complexity: O(N) time with O(1) extra space."
+      ],
+      samples: [
+        { title: "Example 1 - Two basins", input: "height = [0,1,0,2,1,0,1,3,2,1,2,1]", output: "6", note: "" },
+        { title: "Example 2 - No basin", input: "height = [4,2,3]", output: "1", note: "" }
+      ]
     }
   ];
 
@@ -129,6 +389,11 @@
   });
 
   let currentQuestion = 1;
+
+  // US-13: with a full exam the sidebar can be long, so it has a text filter
+  // and an All / Open / Done status filter instead of listing everything at once.
+  let questionQuery = "";
+  let questionStatusFilter = "all";
 
   function stateFor(number) {
     return questionState[number];
@@ -287,12 +552,41 @@
     if (runtimeMeta) runtimeMeta.textContent = "Runtime: –";
   }
 
+  function questionMatchesFilter(question) {
+    const state = stateFor(question.number);
+    if (questionStatusFilter === "open" && state.status === "submitted") return false;
+    if (questionStatusFilter === "done" && state.status !== "submitted") return false;
+
+    const query = questionQuery.trim().toLowerCase();
+    if (!query) return true;
+    return String(question.number).indexOf(query) !== -1
+      || ("q" + question.number).indexOf(query) !== -1
+      || question.title.toLowerCase().indexOf(query) !== -1;
+  }
+
+  function syncQuestionFilterControls() {
+    const input = $("questionFilter");
+    if (input && input.value !== questionQuery) input.value = questionQuery;
+    document.querySelectorAll("[data-status-filter]").forEach((button) => {
+      const isActive = button.dataset.statusFilter === questionStatusFilter;
+      button.classList.toggle("is-active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
+  }
+
   function selectQuestion(number) {
     if (!questionState[number] || number === currentQuestion) return;
 
     saveCurrentQuestion();
     currentQuestion = number;
     const state = currentState();
+
+    // Never leave the student looking at a list where their question is hidden.
+    if (!questionMatchesFilter(currentQuestionData())) {
+      questionQuery = "";
+      questionStatusFilter = "all";
+      syncQuestionFilterControls();
+    }
 
     code.value = state.code;
     stdinLines = state.stdinLines.slice();
@@ -313,8 +607,20 @@
     const list = $("questionList");
     if (!list) return;
 
+    const visible = QUESTIONS.filter(questionMatchesFilter);
+    const filtered = questionQuery.trim() !== "" || questionStatusFilter !== "all";
+
+    if ($("questionCount")) {
+      $("questionCount").textContent = filtered
+        ? visible.length + " of " + QUESTIONS.length
+        : String(QUESTIONS.length);
+    }
+    if ($("questionEmpty")) {
+      $("questionEmpty").hidden = visible.length > 0;
+    }
+
     const fragment = document.createDocumentFragment();
-    QUESTIONS.forEach((question) => {
+    visible.forEach((question) => {
       const state = stateFor(question.number);
       const isCurrent = question.number === currentQuestion;
       const item = el("button", "question-item" + (isCurrent ? " is-current" : ""));
@@ -334,6 +640,11 @@
       fragment.append(item);
     });
     list.replaceChildren(fragment);
+
+    const current = list.querySelector(".question-item.is-current");
+    if (current && typeof current.scrollIntoView === "function") {
+      current.scrollIntoView({ block: "nearest" });
+    }
   }
 
   function sampleRow(label, value) {
@@ -552,6 +863,46 @@
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
+    syncQuestionFilterControls();
+
+    const filterInput = $("questionFilter");
+    if (filterInput) {
+      filterInput.addEventListener("input", () => {
+        questionQuery = filterInput.value;
+        renderQuestionSidebar();
+      });
+      filterInput.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          filterInput.value = "";
+          questionQuery = "";
+          renderQuestionSidebar();
+          return;
+        }
+        if (event.key !== "Enter") return;
+        // Enter jumps to the first question that matches, then clears the filter.
+        event.preventDefault();
+        const list = $("questionList");
+        const first = list && list.querySelector("[data-question]");
+        if (!first) return;
+        const target = Number(first.dataset.question);
+        questionQuery = "";
+        filterInput.value = "";
+        if (target === currentQuestion) {
+          renderQuestionSidebar();
+          syncQuestionFilterControls();
+        } else {
+          selectQuestion(target);
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-status-filter]").forEach((button) => {
+      button.addEventListener("click", () => {
+        questionStatusFilter = button.dataset.statusFilter;
+        syncQuestionFilterControls();
+        renderQuestionSidebar();
+      });
+    });
 
     const runBtn = $("runCode");
     const runTestsBtn = $("runTests");

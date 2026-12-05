@@ -286,9 +286,23 @@
     <!-- ============================================================ -->
     <aside class="ws-side" aria-label="Exam and sandbox information">
       <section class="side-block">
-        <h2>Questions</h2>
+        <h2 class="side-head">
+          <span>Questions</span>
+          <span class="side-count" id="questionCount">12</span>
+        </h2>
+        <div class="question-tools">
+          <input type="search" id="questionFilter" class="question-filter"
+                 placeholder="Find by number or title" autocomplete="off"
+                 aria-label="Filter questions">
+          <div class="question-filter-status" role="group" aria-label="Filter questions by status">
+            <button type="button" class="qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="qfilter" data-status-filter="open" aria-pressed="false">Open</button>
+            <button type="button" class="qfilter" data-status-filter="done" aria-pressed="false">Done</button>
+          </div>
+        </div>
         <div class="question-list" id="questionList" aria-label="Exam questions"></div>
-        <p class="side-note">Pick any question. Your code is kept and the timer keeps running.</p>
+        <p class="question-empty" id="questionEmpty" hidden>No questions match this filter.</p>
+        <p class="side-note">Pick any question, or press Enter to jump to the first match. Your code is kept and the timer keeps running.</p>
       </section>
 
       <section class="side-block">
