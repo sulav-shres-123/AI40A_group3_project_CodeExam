@@ -1,4 +1,3 @@
-/* US-07 roster upload page. Builds on app.css; only this page loads this file. */
 .card { margin-bottom: 24px; }
 .card:last-child { margin-bottom: 0; }
 .card.c-blue { border-top: 3px solid var(--color-primary); }
