@@ -19,7 +19,7 @@ class Database:
             charset="utf8mb4",
             init_command="SET time_zone = '+00:00'",  # all times in UTC
         )
-        self.__depth = 0   # how many transaction() blocks are open right now
+        self.__depth    = 0   # how many transaction() blocks are open right now
 
     def fetch_one(self, sql, params=()):
         with self.__connection.cursor() as cur:
