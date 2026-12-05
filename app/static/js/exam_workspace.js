@@ -22,10 +22,125 @@
   let stdinLines = [];
   let consoleLog = [];
 
-  const STARTER = `# Write your Python solution here.
-# Read input with input() and print the answer with print().
-# Put the input your program needs in the "Input (stdin)" box below.
-`;
+  // US-13: three questions, each with its own statement and its own saved code.
+  const QUESTIONS = [
+    {
+      number: 1,
+      title: "Reverse a Singly Linked List",
+      points: 10,
+      difficulty: "Easy",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given the head of a singly linked list, reverse the list and return the reversed list.",
+      signature: "def reverseList(head: Optional[ListNode]) -> Optional[ListNode]:",
+      starter: [
+        "# Q1: Reverse a Singly Linked List",
+        "# Return the reversed list.",
+        "class Solution:",
+        "    def reverseList(self, head):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "Number of nodes is in the range [0, 5000].",
+        "Node value domain: -5000 <= Node.val <= 5000.",
+        "Target complexity: O(N) time, O(1) extra space."
+      ],
+      samples: [
+        { title: "Example 1 - Multiple nodes", input: "head = [1,2,3,4,5]", output: "[5,4,3,2,1]", note: "" },
+        { title: "Example 2 - Edge case", input: "head = []", output: "[]", note: "The empty list trivially reverses to an empty list." }
+      ]
+    },
+    {
+      number: 2,
+      title: "Valid Parentheses",
+      points: 15,
+      difficulty: "Medium",
+      timeLimit: "1.0 s",
+      memory: "128 MB",
+      statement: "Given a string s containing just the characters '(', ')', '{', '}', '[' and ']', determine if the input string is valid. Brackets must close in the correct order.",
+      signature: "def isValid(s: str) -> bool:",
+      starter: [
+        "# Q2: Valid Parentheses",
+        "# Return True if every bracket is closed in the correct order.",
+        "class Solution:",
+        "    def isValid(self, s):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "1 <= s.length <= 10^4.",
+        "s consists only of the characters ()[]{}.",
+        "An empty string is not a test case."
+      ],
+      samples: [
+        { title: "Example 1 - Balanced", input: "s = \"()[]{}\"", output: "true", note: "" },
+        { title: "Example 2 - Wrong order", input: "s = \"(]\"", output: "false", note: "A closing bracket must match the most recent opening bracket." }
+      ]
+    },
+    {
+      number: 3,
+      title: "Merge K Sorted Lists",
+      points: 20,
+      difficulty: "Hard",
+      timeLimit: "2.0 s",
+      memory: "256 MB",
+      statement: "You are given an array of k linked lists, each sorted in ascending order. Merge all the lists into one sorted linked list and return its head.",
+      signature: "def mergeKLists(lists: List[Optional[ListNode]]) -> Optional[ListNode]:",
+      starter: [
+        "# Q3: Merge K Sorted Lists",
+        "# Merge all sorted lists into one sorted list.",
+        "class Solution:",
+        "    def mergeKLists(self, lists):",
+        "        # your code here",
+        "        pass",
+        ""
+      ].join("\n"),
+      constraints: [
+        "k == lists.length.",
+        "0 <= k <= 10^4.",
+        "The sum of all list lengths is at most 10^4.",
+        "Target complexity: O(N log k)."
+      ],
+      samples: [
+        { title: "Example 1 - Three lists", input: "lists = [[1,4,5],[1,3,4],[2,6]]", output: "[1,1,2,3,4,4,5,6]", note: "" },
+        { title: "Example 2 - No lists", input: "lists = []", output: "[]", note: "With no lists there is nothing to merge." }
+      ]
+    }
+  ];
+
+  const STATUS_LABELS = {
+    not_started: "Not started",
+    in_progress: "In progress",
+    submitted: "Submitted"
+  };
+
+  const questionState = {};
+  QUESTIONS.forEach((question) => {
+    questionState[question.number] = {
+      code: question.starter,
+      stdinLines: [],
+      consoleLog: [],
+      status: question.number === 1 ? "in_progress" : "not_started",
+      attempts: 0
+    };
+  });
+
+  let currentQuestion = 1;
+
+  function stateFor(number) {
+    return questionState[number];
+  }
+
+  function currentState() {
+    return questionState[currentQuestion];
+  }
+
+  function currentQuestionData() {
+    return QUESTIONS[currentQuestion - 1];
+  }
 
   // ── Server helpers ─────────────────────────────────────────────────────────
   function csrfToken() {
@@ -143,6 +258,163 @@
     setTimeout(() => { toast.hidden = true; }, 4000);
   }
 
+  // ── US-13: question navigation and per-question state ─────────────────────
+  // The code, queued input and console are saved per question, so switching
+  // questions never throws work away. The timer is never touched here.
+  function saveCurrentQuestion() {
+    const state = currentState();
+    state.code = code.value;
+    state.stdinLines = stdinLines.slice();
+    state.consoleLog = consoleLog.slice();
+  }
+
+  function markInProgress() {
+    const state = currentState();
+    if (state.status !== "not_started") return;
+    state.status = "in_progress";
+    renderQuestionSidebar();
+    renderSubmissionFacts();
+  }
+
+  function resetResultsPanel(message) {
+    if (resultsPanel) {
+      resultsPanel.replaceChildren(el("p", "notice", message));
+    }
+    if (passCount) {
+      passCount.textContent = "–";
+      passCount.classList.remove("all-pass");
+    }
+    if (runtimeMeta) runtimeMeta.textContent = "Runtime: –";
+  }
+
+  function selectQuestion(number) {
+    if (!questionState[number] || number === currentQuestion) return;
+
+    saveCurrentQuestion();
+    currentQuestion = number;
+    const state = currentState();
+
+    code.value = state.code;
+    stdinLines = state.stdinLines.slice();
+    consoleLog = state.consoleLog.slice();
+
+    updateGutter();
+    updateQueuedInput();
+    renderConsole();
+    resetResultsPanel("Switch tabs or press Run code to run Q" + number + ".");
+    renderQuestionSidebar();
+    renderProblem();
+    renderSubmissionFacts();
+    activateTab("results");
+    code.focus();
+  }
+
+  function renderQuestionSidebar() {
+    const list = $("questionList");
+    if (!list) return;
+
+    const fragment = document.createDocumentFragment();
+    QUESTIONS.forEach((question) => {
+      const state = stateFor(question.number);
+      const isCurrent = question.number === currentQuestion;
+      const item = el("button", "question-item" + (isCurrent ? " is-current" : ""));
+      item.type = "button";
+      item.dataset.question = String(question.number);
+      item.setAttribute("aria-pressed", String(isCurrent));
+      item.title = "Question " + question.number + ": " + question.title;
+
+      const row = el("span", "question-row");
+      row.append(el("span", "question-num", String(question.number)));
+      row.append(el("span", "question-title", question.title));
+      row.append(el("span", "question-points", question.points + " pts"));
+      item.append(row);
+      item.append(el("span",
+        "question-status status-" + state.status.replace(/_/g, "-"),
+        STATUS_LABELS[state.status]));
+      fragment.append(item);
+    });
+    list.replaceChildren(fragment);
+  }
+
+  function sampleRow(label, value) {
+    const row = el("div");
+    row.append(el("dt", null, label));
+    row.append(el("dd", null, value));
+    return row;
+  }
+
+  function renderProblem() {
+    const question = currentQuestionData();
+
+    if ($("currentQuestionLabel")) {
+      $("currentQuestionLabel").textContent = "Q" + question.number + " of " + QUESTIONS.length;
+    }
+    if ($("currentQuestionTitle")) {
+      $("currentQuestionTitle").textContent = question.title;
+    }
+    if ($("currentQuestionPoints")) {
+      $("currentQuestionPoints").textContent = question.points + " pts";
+    }
+    if ($("totalPoints")) {
+      const total = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
+      $("totalPoints").textContent = total + " pts total";
+    }
+
+    $("problemTitle").textContent = question.number + ". " + question.title;
+    const badge = $("problemBadge");
+    const badgeColour = question.difficulty === "Easy" ? "pill-green"
+      : question.difficulty === "Medium" ? "pill-amber" : "pill-red";
+    badge.className = "pill " + badgeColour;
+    badge.textContent = question.difficulty + " · " + question.points + " pts";
+    $("problemTimeLimit").textContent = question.timeLimit;
+    $("problemMemory").textContent = question.memory;
+    $("problemStatement").textContent = question.statement;
+    $("problemSignature").textContent = question.signature;
+
+    const constraints = $("problemConstraints");
+    constraints.replaceChildren(...question.constraints.map((text) => el("li", null, text)));
+
+    const samples = $("problemSamples");
+    const fragment = document.createDocumentFragment();
+    question.samples.forEach((sample) => {
+      const article = el("article", "sample");
+      article.append(el("h3", null, sample.title));
+      const list = el("dl", "sample-io");
+      list.append(sampleRow("Input", sample.input));
+      list.append(sampleRow("Output", sample.output));
+      article.append(list);
+      if (sample.note) {
+        article.append(el("p", "sample-note", sample.note));
+      }
+      fragment.append(article);
+    });
+    samples.replaceChildren(fragment);
+
+    if ($("submitSolutionLabel")) {
+      $("submitSolutionLabel").textContent = "Submit solution (Q" + question.number + ")";
+    }
+
+    document.querySelectorAll("[data-question-nav]").forEach((button) => {
+      const isPrev = button.dataset.questionNav === "prev";
+      button.disabled = isPrev ? currentQuestion === 1 : currentQuestion === QUESTIONS.length;
+    });
+  }
+
+  function renderSubmissionFacts() {
+    const state = currentState();
+    if ($("attemptCount")) $("attemptCount").textContent = String(state.attempts);
+
+    if ($("lastStatus")) {
+      const colour = state.status === "submitted" ? "pill-green"
+        : state.status === "in_progress" ? "pill-amber" : "pill-blue";
+      $("lastStatus").replaceChildren(
+        el("span", "pill " + colour, STATUS_LABELS[state.status]));
+    }
+    if ($("lastScore")) {
+      $("lastScore").textContent = state.status === "submitted" ? "Pending" : "–";
+    }
+  }
+
   // ── Event: Run code ────────────────────────────────────────────────────────
   let running = false;
 
@@ -154,6 +426,9 @@
     }
     if (running) return;
     running = true;
+
+    currentState().code = source;
+    markInProgress();
 
     const runBtn = $("runCode");
     if (runBtn) runBtn.disabled = true;
@@ -190,16 +465,21 @@
 
   // ── Event: Reset code ─────────────────────────────────────────────────────
   function onResetCode() {
-    code.value = STARTER;
+    const state = currentState();
+    state.code = currentQuestionData().starter;
+    state.stdinLines = [];
+    state.consoleLog = [];
+    if (state.status !== "submitted") state.status = "not_started";
+
+    code.value = state.code;
     stdinLines = [];
     consoleLog = [];
     updateQueuedInput();
+    updateGutter();
     renderConsole();
-    resultsPanel.replaceChildren(
-      el("p", "notice", "Code reset. Write your solution and press Run code."));
-    passCount.textContent = "–";
-    passCount.classList.remove("all-pass");
-    runtimeMeta.textContent = "Runtime: –";
+    resetResultsPanel("Code reset. Write your solution and press Run code.");
+    renderQuestionSidebar();
+    renderSubmissionFacts();
     code.focus();
   }
 
@@ -234,8 +514,15 @@
       showToast("Write some code before submitting.", "error");
       return;
     }
+    const state = currentState();
+    state.code = code.value;
+    state.attempts += 1;
+    state.status = "submitted";
+    renderQuestionSidebar();
+    renderSubmissionFacts();
     // Full grading is queued and handled by the background worker (US-20).
-    showToast("Submission saved. It will be graded when you submit the exam.", "success");
+    showToast("Submission saved for Q" + currentQuestion + ". It will be graded when you submit the exam.",
+      "success");
   }
 
   // ── Editor conveniences ───────────────────────────────────────────────────
@@ -257,25 +544,14 @@
 
   // ── Wire up events ────────────────────────────────────────────────────────
   document.addEventListener("DOMContentLoaded", () => {
-    if (!code.value.trim()) {
-      code.value = STARTER;
-    }
+    code.value = currentState().code;
     updateGutter();
     updateQueuedInput();
-
-    // Replace any static demo content with a neutral starting state.
-    if (resultsPanel) {
-      resultsPanel.replaceChildren(
-        el("p", "notice", "Write your solution and press Run code to run it in the sandbox."));
-    }
-    if (consoleOutput) {
-      consoleOutput.textContent = CONSOLE_EMPTY;
-    }
-    if (passCount) {
-      passCount.textContent = "–";
-      passCount.classList.remove("all-pass");
-    }
-    if (runtimeMeta) runtimeMeta.textContent = "Runtime: –";
+    renderConsole();
+    resetResultsPanel("Write your solution and press Run code to run Q1.");
+    renderQuestionSidebar();
+    renderProblem();
+    renderSubmissionFacts();
 
     const runBtn = $("runCode");
     const runTestsBtn = $("runTests");
@@ -313,7 +589,26 @@
     }
 
     code.addEventListener("keydown", insertTab);
-    code.addEventListener("input", updateGutter);
+    code.addEventListener("input", () => {
+      updateGutter();
+      currentState().code = code.value;
+      markInProgress();
+    });
+
+    const questionList = $("questionList");
+    if (questionList) {
+      questionList.addEventListener("click", (event) => {
+        const item = event.target.closest("[data-question]");
+        if (item) selectQuestion(Number(item.dataset.question));
+      });
+    }
+
+    document.querySelectorAll("[data-question-nav]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const delta = button.dataset.questionNav === "next" ? 1 : -1;
+        selectQuestion(currentQuestion + delta);
+      });
+    });
 
     // Cmd/Ctrl + Enter runs the code.
     document.addEventListener("keydown", (event) => {

@@ -85,16 +85,16 @@
       <div class="qnav">
         <div class="qnav-head">
           <span class="qnav-title">{{ icon("terminal") }} Midterm Assessment</span>
-          <span class="qnav-pts">100 pts total</span>
+          <span class="qnav-pts" id="totalPoints">45 pts total</span>
         </div>
 
         <div class="qnav-current">
           <span class="qnav-check">{{ icon("check-box") }}</span>
           <div class="qnav-label">
-            <strong>Q1 of 5</strong>
-            <span>Reverse Singly Linked List</span>
+            <strong id="currentQuestionLabel">Q1 of 3</strong>
+            <span id="currentQuestionTitle">Reverse Singly Linked List</span>
           </div>
-          <span class="pill pill-blue">10 pts</span>
+          <span class="pill pill-blue" id="currentQuestionPoints">10 pts</span>
         </div>
 
         <div class="qnav-actions">
@@ -113,13 +113,13 @@
       <div class="problem-scroll">
         <header class="problem-head">
           <div class="problem-title-row">
-            <h1>1. Reverse a Singly Linked List</h1>
-            <span class="pill pill-blue">Easy · 10 pts</span>
+            <h1 id="problemTitle">1. Reverse a Singly Linked List</h1>
+            <span class="pill pill-blue" id="problemBadge">Easy · 10 pts</span>
           </div>
           <p class="problem-meta">
-            <span>Time limit <strong>1.0 s</strong></span>
+            <span>Time limit <strong id="problemTimeLimit">1.0 s</strong></span>
             <span aria-hidden="true">·</span>
-            <span>Memory <strong>128 MB</strong></span>
+            <span>Memory <strong id="problemMemory">128 MB</strong></span>
             <span aria-hidden="true">·</span>
             <span>Judge <strong>Judge0</strong></span>
           </p>
@@ -129,7 +129,7 @@
 
         <section class="problem-block">
           <h2 class="block-title">Problem statement</h2>
-          <p>
+          <p id="problemStatement">
             Given the <code>head</code> of a singly linked list, reverse the list and return the
             reversed list.
           </p>
@@ -137,12 +137,12 @@
 
         <section class="problem-block">
           <h2 class="block-title">Method signature</h2>
-          <pre class="signature"><span class="tok-kw">def</span> <span class="tok-fn">reverseList</span>(head: Optional[ListNode]) -&gt; Optional[ListNode]:</pre>
+          <pre class="signature" id="problemSignature"><span class="tok-kw">def</span> <span class="tok-fn">reverseList</span>(head: Optional[ListNode]) -&gt; Optional[ListNode]:</pre>
         </section>
 
         <section class="problem-block constraints">
           <h2 class="block-title">Constraints &amp; invariants</h2>
-          <ul>
+          <ul id="problemConstraints">
             <li>Number of nodes is in the range <code>[0, 5000]</code>.</li>
             <li>Node value domain: <code>-5000 ≤ Node.val ≤ 5000</code>.</li>
             <li>Target complexity: <strong>O(N)</strong> time, <strong>O(1)</strong> extra space.</li>
@@ -151,25 +151,23 @@
 
         <section class="problem-block">
           <h2 class="block-title">Sample test cases</h2>
-
-          <article class="sample">
-            <h3>Example 1 · Multiple nodes</h3>
-            <pre class="sample-diagram">Input:  [1] -&gt; [2] -&gt; [3] -&gt; [4] -&gt; [5] -&gt; None
-<span>Output: [5] -&gt; [4] -&gt; [3] -&gt; [2] -&gt; [1] -&gt; None</span></pre>
-            <dl class="sample-io">
-              <div><dt>Input</dt><dd>head = [1,2,3,4,5]</dd></div>
-              <div><dt>Output</dt><dd>[5,4,3,2,1]</dd></div>
-            </dl>
-          </article>
-
-          <article class="sample">
-            <h3>Example 2 · Edge case</h3>
-            <dl class="sample-io">
-              <div><dt>Input</dt><dd>head = []</dd></div>
-              <div><dt>Output</dt><dd>[]</dd></div>
-            </dl>
-            <p class="sample-note">The empty list trivially reverses to an empty list.</p>
-          </article>
+          <div id="problemSamples">
+            <article class="sample">
+              <h3>Example 1 · Multiple nodes</h3>
+              <dl class="sample-io">
+                <div><dt>Input</dt><dd>head = [1,2,3,4,5]</dd></div>
+                <div><dt>Output</dt><dd>[5,4,3,2,1]</dd></div>
+              </dl>
+            </article>
+            <article class="sample">
+              <h3>Example 2 · Edge case</h3>
+              <dl class="sample-io">
+                <div><dt>Input</dt><dd>head = []</dd></div>
+                <div><dt>Output</dt><dd>[]</dd></div>
+              </dl>
+              <p class="sample-note">The empty list trivially reverses to an empty list.</p>
+            </article>
+          </div>
         </section>
       </div>
 
@@ -277,30 +275,20 @@
             {{ icon("play") }} Run tests <kbd>⌘↵</kbd>
           </button>
           <button type="button" class="btn btn-primary btn-sm" id="submitSolution">
-            {{ icon("upload") }} Submit solution (Q1)
+            {{ icon("upload") }} <span id="submitSolutionLabel">Submit solution (Q1)</span>
           </button>
         </div>
       </div>
     </section>
 
     <!-- ============================================================ -->
-    <!-- Pane 3: question map, submission state, sandbox limits       -->
+    <!-- Pane 3: question sidebar, submission state, sandbox limits    -->
     <!-- ============================================================ -->
     <aside class="ws-side" aria-label="Exam and sandbox information">
       <section class="side-block">
-        <h2>Question map</h2>
-        <div class="question-map">
-          <span class="qdot is-current" title="Question 1, current">1</span>
-          <span class="qdot is-done" title="Question 2, answered">2</span>
-          <span class="qdot" title="Question 3, not answered">3</span>
-          <span class="qdot" title="Question 4, not answered">4</span>
-          <span class="qdot" title="Question 5, not answered">5</span>
-        </div>
-        <ul class="legend">
-          <li><i class="qdot is-current"></i> Current</li>
-          <li><i class="qdot is-done"></i> Answered</li>
-          <li><i class="qdot"></i> Remaining</li>
-        </ul>
+        <h2>Questions</h2>
+        <div class="question-list" id="questionList" aria-label="Exam questions"></div>
+        <p class="side-note">Pick any question. Your code is kept and the timer keeps running.</p>
       </section>
 
       <section class="side-block">
