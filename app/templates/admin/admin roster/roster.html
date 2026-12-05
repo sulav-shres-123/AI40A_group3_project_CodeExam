@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Class roster · CodeExam{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/roster.css') }}">
+{% endblock %}
+{# Server-side values are auto-escaped by Jinja; the page script escapes every value it inserts. #}
+{% block content %}
+<h1>Upload class roster</h1>
+<p class="sub muted">Upload a <b>.csv</b> with <b>name</b> and <b>email</b> columns to add students to <b id="clsName">—</b>.</p>
+
+<section class="card c-blue">
+  <h2>Roster file</h2>
+  <div class="actions">
+    <label for="cls" class="muted">Class</label>
+    <select id="cls" aria-label="Class"></select>
+    <button class="btn primary" id="up" type="button" disabled>Upload roster (CSV)</button>
+    <button class="btn" id="dl" type="button">Download sample CSV</button>
+    <input type="file" id="file" accept=".csv,text/csv" class="hidden">
+  </div>
+  <p class="err hidden" id="err" role="alert"></p>
+
+  <div id="sum" class="hidden">
+    <div class="sumrow"><strong>Upload summary:</strong>
+      <span class="pill p-ok" id="nAdd"></span>
+      <span class="pill p-info" id="nLink"></span>
+      <span class="pill p-bad" id="nSkip"></span>
+    </div>
+    <div class="tw hidden" id="skipWrap">
+      <table><thead><tr><th>Row</th><th>Email</th><th>Why it was skipped</th></tr></thead><tbody id="skipBody"></tbody></table>
+    </div>
+    <div class="tw hidden" id="pwWrap">
+      <p class="hint">New accounts were created with temporary passwords (shown once):</p>
+      <table><thead><tr><th>Email</th><th>Temporary password</th></tr></thead><tbody id="pwBody"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<section class="card c-green">
+  <h2 id="listTitle">Students in this class (0)</h2>
+  <div class="tw"><table><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody id="list"></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Audit log</h2>
+  <div class="tw"><table><thead><tr><th>When</th><th>Admin</th><th>Class</th><th>Result</th></tr></thead><tbody id="audit"></tbody></table></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin_roster.js') }}"></script>{% endblock %}
