@@ -11,6 +11,27 @@ class StudentController(BaseController):
     def exam_workspace(self):
         return self.render("student/exam_workspace.html")
 
+    def exam_workspace_session(self, session_id):
+        """The workspace for one active session (US-13). The session API supplies the
+        questions; this page sets the session id and the server-clock time left."""
+        from app.models.exam import Exam
+        from app.services import clock
+        from app.services.sessions import SessionRefused, require_active_session, seconds_left
+
+        try:
+            session = require_active_session(session_id, g.user.id)
+        except SessionRefused:
+            # Ended, expired or not mine: the dashboard is the safe place to go.
+            return redirect(url_for("student.dashboard"))
+
+        exam = Exam.find_by_id(session.exam_id)
+        return self.render(
+            "student/exam_workspace.html",
+            session_id=session.id,
+            seconds_left=seconds_left(session, clock.now()),
+            exam_title=exam.title if exam else "Exam",
+        )
+
     def exam_instructions(self, exam_id):
         """Bare instructions page (US-12). The frontend team replaces the look later.
         Opening it never starts the exam: only POST /api/exams/<id>/start does."""

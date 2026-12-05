@@ -43,9 +43,13 @@
         method: "POST",
         headers: token ? {"X-CSRFToken": token.content} : {}
       }).then(function (r) { return r.json(); }).then(function (body) {
-        document.getElementById("start-result").textContent = body.session_id
-          ? "Started. Deadline (UTC): " + body.deadline_at
-          : (body.message || "Could not start the exam.");
+        if (body.session_id) {
+          // US-13: the session id opens the real workspace with its questions.
+          window.location.href = "/student/sessions/" + body.session_id + "/workspace";
+          return;
+        }
+        document.getElementById("start-result").textContent =
+          body.message || "Could not start the exam.";
       });
     });
   })();

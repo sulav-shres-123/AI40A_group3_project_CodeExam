@@ -5,6 +5,11 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const workspaceRoot = $("workspaceRoot");
+  const SESSION_ID = workspaceRoot ? workspaceRoot.dataset.sessionId : "";
+  const SESSION_SECONDS = workspaceRoot && workspaceRoot.dataset.secondsLeft !== ""
+    ? Number(workspaceRoot.dataset.secondsLeft)
+    : null;
   const code = $("code");
   const stdinLine = $("stdinLine");
   const stdinQueued = $("stdinQueued");
@@ -22,8 +27,9 @@
   let stdinLines = [];
   let consoleLog = [];
 
-  // US-13: every question has its own statement and its own saved code.
-  const QUESTIONS = [
+  // US-13: the sidebar is demo data here and is replaced by the session API
+  // (/api/sessions/<id>/questions) when the page is opened for a real session.
+  let QUESTIONS = [
     {
       number: 1,
       title: "Reverse a Singly Linked List",
@@ -378,17 +384,21 @@
   };
 
   const questionState = {};
-  QUESTIONS.forEach((question) => {
-    questionState[question.number] = {
-      code: question.starter,
-      stdinLines: [],
-      consoleLog: [],
-      status: question.number === 1 ? "in_progress" : "not_started",
-      attempts: 0
-    };
-  });
-
   let currentQuestion = 1;
+
+  function indexQuestionState() {
+    Object.keys(questionState).forEach((key) => delete questionState[key]);
+    QUESTIONS.forEach((question, index) => {
+      questionState[question.number] = {
+        code: question.starter,
+        stdinLines: [],
+        consoleLog: [],
+        status: question.status || (index === 0 ? "in_progress" : "not_started"),
+        attempts: 0
+      };
+    });
+  }
+  indexQuestionState();
 
   // US-13: with a full exam the sidebar can be long, so it has a text filter
   // and an All / Open / Done status filter instead of listing everything at once.
@@ -433,6 +443,95 @@
       throw new Error(data.message || "The code could not be run.");
     }
     return data;
+  }
+
+  // ── US-13 backend: load the exam session's questions ───────────────────────
+  async function getJson(url) {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      headers: { "Accept": "application/json" }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      location.href = "/login?next=" + encodeURIComponent(location.pathname);
+      throw new Error("Please log in again.");
+    }
+    if (!response.ok) {
+      throw new Error(data.message || "This exam is no longer available.");
+    }
+    return data;
+  }
+
+  function sessionQuestionFromApi(summary, detail) {
+    const samples = (detail.sample_tests || []).map((test, index) => ({
+      title: "Sample " + (index + 1),
+      input: test.stdin || "(no input)",
+      output: test.expected_output || "(no output)",
+      note: ""
+    }));
+    const memoryKb = Number(detail.memory_limit) || 0;
+    return {
+      id: detail.id,
+      number: summary.number,
+      title: detail.title,
+      points: Number(detail.points),
+      difficulty: "",
+      timeLimit: detail.cpu_limit ? detail.cpu_limit + " s" : "",
+      memory: memoryKb ? Math.round(memoryKb / 1024) + " MB" : "",
+      statement: detail.statement || "",
+      signature: "",
+      starter: detail.starter_code || "",
+      constraints: [],
+      samples: samples,
+      hiddenTestCount: Number(detail.hidden_test_count) || 0,
+      status: summary.status || "not_started"
+    };
+  }
+
+  async function loadSessionQuestions(sessionId) {
+    const base = "/api/sessions/" + sessionId + "/questions";
+    const list = await getJson(base);
+    const details = await Promise.all(
+      list.map((item) => getJson(base + "/" + item.id)));
+    return list.map((summary, index) => sessionQuestionFromApi(summary, details[index]));
+  }
+
+  async function bootSession() {
+    const loaded = await loadSessionQuestions(SESSION_ID);
+    if (!loaded.length) throw new Error("This exam has no questions yet.");
+
+    QUESTIONS = loaded;
+    indexQuestionState();
+    currentQuestion = 1;
+    code.value = currentState().code;
+
+    const title = workspaceRoot.dataset.examTitle;
+    if (title && $("examTitle")) $("examTitle").textContent = title;
+
+    startSessionTimer();
+  }
+
+  function formatClock(totalSeconds) {
+    const safe = Math.max(0, totalSeconds);
+    const hours = Math.floor(safe / 3600);
+    const minutes = Math.floor((safe % 3600) / 60);
+    const seconds = safe % 60;
+    const mm = String(minutes).padStart(2, "0");
+    const ss = String(seconds).padStart(2, "0");
+    return hours ? hours + ":" + mm + ":" + ss : mm + ":" + ss;
+  }
+
+  function startSessionTimer() {
+    if (SESSION_SECONDS === null) return;
+    let remaining = SESSION_SECONDS;
+    const timer = $("examTimer");
+    if (!timer) return;
+    const paint = () => { timer.textContent = formatClock(remaining); };
+    paint();
+    setInterval(() => {
+      remaining = Math.max(0, remaining - 1);
+      paint();
+    }, 1000);
   }
 
   // ── Rendering helpers ──────────────────────────────────────────────────────
@@ -674,14 +773,24 @@
     $("problemTitle").textContent = question.number + ". " + question.title;
     const badge = $("problemBadge");
     const badgeColour = question.difficulty === "Easy" ? "pill-green"
-      : question.difficulty === "Medium" ? "pill-amber" : "pill-red";
+      : question.difficulty === "Medium" ? "pill-amber"
+      : question.difficulty === "Hard" ? "pill-red" : "pill-blue";
     badge.className = "pill " + badgeColour;
-    badge.textContent = question.difficulty + " · " + question.points + " pts";
-    $("problemTimeLimit").textContent = question.timeLimit;
-    $("problemMemory").textContent = question.memory;
-    $("problemStatement").textContent = question.statement;
-    $("problemSignature").textContent = question.signature;
+    badge.textContent = question.difficulty
+      ? question.difficulty + " · " + question.points + " pts"
+      : question.points + " pts";
 
+    if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
+    if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
+    if ($("timeLimitMeta")) $("timeLimitMeta").hidden = !question.timeLimit;
+    if ($("memoryMeta")) $("memoryMeta").hidden = !question.memory;
+    $("problemStatement").textContent = question.statement;
+
+    // Demo questions carry a signature and constraints; the session API does not.
+    if ($("signatureBlock")) $("signatureBlock").hidden = !question.signature;
+    if (question.signature) $("problemSignature").textContent = question.signature;
+
+    if ($("constraintsBlock")) $("constraintsBlock").hidden = !question.constraints.length;
     const constraints = $("problemConstraints");
     constraints.replaceChildren(...question.constraints.map((text) => el("li", null, text)));
 
@@ -699,7 +808,19 @@
       }
       fragment.append(article);
     });
+    if (!question.samples.length) {
+      fragment.append(el("p", "notice", "No sample tests for this question."));
+    }
     samples.replaceChildren(fragment);
+
+    if ($("hiddenTestsNote")) {
+      const hidden = question.hiddenTestCount || 0;
+      $("hiddenTestsNote").hidden = hidden === 0;
+      $("hiddenTestsNote").textContent = hidden
+        ? hidden + (hidden === 1 ? " hidden test is" : " hidden tests are") +
+          " used for grading. They never appear here."
+        : "";
+    }
 
     if ($("submitSolutionLabel")) {
       $("submitSolutionLabel").textContent = "Submit solution (Q" + question.number + ")";
@@ -854,7 +975,15 @@
   }
 
   // ── Wire up events ────────────────────────────────────────────────────────
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
+    if (SESSION_ID) {
+      try {
+        await bootSession();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
     code.value = currentState().code;
     updateGutter();
     updateQueuedInput();
