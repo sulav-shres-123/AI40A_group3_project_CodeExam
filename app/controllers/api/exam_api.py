@@ -1,4 +1,5 @@
-"""JSON endpoints for exams (US-02 create exam, US-03 view/edit/archive/delete).
+"""JSON endpoints for exams (US-02 create exam, US-03 view/edit/archive/delete,
+US-08 assign classes and publish/unpublish).
 
 Only teachers may manage exams, and a new exam always starts as a draft.
 """
@@ -6,8 +7,11 @@ import pymysql
 from flask import g, jsonify, request
 
 from app.controllers.api.helpers import error, parse_datetime, parse_number
+from app.database import get_db
+from app.models.audit_log import AuditLog
 from app.models.exam import Exam
 from app.models.question import Question
+from app.models.school_class import SchoolClass
 
 MAX_TITLE = 255
 MAX_LANGUAGE = 50
@@ -15,6 +19,7 @@ MAX_LANGUAGE = 50
 # Once a student has started the exam these can no longer change; only the title can.
 LOCKED_AFTER_START = ("duration_minutes", "opens_at", "closes_at")
 STARTED_MESSAGE = "Students have started this exam. Archive it instead."
+CLASSES_LOCKED_MESSAGE = "Students have started this exam; its classes can no longer change."
 
 
 def _owned_exam(exam_id):
@@ -190,3 +195,89 @@ class ExamApiController:
             return failure
         status = "closed" if exam.has_started() else "draft"
         return jsonify(exam.set_status(status).to_dict())
+
+    def set_classes(self, exam_id):
+        """Replace the classes this exam is assigned to (US-08)."""
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or not isinstance(data.get("class_ids"), list):
+            message = "Send a JSON object with a class_ids list."
+            return error(message, fields={"class_ids": message})
+
+        class_ids = []
+        for value in data["class_ids"]:
+            number, message = parse_number(value, "class_ids", integer=True, minimum=1)
+            if message:
+                return error(message, fields={"class_ids": message})
+            if number not in class_ids:              # duplicates are ignored
+                class_ids.append(number)
+
+        for class_id in class_ids:
+            school_class = SchoolClass.find_by_id(class_id)
+            if school_class is None:
+                message = f"Class {class_id} not found."
+                return error(message, fields={"class_ids": message})
+            if school_class.teacher_id != g.user.id:
+                return error("You do not have access to this class.", status=403)
+
+        if exam.has_started():
+            return error(CLASSES_LOCKED_MESSAGE, status=409,
+                         fields={"class_ids": CLASSES_LOCKED_MESSAGE})
+
+        with get_db().transaction():
+            saved = exam.set_classes(class_ids)
+            AuditLog.write(g.user.id, "exam.classes_set", "exam", exam.id,
+                           {"class_ids": saved})
+        return jsonify({"class_ids": saved})
+
+    def publish_check(self, exam_id):
+        """What still blocks publishing; creates nothing (US-08)."""
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+        problems = exam.publish_problems()
+        return jsonify({"can_publish": not problems, "problems": problems})
+
+    def publish(self, exam_id):
+        """draft -> published, only when publish_problems() is empty (US-08)."""
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+        if exam.status != "draft":
+            return error("Only a draft exam can be published.", status=409)
+
+        problems = exam.publish_problems()
+        if problems:
+            message = "This exam can't be published yet."
+            return jsonify({
+                "error": "validation",
+                "message": message,
+                "fields": {"publish": message},
+                "problems": problems,
+            }), 409
+
+        with get_db().transaction():
+            exam = exam.set_status("published")
+            AuditLog.write(g.user.id, "exam.published", "exam", exam.id,
+                           {"status": "published"})
+        return jsonify(exam.to_dict())
+
+    def unpublish(self, exam_id):
+        """published -> draft, only before any student has started (US-08)."""
+        exam, failure = _owned_exam(exam_id)
+        if failure:
+            return failure
+        if exam.status != "published":
+            return error("Only a published exam can be unpublished.", status=409)
+        if exam.has_started():
+            message = "Students have started this exam; it can no longer be unpublished."
+            return error(message, status=409, fields={"exam": message})
+
+        with get_db().transaction():
+            exam = exam.set_status("draft")
+            AuditLog.write(g.user.id, "exam.unpublished", "exam", exam.id,
+                           {"status": "draft"})
+        return jsonify(exam.to_dict())
