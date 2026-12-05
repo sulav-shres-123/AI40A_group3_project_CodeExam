@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeExam – Sign in</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <img class="logo" src="logo.png" alt="CodeExam">
+    <p class="sub">Sign in as a student, teacher or admin.</p>
+
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="email">Institutional email</label>
+        <input id="email" type="email" autocomplete="username" placeholder="you@college.edu">
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="input-wrap pw">
+          <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password">
+          <button type="button" class="toggle" id="toggle" aria-label="Show password">Show</button>
+        </div>
+      </div>
+
+      <div class="error" id="error" role="alert"></div>
+      <button class="submit" id="submit" type="submit">Sign in to portal</button>
+    </form>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

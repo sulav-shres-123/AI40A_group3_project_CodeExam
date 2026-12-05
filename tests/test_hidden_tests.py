@@ -1,8 +1,10 @@
 """US-06: hidden test cases (teachers see them, students only get a count)."""
 import json
+from datetime import datetime
 
 from app.models.exam import Exam
 from app.models.question import Question
+from app.models.school_class import SchoolClass
 from app.models.test_case import TestCase
 from app.models.user import User
 from tests.conftest import STUDENT, TEACHER
@@ -10,6 +12,16 @@ from tests.conftest import STUDENT, TEACHER
 VISIBLE = {"stdin": "sample-in", "expected_stdout": "sample-out", "is_hidden": False}
 HIDDEN = {"stdin": "SECRET_INPUT_123", "expected_stdout": "SECRET_OUTPUT_456",
           "is_hidden": True}
+OPENS = datetime(2026, 12, 10, 9, 0)
+CLOSES = datetime(2026, 12, 10, 11, 0)
+
+
+def _publishable_exam(teacher_id, title="US-06 Exam"):
+    """A draft that already has a class and a window, so only the question rules remain."""
+    exam = Exam.create(teacher_id, title, 60, opens_at=OPENS, closes_at=CLOSES)
+    school_class = SchoolClass.create("CS200", "A", teacher_id)
+    exam.set_classes([school_class.id])
+    return exam
 
 
 def _exam_and_question(client):
@@ -89,14 +101,14 @@ def test_to_student_dict_hides_hidden_tests(app, user_id):
 
 def test_publish_problems_reports_no_questions(app, user_id):
     with app.app_context():
-        exam = Exam.create(user_id(TEACHER), "Empty exam", 60)
+        exam = _publishable_exam(user_id(TEACHER), "Empty exam")
         assert Exam.find_by_id(exam.id).publish_problems() == ["The exam has no questions."]
 
 
 def test_publish_problems_names_a_question_without_a_hidden_test(app, user_id):
     with app.app_context():
         teacher_id = user_id(TEACHER)
-        exam = Exam.create(teacher_id, "US-06 Exam", 60)
+        exam = _publishable_exam(teacher_id)
         first = Question.create(exam.id, teacher_id, "One", "First question.", points=5)
         second = Question.create(exam.id, teacher_id, "Two", "Second question.", points=5)
         TestCase.create(first.id, "a", "b", is_hidden=True)
@@ -108,7 +120,7 @@ def test_publish_problems_names_a_question_without_a_hidden_test(app, user_id):
 def test_publish_problems_is_empty_when_every_question_has_a_hidden_test(app, user_id):
     with app.app_context():
         teacher_id = user_id(TEACHER)
-        exam = Exam.create(teacher_id, "US-06 Exam", 60)
+        exam = _publishable_exam(teacher_id)
         for position in (1, 2):
             question = Question.create(exam.id, teacher_id, f"Question {position}",
                                        "Statement.", points=5)

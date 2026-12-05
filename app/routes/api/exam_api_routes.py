@@ -32,4 +32,16 @@ class ExamApiRoutes:
         self.bp.add_url_rule("/exams/<int:exam_id>/unarchive", "unarchive_exam",
                              role_required("teacher")(self.controller.unarchive),
                              methods=["POST"])
+        self.bp.add_url_rule("/exams/<int:exam_id>/classes", "set_exam_classes",
+                             role_required("teacher")(self.controller.set_classes),
+                             methods=["PUT"])
+        self.bp.add_url_rule("/exams/<int:exam_id>/publish-check", "exam_publish_check",
+                             role_required("teacher")(self.controller.publish_check),
+                             methods=["GET"])
+        self.bp.add_url_rule("/exams/<int:exam_id>/publish", "publish_exam",
+                             role_required("teacher")(self.controller.publish),
+                             methods=["POST"])
+        self.bp.add_url_rule("/exams/<int:exam_id>/unpublish", "unpublish_exam",
+                             role_required("teacher")(self.controller.unpublish),
+                             methods=["POST"])
         return self.bp

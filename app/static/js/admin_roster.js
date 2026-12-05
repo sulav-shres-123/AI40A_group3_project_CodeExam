@@ -4,8 +4,8 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
 
-let classes = [];      // [{id, name, section, ...}]
-let usersById = new Map();   // id -> name, for the audit log's "Admin" column
+let classes = [];      
+let usersById = new Map(); 
 
 function csrfToken() {
   const meta = document.querySelector('meta[name="csrf-token"]');
