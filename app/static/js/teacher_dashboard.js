@@ -21,8 +21,24 @@ async function api(path, options = {}) {
   });
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (response.status === 401) { location.href = "/login?next=/teacher/dashboard"; throw new Error("Please log in again."); }
-  if (!response.ok) throw new Error((data && data.message) || "The server could not save this.");
+  if (!response.ok) {
+    const err = new Error((data && data.message) || "The server could not save this.");
+    err.status = response.status;
+    err.fields = (data && data.fields) || {};
+    throw err;
+  }
   return data;
+}
+function showApiError(err) {
+  const fields = err.fields || {};
+  const titleMessage = fields.title;
+  const timeMessage = fields.duration_minutes || fields.opens_at || fields.closes_at;
+  if (titleMessage) {
+    $("titleErr").textContent = titleMessage;
+    form.title.classList.add("field-err");
+  }
+  if (timeMessage) $("timeErr").textContent = timeMessage;
+  if (!titleMessage && !timeMessage) toast(err.message || "Could not save the exam.");
 }
 function questionBody(q) {
   return {
@@ -348,7 +364,13 @@ let exams = [];          // the list currently shown in the table (filtered)
 let allExams = [];       // every non-archived exam, for the stat cards
 let examFilter = "";     // "" = All; otherwise draft, published or closed
 let editingExamId = null;
+let loadedExam = null;   // the exam as the server returned it while editing
 const fromServer = (s) => (s ? new Date(s + "Z") : null);
+function toLocalInput(date) {
+  if (!date) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function examStatus(e) {
   if (e.status === "draft") return "Draft";
@@ -421,10 +443,51 @@ function startNewExam() {
   draft = null; resetAll(); editingExamId = null; location.hash = "create";
   if (location.hash === "#create") route();
 }
+async function openExam(examId) {
+  let data;
+  try {
+    data = await api(`/api/exams/${examId}`);
+  } catch (err) {
+    toast(err.message || "Could not open the exam.");
+    return;
+  }
+
+  resetAll();
+  editingExamId = data.id;
+  loadedExam = data;
+  form.title.value = data.title;
+  form.duration.value = data.duration_minutes;
+  form.start.value = toLocalInput(fromServer(data.opens_at));
+  // TODO: course, warn and notes are not stored by the API yet; they keep their defaults.
+
+  const locked = data.locked_fields || [];
+  form.duration.disabled = locked.includes("duration_minutes");
+  form.start.disabled = locked.includes("opens_at");
+  $("lockNote").hidden = locked.length === 0;
+
+  questions = [];
+  let testsFailed = false;
+  for (const serverQuestion of data.questions || []) {
+    const q = applyServerQuestion({ lang: "Python", topic: "", split: false, tests: [] },
+                                  serverQuestion);
+    try {
+      const tests = await api(`/api/questions/${q.id}/tests`);
+      q.tests = tests.map((t) => applyServerTest({ input: "", output: "", hidden: false }, t));
+    } catch (err) {
+      testsFailed = true;
+    }
+    questions.push(q);
+  }
+  if (testsFailed) toast("Some test cases could not be loaded.");
+
+  location.hash = "create";
+  route();
+}
 function onExamTableClick(ev) {
   const b = ev.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "new") return startNewExam();
-  if (b.dataset.act === "edit" || b.dataset.act === "del") toast("Coming soon");
+  if (b.dataset.act === "del") return toast("Coming soon");
+  if (b.dataset.act === "edit") return openExam(Number(b.closest("tr").dataset.id));
 }
 $("examList").addEventListener("click", onExamTableClick);
 $("examFilters").addEventListener("click", (e) => {
@@ -462,6 +525,7 @@ window.addEventListener("hashchange", route);
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const status = e.submitter.dataset.status;
+  const editing = editingExamId !== null;
   ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
   form.title.classList.remove("field-err");
   let ok = true;
@@ -470,7 +534,7 @@ form.addEventListener("submit", async (e) => {
     $("titleErr").textContent = "Enter a title so you can find this exam later.";
     form.title.classList.add("field-err"); ok = false;
   }
-  if (status === "Scheduled") {
+  if (!editing && status === "Scheduled") {
     const dur = Number(form.duration.value);
     if (!form.start.value) { $("timeErr").textContent = "Choose a start date and time to schedule the exam."; ok = false; }
     else if (new Date(form.start.value) <= new Date()) { $("timeErr").textContent = "The start time must be in the future."; ok = false; }
@@ -480,16 +544,54 @@ form.addEventListener("submit", async (e) => {
   if (!ok) { (document.querySelector(".error:not(:empty)") || form).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
 
   const exam = {
-    id: editingExamId || null, title: form.title.value.trim(), course: form.course.value,
+    id: editingExamId || null, title: form.title.value.trim(),
+    // TODO: not stored by the API yet
+    course: form.course.value,
     start: form.start.value, duration: Number(form.duration.value),
-    status, warnAfter: Number(form.warn.value), notes: form.notes.value.trim(),
+    warnAfter: Number(form.warn.value), notes: form.notes.value.trim(),
     questions: JSON.parse(JSON.stringify(questions))
   };
 
   // New exams are created on the server (US-02). Questions and test cases are
-  // saved separately by US-04/US-05. Editing an existing exam still updates the
-  // local copy only until US-06 adds an update endpoint.
+  // saved separately by US-04/US-05.
   let warning = "";
+  if (editing) {
+    const payload = {};
+    const locked = loadedExam.locked_fields || [];
+    const newTitle = form.title.value.trim();
+    if (newTitle !== loadedExam.title) payload.title = newTitle;
+
+    const newStart = form.start.value ? new Date(form.start.value) : null;
+    const newDuration = Number(form.duration.value) || 0;
+    const newClose = newStart && newDuration
+      ? new Date(newStart.getTime() + newDuration * 60000)
+      : null;
+    if (!locked.includes("duration_minutes") && newDuration !== Number(loadedExam.duration_minutes))
+      payload.duration_minutes = newDuration;
+    if (!locked.includes("opens_at") &&
+        form.start.value !== toLocalInput(fromServer(loadedExam.opens_at)))
+      payload.opens_at = newStart ? newStart.toISOString() : null;
+    if (!locked.includes("closes_at") &&
+        toLocalInput(newClose) !== toLocalInput(fromServer(loadedExam.closes_at)))
+      payload.closes_at = newClose ? newClose.toISOString() : null;
+
+    if (!Object.keys(payload).length) { toast("Nothing to change."); return; }
+
+    const button = e.submitter;
+    if (button) button.disabled = true;
+    try {
+      await api(`/api/exams/${editingExamId}`,
+                { method: "PATCH", body: JSON.stringify(payload) });
+      toast("Exam updated");
+      resetAll();
+      location.hash = "dashboard";
+    } catch (err) {
+      showApiError(err);
+    } finally {
+      if (button) button.disabled = false;
+    }
+    return;
+  }
   if (!editingExamId) {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const payload = {
@@ -554,6 +656,10 @@ form.addEventListener("submit", async (e) => {
 function resetAll() {
   form.reset();
   ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
+  form.duration.disabled = false;
+  form.start.disabled = false;
+  $("lockNote").hidden = true;
+  loadedExam = null;
   questions = [];
   editingExamId = null;
   renderRows();
