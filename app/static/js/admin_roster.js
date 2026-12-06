@@ -24,7 +24,9 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const message = (data && data.fields && data.fields.file)
       || (data && data.message) || "The server could not complete that request.";
-    throw new Error(message);
+    const err = new Error(message);
+    err.fields = (data && data.fields) || {};
+    throw err;
   }
   return data;
 }
@@ -156,19 +158,69 @@ $("dl").addEventListener("click", () => {
   link.click();
 });
 
+/* ---------- creating a class ---------- */
+
+function showCreateError(message) {
+  $("ncErr").textContent = message || "";
+  $("ncErr").classList.toggle("hidden", !message);
+}
+
+function renderTeachers(users) {
+  const teachers = users.filter((u) => u.role === "teacher" && u.active);
+  $("ncTeacher").innerHTML = teachers.length
+    ? teachers.map((t) => `<option value="${t.id}">${esc(t.name)} (${esc(t.email)})</option>`).join("")
+    : '<option value="">No active teachers yet</option>';
+  $("ncSave").disabled = !teachers.length;
+}
+
+$("newClass").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = $("ncName").value.trim();
+  const section = $("ncSection").value.trim();
+  const teacherId = Number($("ncTeacher").value);
+  if (!name || !section) { showCreateError("Enter a name and a section."); return; }
+  if (!teacherId) { showCreateError("Choose a teacher for this class."); return; }
+
+  $("ncSave").disabled = true;
+  try {
+    const created = await api("/api/classes", {
+      method: "POST",
+      body: JSON.stringify({ name, section, teacher_id: teacherId }),
+    });
+    showCreateError("");
+    $("ncName").value = "";
+    $("ncSection").value = "";
+    await loadClasses(created.id);
+  } catch (err) {
+    const details = Object.values(err.fields || {}).join(" ");
+    showCreateError(details || err.message);
+  } finally {
+    $("ncSave").disabled = false;
+  }
+});
+
+/* ---------- start-up ---------- */
+
+async function loadClasses(selectId) {
+  classes = (await api("/api/classes")) || [];
+  $("cls").innerHTML = classes.map((cls) => `<option value="${cls.id}">${esc(classLabel(cls.id))}</option>`).join("");
+  if (!classes.length) {
+    $("up").disabled = true;
+    $("list").innerHTML = '<tr><td colspan="2" class="muted">No classes yet. Create one above.</td></tr>';
+    showError("No classes yet. Create a class above before uploading a roster.");
+    return;
+  }
+  if (selectId) $("cls").value = String(selectId);
+  $("up").disabled = false;
+  await refresh();
+}
+
 async function init() {
   try {
-    const [loadedClasses, users] = await Promise.all([api("/api/classes"), api("/api/admin/users")]);
-    classes = loadedClasses || [];
-    usersById = new Map((users || []).map((u) => [u.id, u.name]));
-    $("cls").innerHTML = classes.map((cls) => `<option value="${cls.id}">${esc(classLabel(cls.id))}</option>`).join("");
-    if (!classes.length) {
-      $("list").innerHTML = '<tr><td colspan="2" class="muted">No classes yet. An admin must create a class first.</td></tr>';
-      showError("No classes yet. Create a class before uploading a roster.");
-      return;
-    }
-    $("up").disabled = false;
-    await refresh();
+    const users = (await api("/api/admin/users")) || [];
+    usersById = new Map(users.map((u) => [u.id, u.name]));
+    renderTeachers(users);
+    await loadClasses();
   } catch (err) {
     showError(err.message);
   }

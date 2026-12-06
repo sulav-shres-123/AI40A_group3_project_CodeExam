@@ -6,6 +6,7 @@
 .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .actions label { margin: 0; font-weight: 400; }
 select { width: auto; margin-top: 0; }
+.new-class input { width: auto; margin-top: 0; }
 .btn { padding: 10px 16px; }
 .btn.primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; margin-top: 0; }
 .btn:focus-visible, select:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
