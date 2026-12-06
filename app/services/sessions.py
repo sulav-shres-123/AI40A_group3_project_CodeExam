@@ -13,6 +13,7 @@ DUPLICATE_KEY = 1062   # MySQL error code for a UNIQUE key clash
 
 NOT_OPEN_YET = "This exam hasn't opened yet."
 CLOSED = "This exam has closed."
+ALREADY_STARTED = "You've already started this exam. Open it from your dashboard to resume."
 ALREADY_SUBMITTED = "You've already submitted this exam."
 TIME_OVER = "Your time for this exam has ended."
 SESSION_NOT_FOUND = "Session not found."
@@ -61,23 +62,28 @@ def exam_state(exam, session, now):
 
 
 def _existing_or_refuse(session):
-    """An active session is returned as it is (no new row, no extra time)."""
+    """Refuse a start when the student already has a session for this exam.
+
+    Only an active session gets ALREADY_STARTED; a submitted or expired one keeps
+    its own message.
+    """
     if session.status == "submitted":
         raise SessionRefused(ALREADY_SUBMITTED)
     if session.status == "expired":
         raise SessionRefused(TIME_OVER)
-    return session
+    raise SessionRefused(ALREADY_STARTED)
 
 
 def start_session(exam, student_id):
-    """Start (or resume) the student's session. Returns (session, created).
+    """Start the student's session. Returns (session, created=True).
 
     The caller must already have run check_student_access. Raises SessionRefused (409)
-    before the open time, at or after the close time, or if the student has submitted.
+    before the open time, at or after the close time, if the student has submitted, or
+    if a session already exists (US-12: one session per exam; resume from the dashboard).
     """
     existing = ExamSession.find_for(exam.id, student_id)
     if existing is not None:
-        return _existing_or_refuse(existing), False
+        _existing_or_refuse(existing)
 
     now = clock.now()
     if exam.opens_at is not None and now < exam.opens_at:
@@ -91,8 +97,8 @@ def start_session(exam, student_id):
     except pymysql.err.IntegrityError as clash:
         if clash.args[0] != DUPLICATE_KEY:
             raise
-        # Another tab started the exam at the same moment: use that session.
-        return _existing_or_refuse(ExamSession.find_for(exam.id, student_id)), False
+        # Another tab won the race: one session exists, so the second start is refused too.
+        _existing_or_refuse(ExamSession.find_for(exam.id, student_id))
 
 
 def require_active_session(session_id, student_id):

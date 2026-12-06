@@ -37,10 +37,13 @@ class StudentController(BaseController):
         Opening it never starts the exam: only POST /api/exams/<id>/start does."""
         from app.controllers.api.student_exam_api import instructions_for
         from app.models.exam import Exam
+        from app.models.exam_session import ExamSession
         from app.services.exam_access import check_student_access
 
         exam = check_student_access(Exam.find_by_id(exam_id), g.user.id)
+        session = ExamSession.find_for(exam.id, g.user.id)
         return self.render("student/exam_instructions.html", exam_id=exam.id,
+                           session_id=session.id if session else None,
                            info=instructions_for(exam, g.user.id))
 
     def overview(self):

@@ -215,24 +215,25 @@ def test_start_creates_a_session_with_a_server_deadline(app, client, login, worl
     assert count_sessions(app, world["exam"]) == 1
 
 
-def test_starting_again_resumes_the_same_session_with_no_extra_time(app, client, login, world,
-                                                                    monkeypatch):
+def test_starting_again_is_refused_and_creates_no_second_session(app, client, login, world,
+                                                                 monkeypatch):
     first_now = OPENS + timedelta(minutes=10)
     set_now(monkeypatch, first_now)
     login(STUDENT)
-    first = client.post(f"/api/exams/{world['exam']}/start").get_json()
+    first = client.post(f"/api/exams/{world['exam']}/start")
+    assert first.status_code == 201
+    session_id = first.get_json()["session_id"]
 
-    later = first_now + timedelta(minutes=20)
-    set_now(monkeypatch, later)
+    set_now(monkeypatch, first_now + timedelta(minutes=20))
     response = client.post(f"/api/exams/{world['exam']}/start")
-    assert response.status_code == 200
-    again = response.get_json()
-    assert again["session_id"] == first["session_id"]
-    assert again["started_at"] == first["started_at"]
-    assert again["deadline_at"] == first["deadline_at"]
-    assert again["server_now"] == iso(later)
-    assert again["seconds_left"] == (DURATION - 20) * 60
+    assert response.status_code == 409
+    assert "already started" in response.get_json()["message"].lower()
     assert count_sessions(app, world["exam"]) == 1
+
+    # The original session keeps its original deadline: a refused start adds no time.
+    with app.app_context():
+        row = get_db().fetch_one("SELECT * FROM exam_sessions WHERE id = %s", (session_id,))
+    assert row["deadline_at"] == first_now + timedelta(minutes=DURATION)
 
 
 def test_starting_30_minutes_before_close_is_capped_at_close(client, login, world, monkeypatch):
@@ -294,9 +295,9 @@ def test_times_in_the_request_body_are_ignored(app, client, login, world, monkey
     assert row["deadline_at"] == now + timedelta(minutes=DURATION)
 
 
-def test_two_tabs_starting_at_once_share_one_session(app, client, login, world, monkeypatch):
+def test_two_tabs_starting_at_once_create_only_one_session(app, client, login, world, monkeypatch):
     """Simulate the race: the first lookup misses (the other tab hasn't inserted yet), then
-    the INSERT hits the unique key. We must return the other tab's session with 200."""
+    the INSERT hits the unique key. The second start is refused and no second row appears."""
     now = OPENS + timedelta(minutes=10)
     set_now(monkeypatch, now)
     other_deadline = now + timedelta(minutes=DURATION)
@@ -313,8 +314,8 @@ def test_two_tabs_starting_at_once_share_one_session(app, client, login, world, 
     monkeypatch.setattr(ExamSession, "find_for", classmethod(first_call_misses))
     login(STUDENT)
     response = client.post(f"/api/exams/{world['exam']}/start")
-    assert response.status_code == 200
-    assert response.get_json()["deadline_at"] == iso(other_deadline)
+    assert response.status_code == 409
+    assert "already started" in response.get_json()["message"].lower()
     assert count_sessions(app, world["exam"]) == 1
 
 
@@ -465,7 +466,9 @@ def test_instructions_page_says_resume_for_an_active_session(
         app, client, login, world, monkeypatch):
     set_now(monkeypatch, OPENS + timedelta(minutes=10))
     login(STUDENT)
-    client.post(f"/api/exams/{world['exam']}/start")
+    session_id = client.post(f"/api/exams/{world['exam']}/start").get_json()["session_id"]
     html = client.get(f"/student/exams/{world['exam']}/instructions").get_data(as_text=True)
     assert "Resume exam" in html
+    assert f"/student/sessions/{session_id}/workspace" in html
+    assert 'id="start-exam"' not in html
     assert count_sessions(app, world["exam"]) == 1

@@ -96,9 +96,11 @@ function renderExamRow(exam) {
   const side = node("div", "exam-side");
   side.append(node("span", "exam-badge state-" + exam.state,
     EXAM_STATE_LABELS[exam.state] || exam.state));
-  const link = node("a", "btn btn-secondary",
-    exam.state === "in_progress" ? "Resume exam" : "View instructions");
-  link.href = "/student/exams/" + exam.id + "/instructions";
+  const resuming = exam.state === "in_progress" && exam.session_id;
+  const link = node("a", "btn btn-secondary", resuming ? "Resume exam" : "View instructions");
+  link.href = resuming
+    ? "/student/sessions/" + exam.session_id + "/workspace"
+    : "/student/exams/" + exam.id + "/instructions";
   side.append(link);
 
   row.append(main, side);

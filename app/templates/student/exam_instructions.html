@@ -7,7 +7,8 @@
 {% endblock %}
 
 {% block content %}
-{% set can_start = info.state in ("open", "in_progress") %}
+{% set can_start = info.state == "open" %}
+{% set can_resume = info.state == "in_progress" and session_id %}
 <div class="instructions">
   <a class="back-link" href="{{ url_for('student.dashboard') }}">← Back to dashboard</a>
 
@@ -57,12 +58,18 @@
 
   <section class="card start-card" aria-labelledby="startTitle">
     <div>
-      <h2 id="startTitle" class="visually-hidden">Start the exam</h2>
+      <h2 id="startTitle" class="visually-hidden">Start or resume the exam</h2>
       {% if can_start %}
       <label class="confirm" for="confirm-start">
         <input type="checkbox" id="confirm-start">
         <span>I understand the rules and that the activity above is logged during the exam.</span>
       </label>
+      {% elif can_resume %}
+      <p class="notice">You have already started this exam. Your timer is running — resume
+        where you left off.</p>
+      {% elif info.state == "in_progress" %}
+      <p class="notice">You have already started this exam. Open it from your dashboard to
+        resume.</p>
       {% elif info.state == "upcoming" %}
       <p class="notice">This exam has not opened yet. Come back when it opens to start your
         session.</p>
@@ -75,11 +82,12 @@
 
     {% if can_start %}
     <button type="button" class="btn btn-primary" id="start-exam"
-            data-exam-id="{{ exam_id }}" disabled>
-      {{ "Resume exam" if info.state == "in_progress" else "Start exam" }}
-    </button>
+            data-exam-id="{{ exam_id }}" disabled>Start exam</button>
+    {% elif can_resume %}
+    <a class="btn btn-primary" id="resume-exam"
+       href="{{ url_for('student.exam_workspace_session', session_id=session_id) }}">Resume exam</a>
     {% endif %}
-    <p id="start-result" role="status"></p>
+    {% if can_start %}<p id="start-result" role="status"></p>{% endif %}
   </section>
 </div>
 {% endblock %}
