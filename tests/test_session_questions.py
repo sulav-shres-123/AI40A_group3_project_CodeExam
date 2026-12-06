@@ -280,3 +280,56 @@ def test_teachers_and_admins_get_403(client, login, world, questions, monkeypatc
 def test_visitor_gets_401(client, world, questions, which):
     url = list_url(world) if which == "list" else detail_url(world, questions["first"])
     assert client.get(url).status_code == 401
+
+
+# ---------- the workspace page (US-13 frontend) ----------
+
+def workspace_url(world):
+    return f"/student/sessions/{world['session']}/workspace"
+
+
+def test_workspace_page_passes_the_session_time_and_exam_title(
+        client, login, world, questions, monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    response = client.get(workspace_url(world))
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert f'data-session-id="{world["session"]}"' in html
+    assert 'data-exam-title="Midterm"' in html
+    assert "data-seconds-left=" in html
+
+
+def test_workspace_page_sends_another_student_to_the_dashboard(
+        app, client, world, questions, monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login_other_student(client, app, world)
+    response = client.get(workspace_url(world))
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/student/dashboard"
+
+
+def test_workspace_page_after_the_deadline_sends_the_student_to_the_dashboard(
+        client, login, world, questions, monkeypatch):
+    set_now(monkeypatch, DEADLINE + timedelta(minutes=1))
+    login(STUDENT)
+    assert client.get(workspace_url(world)).status_code == 302
+
+
+def test_workspace_page_missing_session_sends_the_student_to_the_dashboard(
+        client, login, world, monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    assert client.get("/student/sessions/99999/workspace").status_code == 302
+
+
+@pytest.mark.parametrize("person", [TEACHER, ADMIN])
+def test_workspace_page_teachers_and_admins_get_403(client, login, world, person):
+    login(person)
+    assert client.get(workspace_url(world)).status_code == 403
+
+
+def test_workspace_page_visitors_are_sent_to_login(client, world):
+    response = client.get(workspace_url(world))
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]

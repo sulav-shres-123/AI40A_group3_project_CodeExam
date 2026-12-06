@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sandbox check · CodeExam</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="nav">
+    <span class="nav-brand">CodeExam</span>
+    <span class="nav-note">US-21 · isolated execution</span>
+  </header>
+
+  <main class="container">
+    <section class="card intro">
+      <h1>Sandbox check</h1>
+      <p class="muted">
+        Run a Python program in the Judge0 sandbox to check it is set up safely. For admins and
+        testers only. Student code is never run from a page like this: it is queued and graded in
+        the background.
+      </p>
+      <p class="judge0-state judge0-ok" id="judge0-state">● Judge0 is running at http://127.0.0.1:2358</p>
+      <p class="limits">
+        Limits per run: <strong>2 s</strong> CPU · <strong>5 s</strong> wall time ·
+        <strong>128 MB</strong> memory · <strong>30</strong> processes · <strong>network off</strong>
+      </p>
+      <p class="notice" role="note">
+        Demo mode: this standalone page fakes the sandbox response in the browser.
+        No code leaves the page and no server is contacted.
+      </p>
+    </section>
+
+    <section class="card">
+      <form id="sandbox-form" novalidate>
+        <label for="preset">Try an example</label>
+        <select id="preset">
+          <option value="">Choose an example…</option>
+          <option value="hello">Adds two numbers (should be Accepted)</option>
+          <option value="wrong">Wrong answer</option>
+          <option value="loop">Infinite loop (should hit the Time Limit)</option>
+          <option value="sleep">Sleeps forever (wall-time limit)</option>
+          <option value="fork">Fork bomb (must be stopped)</option>
+          <option value="network">Tries the internet (must fail)</option>
+          <option value="memory">Uses 512 MB (Memory Limit)</option>
+          <option value="syntax">Syntax error (Compile Error)</option>
+          <option value="crash">Division by zero (Runtime Error)</option>
+          <option value="files">Reads a server file (must not see ours)</option>
+        </select>
+        <p class="muted hint">Fills in the boxes below. You can still edit them.</p>
+
+        <label for="code">Python code</label>
+        <textarea id="code" class="code-input" rows="10" spellcheck="false" required>a, b = map(int, input().split())
+print(a + b)</textarea>
+
+        <div class="row">
+          <div>
+            <label for="stdin">Input (stdin)</label>
+            <textarea id="stdin" class="code-input" rows="4" spellcheck="false">2 3</textarea>
+          </div>
+          <div>
+            <label for="expected">Expected output <span class="muted">(optional)</span></label>
+            <textarea id="expected" class="code-input" rows="4" spellcheck="false">5</textarea>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Run in sandbox</button>
+          <button type="button" class="btn btn-secondary" id="clear">Clear</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="output" aria-live="polite"></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

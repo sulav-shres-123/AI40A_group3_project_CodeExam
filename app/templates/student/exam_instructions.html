@@ -1,53 +1,97 @@
 {% extends "base.html" %}
-{# US-12 bare instructions page. Every value is escaped by Jinja: never add |safe here. #}
+{# US-12 instructions page. Every value is escaped by Jinja: never add |safe here. #}
 {% block title %}{{ info.title }} · Instructions · CodeExam{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/exam_instructions.css') }}">
+{% endblock %}
+
 {% block content %}
-<div class="page">
-  <h1>{{ info.title }}</h1>
+{% set can_start = info.state == "open" %}
+{% set can_resume = info.state == "in_progress" and session_id %}
+<div class="instructions">
+  <a class="back-link" href="{{ url_for('student.dashboard') }}">← Back to dashboard</a>
 
-  <dl>
-    <dt>Duration</dt><dd>{{ info.duration_minutes }} minutes</dd>
-    <dt>Questions</dt><dd>{{ info.question_count }}</dd>
-    <dt>Total points</dt><dd>{{ info.total_points }}</dd>
-    <dt>Opens (UTC)</dt><dd>{{ info.opens_at or "Any time" }}</dd>
-    <dt>Closes (UTC)</dt><dd>{{ info.closes_at or "No close time" }}</dd>
-    <dt>Status</dt><dd id="exam-state">{{ info.state }}</dd>
-  </dl>
+  <header class="exam-header">
+    <div>
+      <h1>{{ info.title }}</h1>
+      <p class="muted">Read the rules below. Your timer starts only when you press Start.</p>
+    </div>
+    <span class="exam-status is-{{ info.state }}">{{ info.state.replace("_", " ") | capitalize }}</span>
+  </header>
 
-  <h2>What is monitored</h2>
-  <ul>
-    {% for item in info.monitored %}<li>{{ item }}</li>{% endfor %}
-  </ul>
-  <p class="muted">Your timer starts when you press Start and is kept by the server.
-    Closing the tab does not stop it.</p>
+  <div class="instructions-grid">
+    <section class="card" aria-labelledby="detailsTitle">
+      <h2 id="detailsTitle">Exam details</h2>
+      <dl class="facts">
+        <div><dt>Duration</dt><dd>{{ info.duration_minutes }} minutes</dd></div>
+        <div><dt>Questions</dt><dd>{{ info.question_count }}</dd></div>
+        <div><dt>Total points</dt><dd>{{ info.total_points }}</dd></div>
+        <div>
+          <dt>Opens</dt>
+          <dd>
+            {% if info.opens_at %}
+            <time datetime="{{ info.opens_at }}" data-utc="{{ info.opens_at }}">{{ info.opens_at }}</time>
+            {% else %}Any time{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Closes</dt>
+          <dd>
+            {% if info.closes_at %}
+            <time datetime="{{ info.closes_at }}" data-utc="{{ info.closes_at }}">{{ info.closes_at }}</time>
+            {% else %}No close time{% endif %}
+          </dd>
+        </div>
+      </dl>
+    </section>
 
-  {% if info.state in ("open", "in_progress") %}
-  <button type="button" id="start-exam" data-exam-id="{{ exam_id }}">
-    {{ "Resume exam" if info.state == "in_progress" else "Start exam" }}
-  </button>
-  <p id="start-result" class="muted"></p>
-  {% endif %}
+    <section class="card" aria-labelledby="monitoredTitle">
+      <h2 id="monitoredTitle">What is monitored</h2>
+      <ul class="monitored">
+        {% for item in info.monitored %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+      <p class="muted">These actions are logged during the exam. Closing the tab does not
+        stop your timer.</p>
+    </section>
+  </div>
+
+  <section class="card start-card" aria-labelledby="startTitle">
+    <div>
+      <h2 id="startTitle" class="visually-hidden">Start or resume the exam</h2>
+      {% if can_start %}
+      <label class="confirm" for="confirm-start">
+        <input type="checkbox" id="confirm-start">
+        <span>I understand the rules and that the activity above is logged during the exam.</span>
+      </label>
+      {% elif can_resume %}
+      <p class="notice">You have already started this exam. Your timer is running — resume
+        where you left off.</p>
+      {% elif info.state == "in_progress" %}
+      <p class="notice">You have already started this exam. Open it from your dashboard to
+        resume.</p>
+      {% elif info.state == "upcoming" %}
+      <p class="notice">This exam has not opened yet. Come back when it opens to start your
+        session.</p>
+      {% elif info.state == "submitted" %}
+      <p class="notice">You have already submitted this exam.</p>
+      {% else %}
+      <p class="notice">This exam is closed, so it can no longer be started.</p>
+      {% endif %}
+    </div>
+
+    {% if can_start %}
+    <button type="button" class="btn btn-primary" id="start-exam"
+            data-exam-id="{{ exam_id }}" disabled>Start exam</button>
+    {% elif can_resume %}
+    <a class="btn btn-primary" id="resume-exam"
+       href="{{ url_for('student.exam_workspace_session', session_id=session_id) }}">Resume exam</a>
+    {% endif %}
+    {% if can_start %}<p id="start-result" role="status"></p>{% endif %}
+  </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script>
-  // Minimal: the frontend team builds the real exam screen (US-14/US-19).
-  (function () {
-    var button = document.getElementById("start-exam");
-    if (!button) return;
-    var token = document.querySelector('meta[name="csrf-token"]');
-    button.addEventListener("click", function () {
-      fetch("/api/exams/" + button.dataset.examId + "/start", {
-        method: "POST",
-        headers: token ? {"X-CSRFToken": token.content} : {}
-      }).then(function (r) { return r.json(); }).then(function (body) {
-        document.getElementById("start-result").textContent = body.session_id
-          ? "Started. Deadline (UTC): " + body.deadline_at
-          : (body.message || "Could not start the exam.");
-      });
-    });
-  })();
-</script>
+<script src="{{ url_for('static', filename='js/exam_instructions.js') }}"></script>
 {% endblock %}

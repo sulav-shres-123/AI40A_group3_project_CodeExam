@@ -75,14 +75,18 @@ class StudentExamApiController:
         return jsonify(instructions_for(exam, g.user.id))
 
     def start(self, exam_id):
-        """Start or resume my session. The request body is ignored on purpose."""
+        """Start my session. The request body is ignored on purpose.
+
+        A second start for the same exam is refused (US-12); the student resumes from
+        the dashboard, which links straight to the running session.
+        """
         exam = check_student_access(Exam.find_by_id(exam_id), g.user.id)
         try:
-            session, created = start_session(exam, g.user.id)
+            session, _ = start_session(exam, g.user.id)
         except SessionRefused as refused:
             return error(refused.message, status=refused.status)
         response = jsonify(_session_body(session, clock.now()))
-        response.status_code = 201 if created else 200
+        response.status_code = 201
         return response
 
     def get_session(self, session_id):

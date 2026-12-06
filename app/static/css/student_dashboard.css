@@ -28,3 +28,26 @@ h1 { font-size: 1.7rem; margin: 0; }
 .loading .big { opacity: .35; }
 
 @media (max-width: 800px) { .stats { grid-template-columns: 1fr; } .page { padding: 16px; } }
+
+/* US-12: available exams */
+.exams { margin: 24px 0 20px; }
+.exams-head h2 { margin: 0 0 2px; font-size: 1.2rem; }
+.exams-head .muted { margin: 0 0 12px; }
+.exam-rows { display: flex; flex-direction: column; gap: 10px; }
+.exam-row { display: flex; justify-content: space-between; gap: 16px; align-items: center;
+  background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.exam-main h3 { margin: 0 0 4px; font-size: 1rem; }
+.exam-meta, .exam-window { margin: 0; font-size: .85rem; color: var(--muted); }
+.exam-window { margin-top: 2px; }
+.exam-side { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.exam-side .btn { margin-top: 0; }
+.exam-badge { font-size: .72rem; font-weight: 700; letter-spacing: .02em; padding: 3px 9px;
+  border-radius: 999px; text-transform: uppercase; }
+.state-open, .state-in_progress { background: #e8f5ee; color: #067647; }
+.state-upcoming { background: #fff4e5; color: #b54708; }
+.state-closed, .state-submitted { background: #eef0f3; color: #475467; }
+
+@media (max-width: 700px) {
+  .exam-row { flex-direction: column; align-items: flex-start; }
+  .exam-side { width: 100%; justify-content: space-between; }
+}

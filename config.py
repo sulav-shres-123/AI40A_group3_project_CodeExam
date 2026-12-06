@@ -16,8 +16,17 @@ MYSQL_USER = os.getenv("MYSQL_USER", "codeexam")
 MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "codeexam_dev")
 
-# Judge0 (used from US-21)
+# Judge0 sandbox (US-21). Limits are per test case; the safe defaults match judge0/judge0.conf.example.
 JUDGE0_URL = os.getenv("JUDGE0_URL", "http://localhost:2358")
+JUDGE0_AUTH_TOKEN = os.getenv("JUDGE0_AUTH_TOKEN", "")              # = AUTHN_TOKEN in judge0.conf
+JUDGE0_PYTHON_LANGUAGE_ID = int(os.getenv("JUDGE0_PYTHON_LANGUAGE_ID", "71"))  # 71 = Python 3.8.1 in Judge0 CE 1.13.1
+JUDGE0_CPU_TIME_LIMIT = float(os.getenv("JUDGE0_CPU_TIME_LIMIT", "2"))          # seconds of CPU
+JUDGE0_WALL_TIME_LIMIT = float(os.getenv("JUDGE0_WALL_TIME_LIMIT", "5"))        # seconds on the clock
+JUDGE0_MEMORY_LIMIT_KB = int(os.getenv("JUDGE0_MEMORY_LIMIT_KB", "128000"))     # about 128 MB
+JUDGE0_MAX_PROCESSES = int(os.getenv("JUDGE0_MAX_PROCESSES", "30"))             # stops fork bombs
+JUDGE0_MAX_FILE_SIZE_KB = int(os.getenv("JUDGE0_MAX_FILE_SIZE_KB", "1024"))
+JUDGE0_HTTP_TIMEOUT = float(os.getenv("JUDGE0_HTTP_TIMEOUT", "10"))             # seconds per HTTP call
+JUDGE0_MAX_WAIT_SECONDS = float(os.getenv("JUDGE0_MAX_WAIT_SECONDS", "60"))     # give up waiting for results
 
 # Environment
 APP_ENV = os.getenv("APP_ENV", "development")
