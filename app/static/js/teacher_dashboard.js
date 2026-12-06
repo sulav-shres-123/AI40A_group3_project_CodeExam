@@ -350,11 +350,13 @@ const fromServer = (s) => (s ? new Date(s + "Z") : null);
 
 function examStatus(e) {
   if (e.status === "draft") return "Draft";
-  const start = fromServer(e.opens_at);
-  if (!start) return "Scheduled";
-  const end = fromServer(e.closes_at) || new Date(start.getTime() + (Number(e.duration_minutes) || 0) * 60000);
-  const now = Date.now();
-  return now < start.getTime() ? "Scheduled" : now < end.getTime() ? "Live" : "Completed";
+  if (e.status === "archived") return "Archived";
+  if (e.status === "closed") return "Completed";
+  // published: the browser clock only picks the label, the server owns the window.
+  const opens = fromServer(e.opens_at), closes = fromServer(e.closes_at), now = Date.now();
+  if (opens && now < opens.getTime()) return "Scheduled";
+  if (closes && now >= closes.getTime()) return "Completed";
+  return "Live";
 }
 function classLabel(c) {
   return c.name + (c.section ? " (" + c.section + ")" : "");
