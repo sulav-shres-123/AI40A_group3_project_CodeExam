@@ -9,6 +9,20 @@
 <h1>Upload class roster</h1>
 <p class="sub muted">Upload a <b>.csv</b> with <b>name</b> and <b> email </b> columns to add students to <b id="clsName">—</b>.</p>
 
+<section class="card">
+  <h2>Create a class</h2>
+  <form id="newClass" class="actions new-class" novalidate>
+    <label for="ncName" class="muted">Name</label>
+    <input id="ncName" name="name" maxlength="120" placeholder="e.g. CS200" autocomplete="off">
+    <label for="ncSection" class="muted">Section</label>
+    <input id="ncSection" name="section" maxlength="40" placeholder="e.g. A" autocomplete="off">
+    <label for="ncTeacher" class="muted">Teacher</label>
+    <select id="ncTeacher" name="teacher_id"></select>
+    <button class="btn primary" id="ncSave" type="submit">Create class</button>
+  </form>
+  <p class="err hidden" id="ncErr" role="alert"></p>
+</section>
+
 <section class="card c-blue">
   <h2>Roster file</h2>
   <div class="actions">
