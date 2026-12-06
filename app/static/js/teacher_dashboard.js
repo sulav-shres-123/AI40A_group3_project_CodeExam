@@ -349,6 +349,11 @@ let allExams = [];       // every non-archived exam, for the stat cards
 let examFilter = "";     // "" = All; otherwise draft, published or closed
 let editingExamId = null;
 const fromServer = (s) => (s ? new Date(s + "Z") : null);
+function toLocalInput(date) {
+  if (!date) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function examStatus(e) {
   if (e.status === "draft") return "Draft";
@@ -421,10 +426,50 @@ function startNewExam() {
   draft = null; resetAll(); editingExamId = null; location.hash = "create";
   if (location.hash === "#create") route();
 }
+async function openExam(examId) {
+  let data;
+  try {
+    data = await api(`/api/exams/${examId}`);
+  } catch (err) {
+    toast(err.message || "Could not open the exam.");
+    return;
+  }
+
+  resetAll();
+  editingExamId = data.id;
+  form.title.value = data.title;
+  form.duration.value = data.duration_minutes;
+  form.start.value = toLocalInput(fromServer(data.opens_at));
+  // TODO: course, warn and notes are not stored by the API yet; they keep their defaults.
+
+  const locked = data.locked_fields || [];
+  form.duration.disabled = locked.includes("duration_minutes");
+  form.start.disabled = locked.includes("opens_at");
+  $("lockNote").hidden = locked.length === 0;
+
+  questions = [];
+  let testsFailed = false;
+  for (const serverQuestion of data.questions || []) {
+    const q = applyServerQuestion({ lang: "Python", topic: "", split: false, tests: [] },
+                                  serverQuestion);
+    try {
+      const tests = await api(`/api/questions/${q.id}/tests`);
+      q.tests = tests.map((t) => applyServerTest({ input: "", output: "", hidden: false }, t));
+    } catch (err) {
+      testsFailed = true;
+    }
+    questions.push(q);
+  }
+  if (testsFailed) toast("Some test cases could not be loaded.");
+
+  location.hash = "create";
+  route();
+}
 function onExamTableClick(ev) {
   const b = ev.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "new") return startNewExam();
-  if (b.dataset.act === "edit" || b.dataset.act === "del") toast("Coming soon");
+  if (b.dataset.act === "del") return toast("Coming soon");
+  if (b.dataset.act === "edit") return openExam(Number(b.closest("tr").dataset.id));
 }
 $("examList").addEventListener("click", onExamTableClick);
 $("examFilters").addEventListener("click", (e) => {
@@ -554,6 +599,9 @@ form.addEventListener("submit", async (e) => {
 function resetAll() {
   form.reset();
   ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
+  form.duration.disabled = false;
+  form.start.disabled = false;
+  $("lockNote").hidden = true;
   questions = [];
   editingExamId = null;
   renderRows();
