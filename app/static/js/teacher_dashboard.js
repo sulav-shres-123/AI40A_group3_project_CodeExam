@@ -128,6 +128,17 @@ function renderClassList() {
 function pickedClasses() {
   return (teacherClasses || []).filter((c) => selectedClassIds.has(c.id));
 }
+let loadedClassIds = [];   // the exam's classes when it was opened, to spot changes
+const sortedIds = (ids) => [...ids].map(Number).sort((a, b) => a - b);
+const classesChanged = () =>
+  sortedIds(selectedClassIds).join(",") !== sortedIds(loadedClassIds).join(",");
+// Step 2 of every save: PUT the ticked classes (403 not your class, 409 students started).
+async function saveClasses(examId) {
+  await api(`/api/exams/${examId}/classes`,
+            { method: "PUT", body: JSON.stringify({ class_ids: sortedIds(selectedClassIds) }) });
+}
+const classError = (err) =>
+  (err.fields && err.fields.class_ids) || err.message || "Could not save the classes.";
 $("classList").addEventListener("change", (e) => {
   const box = e.target.closest('input[name="class_ids"]'); if (!box) return;
   const id = Number(box.value);
@@ -202,11 +213,32 @@ function renderSummary() {
   $("sCount").textContent = questions.length;
   $("sPoints").textContent = questions.reduce((s, q) => s + (Number(q.points) || 0), 0);
   const start = form.start.value ? new Date(form.start.value) : null;
+  const closes = form.closes.value ? new Date(form.closes.value) : null;
   $("sStart").textContent = start ? fmt(start) : "Not set";
-  $("sEnd").textContent = start && dur ? fmt(new Date(start.getTime() + dur * 60000)) : "—";
+  $("sEnd").textContent = closes ? fmt(closes) : "—";
   $("sPicked").innerHTML = questions.map((q) => `<li>${esc(q.title)} (${q.points})</li>`).join("");
 }
-form.addEventListener("input", renderSummary);
+
+/* ---------- close time (US-08): defaults to start + duration until edited by hand ---------- */
+let closeEdited = false;
+function defaultClose() {
+  const dur = Number(form.duration.value) || 0;
+  return form.start.value && dur
+    ? toLocalInput(new Date(new Date(form.start.value).getTime() + dur * 60000))
+    : "";
+}
+form.addEventListener("input", (e) => {
+  if (e.target === form.closes) closeEdited = form.closes.value !== "";
+  else if ((e.target === form.start || e.target === form.duration) && !closeEdited && !form.closes.disabled)
+    form.closes.value = defaultClose();
+  renderSummary();
+});
+// The close time must be after the start; the server checks this too.
+function closeTimeProblem() {
+  if (!form.start.value || !form.closes.value) return "";
+  return new Date(form.closes.value) <= new Date(form.start.value)
+    ? "The close time must be after the start time." : "";
+}
 
 function openEditor(q) {
   editingId = q ? q.id : null;
@@ -504,15 +536,20 @@ async function openExam(examId) {
   form.title.value = data.title;
   form.duration.value = data.duration_minutes;
   form.start.value = toLocalInput(fromServer(data.opens_at));
+  form.closes.value = toLocalInput(fromServer(data.closes_at));
+  // A close time that isn't start + duration was set by hand: keep it when start changes.
+  closeEdited = form.closes.value !== "" && form.closes.value !== defaultClose();
   // Tick the exam's classes. GET /api/exams/<id> doesn't list them, so use the
   // "classes" of this exam in the list the dashboard already loaded (GET /api/exams).
   const listed = exams.concat(allExams).find((x) => x.id === data.id);
   ((listed && listed.classes) || []).forEach((c) => selectedClassIds.add(c.id));
+  loadedClassIds = [...selectedClassIds];
   // TODO: warn and notes are not stored by the API yet; they keep their defaults.
 
   const locked = data.locked_fields || [];
   form.duration.disabled = locked.includes("duration_minutes");
   form.start.disabled = locked.includes("opens_at");
+  form.closes.disabled = locked.includes("closes_at");
   $("lockNote").hidden = locked.length === 0;
 
   questions = [];
@@ -634,8 +671,11 @@ form.addEventListener("submit", async (e) => {
     if (!form.start.value) { $("timeErr").textContent = "Choose a start date and time to schedule the exam."; ok = false; }
     else if (new Date(form.start.value) <= new Date()) { $("timeErr").textContent = "The start time must be in the future."; ok = false; }
     else if (!dur || dur < 5 || dur > 300) { $("timeErr").textContent = "Duration must be between 5 and 300 minutes."; ok = false; }
+    else if (!form.closes.value) { $("timeErr").textContent = "Choose when the exam closes."; ok = false; }
     if (!questions.length) { $("qErr").textContent = "Add at least one question to schedule the exam, or save it as a draft."; ok = false; }
   }
+  const closeProblem = closeTimeProblem();
+  if (closeProblem && !$("timeErr").textContent) { $("timeErr").textContent = closeProblem; ok = false; }
   if (!ok) { (document.querySelector(".error:not(:empty)") || form).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
 
   const exam = {
@@ -657,9 +697,7 @@ form.addEventListener("submit", async (e) => {
 
     const newStart = form.start.value ? new Date(form.start.value) : null;
     const newDuration = Number(form.duration.value) || 0;
-    const newClose = newStart && newDuration
-      ? new Date(newStart.getTime() + newDuration * 60000)
-      : null;
+    const newClose = form.closes.value ? new Date(form.closes.value) : null;
     if (!locked.includes("duration_minutes") && newDuration !== Number(loadedExam.duration_minutes))
       payload.duration_minutes = newDuration;
     if (!locked.includes("opens_at") &&
@@ -669,21 +707,37 @@ form.addEventListener("submit", async (e) => {
         toLocalInput(newClose) !== toLocalInput(fromServer(loadedExam.closes_at)))
       payload.closes_at = newClose ? newClose.toISOString() : null;
 
-    if (!Object.keys(payload).length) { toast("Nothing to change."); return; }
+    const saveClassList = classesChanged();
+    if (!Object.keys(payload).length && !saveClassList) { toast("Nothing to change."); return; }
 
     const button = e.submitter;
     if (button) button.disabled = true;
     try {
-      await api(`/api/exams/${editingExamId}`,
-                { method: "PATCH", body: JSON.stringify(payload) });
-      toast("Exam updated");
-      resetAll();
-      location.hash = "dashboard";
+      // 1. the exam itself
+      if (Object.keys(payload).length) {
+        const updated = await api(`/api/exams/${editingExamId}`,
+                                  { method: "PATCH", body: JSON.stringify(payload) });
+        loadedExam = { ...loadedExam, ...(updated || {}) };   // a retry only resends what's left
+      }
     } catch (err) {
       showApiError(err);
-    } finally {
       if (button) button.disabled = false;
+      return;
     }
+    // 2. its classes (the exam is already saved, so a failure here only warns)
+    if (saveClassList) {
+      try {
+        await saveClasses(editingExamId);
+      } catch (err) {
+        $("timeErr").textContent = `Exam saved, but its classes were not: ${classError(err)}`;
+        if (button) button.disabled = false;
+        return;
+      }
+    }
+    if (button) button.disabled = false;
+    toast("Exam updated");
+    resetAll();
+    location.hash = "dashboard";
     return;
   }
   if (!editingExamId) {
@@ -693,9 +747,7 @@ form.addEventListener("submit", async (e) => {
       duration_minutes: exam.duration,
       language: "python",   // Python only for now
       opens_at: exam.start ? new Date(exam.start).toISOString() : null,
-      closes_at: exam.start
-        ? new Date(new Date(exam.start).getTime() + exam.duration * 60000).toISOString()
-        : null
+      closes_at: form.closes.value ? new Date(form.closes.value).toISOString() : null
     };
     const button = e.submitter;
     if (button) button.disabled = true;
@@ -716,6 +768,14 @@ form.addEventListener("submit", async (e) => {
       exam.id = data.id;
       exam.status = data.status === "draft" ? "Draft" : status;
 
+      // Save the ticked classes (US-08), even an empty list for a draft.
+      let classWarning = "";
+      try {
+        await saveClasses(exam.id);
+      } catch (err) {
+        classWarning = `Exam saved, but its classes were not: ${classError(err)}`;
+      }
+
       // Upload the questions that were written before the exam had an id (US-04),
       // then their test cases (US-05).
       const failed = [];
@@ -734,6 +794,7 @@ form.addEventListener("submit", async (e) => {
       }
       if (failed.length) warning = `Exam saved, but ${failed.length} question(s) could not be saved: ${failed.join(", ")}`;
       else if (failedTests) warning = `Exam saved, but ${failedTests} test case(s) could not be saved.`;
+      if (classWarning) warning = warning ? `${classWarning} ${warning}` : classWarning;
     } catch (err) {
       toast("Could not reach the server. The exam was not saved.");
       return;
@@ -752,11 +813,14 @@ function resetAll() {
   ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
   form.duration.disabled = false;
   form.start.disabled = false;
+  form.closes.disabled = false;
+  closeEdited = false;
   $("lockNote").hidden = true;
   loadedExam = null;
   questions = [];
   editingExamId = null;
   selectedClassIds.clear();
+  loadedClassIds = [];
   renderClassList();
   renderRows();
 }

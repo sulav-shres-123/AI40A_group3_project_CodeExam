@@ -81,6 +81,18 @@ def test_teacher_dashboard_classes_come_from_the_server(client, login):
     assert "/api/classes" in js
 
 
+def test_teacher_dashboard_saves_classes_and_close_time(client, login):
+    """US-08: the exam form has its own close time and saves the ticked classes."""
+    login(TEACHER)
+    page = client.get("/teacher/dashboard").get_data(as_text=True)
+    assert 'id="closes"' in page
+    js = client.get("/static/js/teacher_dashboard.js").get_data(as_text=True)
+    assert "/classes`" in js                 # PUT /api/exams/<id>/classes
+    assert 'method: "PUT"' in js
+    assert "class_ids" in js
+    assert "form.closes.value" in js         # closes_at comes from the field
+
+
 def test_student_overview_api_needs_login(client):
     response = client.get("/api/student/overview")
     assert response.status_code == 401
