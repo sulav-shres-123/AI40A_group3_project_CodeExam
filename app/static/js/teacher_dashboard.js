@@ -185,7 +185,6 @@ $("qRows").addEventListener("click", async (e) => {
   }
   if (b.dataset.act === "up" && i > 0) [questions[i - 1], questions[i]] = [questions[i], questions[i - 1]];
   if (b.dataset.act === "down" && i < questions.length - 1) [questions[i + 1], questions[i]] = [questions[i], questions[i + 1]];
-  persistQuestions();
   renderRows();
 });
 
@@ -333,7 +332,6 @@ $("qForm").addEventListener("submit", async (e) => {
   } else {
     questions.push(draft);
   }
-  persistQuestions();
   toast(testFailures.length
     ? `Question saved, but ${testFailures.length} test case(s) could not be saved.`
     : (editingId ? "Question updated" : "Question added"));
@@ -345,49 +343,77 @@ $("backBtn").addEventListener("click", () => {
 });
 function leaveEditor() { draft = null; editingId = null; location.hash = "create"; }
 
-/* ================= exams (saved in this browser) ================= */
-let exams = [];
+/* ================= exams (loaded from the server) ================= */
+let exams = [];          // the list currently shown in the table (filtered)
+let allExams = [];       // every non-archived exam, for the stat cards
+let examFilter = "";     // "" = All; otherwise draft, published or closed
 let editingExamId = null;
-try { exams = JSON.parse(localStorage.getItem("codeexam_exams") || "[]"); } catch (err) { exams = []; }
-exams.forEach((exam) => (exam.questions || []).forEach((q) => { q.lang = "Python"; }));
-exams.forEach((x) => x.questions.forEach((q) => { nextId = Math.max(nextId, q.id); }));
-function persist() { try { localStorage.setItem("codeexam_exams", JSON.stringify(exams)); } catch (err) { /* storage unavailable */ } }
-// Keep the saved exam copy in sync when a question is saved/removed on its own,
-// so a reload still knows the server ids instead of re-creating questions.
-function persistQuestions() {
-  if (!editingExamId) return;
-  const exam = exams.find((x) => x.id === editingExamId);
-  if (exam) { exam.questions = JSON.parse(JSON.stringify(questions)); persist(); }
-}
+const fromServer = (s) => (s ? new Date(s + "Z") : null);
 
 function examStatus(e) {
-  if (e.status === "Draft") return "Draft";
-  const s = new Date(e.start).getTime(), end = s + e.duration * 60000, now = Date.now();
-  return now < s ? "Scheduled" : now < end ? "Live" : "Completed";
+  if (e.status === "draft") return "Draft";
+  if (e.status === "archived") return "Archived";
+  if (e.status === "closed") return "Completed";
+  // published: the browser clock only picks the label, the server owns the window.
+  const opens = fromServer(e.opens_at), closes = fromServer(e.closes_at), now = Date.now();
+  if (opens && now < opens.getTime()) return "Scheduled";
+  if (closes && now >= closes.getTime()) return "Completed";
+  return "Live";
+}
+function classLabel(c) {
+  return c.name + (c.section ? " (" + c.section + ")" : "");
 }
 function examTable(list) {
   return `<div class="table-wrap"><table>
-    <thead><tr><th>Exam</th><th>Course</th><th>Starts</th><th>Duration</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${list.map((e) => { const s = examStatus(e); return `<tr data-id="${e.id}">
-      <td><strong>${esc(e.title)}</strong></td><td>${esc(e.course)}</td>
-      <td>${e.start ? fmt(new Date(e.start)) : "Not set"}</td><td>${e.duration} min</td>
-      <td>${e.questions.length} · ${e.questions.reduce((t, q) => t + (Number(q.points) || 0), 0)} pts</td>
+    <thead><tr><th>Exam</th><th>Classes</th><th>Starts</th><th>Duration</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>${list.map((e) => { const s = examStatus(e); const start = fromServer(e.opens_at);
+      const classes = (e.classes || []).map(classLabel).join(", ") || "No class";
+      return `<tr data-id="${e.id}">
+      <td><strong>${esc(e.title)}</strong></td><td>${esc(classes)}</td>
+      <td>${start ? fmt(start) : "Not set"}</td><td>${e.duration_minutes} min</td>
+      <td>${e.question_count} · ${Number(e.total_points) || 0} pts</td>
       <td><span class="pill ${s}">${s}</span></td>
       <td><button type="button" class="btn small" data-act="edit">Edit</button><button type="button" class="btn small danger" data-act="del">Delete</button></td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
 const emptyExams = `<div class="empty" style="margin-top:12px"><p>You haven't created any exams yet.</p><button type="button" class="btn primary" data-act="new">+ Create your first exam</button></div>`;
+const emptyFiltered = `<div class="empty" style="margin-top:12px"><p>No exams with this status.</p></div>`;
 
-function renderDashboard() {
+async function loadExams() {
   $("today").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const st = exams.map(examStatus);
-  $("stTotal").textContent = exams.length;
+  $("examList").innerHTML = `<div class="empty"><p>Loading…</p></div>`;
+  const query = examFilter ? "?status=" + encodeURIComponent(examFilter) : "";
+  try {
+    // The table shows the filtered list; the stat cards always count every exam.
+    const [shown, all] = await Promise.all([
+      api("/api/exams" + query),
+      examFilter ? api("/api/exams") : Promise.resolve(null)
+    ]);
+    exams = shown;
+    allExams = all || shown;
+  } catch (err) {
+    $("examList").innerHTML = `<div class="empty"><p>${esc(err.message || "Could not load your exams.")}</p></div>`;
+    return;
+  }
+  renderDashboard();
+}
+function renderFilterButtons() {
+  document.querySelectorAll("#examFilters [data-filter]").forEach((b) => {
+    const on = b.dataset.filter === examFilter;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+function renderDashboard() {
+  const st = allExams.map(examStatus);
+  $("stTotal").textContent = allExams.length;
   $("stUpcoming").textContent = st.filter((s) => s === "Scheduled").length;
   $("stLive").textContent = st.filter((s) => s === "Live").length;
   $("stDraft").textContent = st.filter((s) => s === "Draft").length;
+  renderFilterButtons();
   $("examList").innerHTML = exams.length
     ? examTable(exams)
-    : emptyExams;
+    : (allExams.length ? emptyFiltered : emptyExams);
 }
 function startNewExam() {
   const inForm = !$("examView").hidden || !$("questionView").hidden;
@@ -395,23 +421,18 @@ function startNewExam() {
   draft = null; resetAll(); editingExamId = null; location.hash = "create";
   if (location.hash === "#create") route();
 }
-function openExam(e) {
-  resetAll();
-  editingExamId = e.id;
-  form.title.value = e.title; form.course.value = e.course; form.duration.value = e.duration;
-  form.start.value = e.start; form.warn.value = String(e.warnAfter); form.notes.value = e.notes;
-  questions = JSON.parse(JSON.stringify(e.questions));
-  location.hash = "create";
-  route();
-}
 function onExamTableClick(ev) {
   const b = ev.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "new") return startNewExam();
-  const ex = exams.find((x) => x.id === Number(b.closest("tr").dataset.id));
-  if (b.dataset.act === "edit") return openExam(ex);
-  if (b.dataset.act === "del" && confirm("Delete this exam?")) { exams = exams.filter((x) => x !== ex); persist(); toast("Exam deleted"); route(); }
+  if (b.dataset.act === "edit" || b.dataset.act === "del") toast("Coming soon");
 }
 $("examList").addEventListener("click", onExamTableClick);
+$("examFilters").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-filter]"); if (!b) return;
+  if (b.dataset.filter === examFilter) return;
+  examFilter = b.dataset.filter;
+  loadExams();
+});
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
 $("newExamBtn").addEventListener("click", startNewExam);
 $("sideCreate").addEventListener("click", startNewExam);
@@ -431,7 +452,7 @@ function route() {
   document.querySelectorAll(".sidebar a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
   $("sideCreate").classList.toggle("active", view === "create" || view === "question");
   $("sidebar").classList.remove("open");
-  if (view === "dashboard") renderDashboard();
+  if (view === "dashboard") loadExams();
   if (view === "create") { renderRows(); $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam"; }
   window.scrollTo(0, 0);
 }
@@ -525,10 +546,8 @@ form.addEventListener("submit", async (e) => {
     }
   }
 
-  const at = exams.findIndex((x) => x.id === exam.id);
-  if (at >= 0) exams[at] = exam; else exams.unshift(exam);
-  persist();
-  toast(warning || (exam.status === "Draft" ? "Draft saved" : at >= 0 ? "Exam updated" : "Exam scheduled"));
+  // The dashboard reloads the list from the server when it opens again.
+  toast(warning || (exam.status === "Draft" ? "Draft saved" : "Exam scheduled"));
   resetAll();
   location.hash = "dashboard";
 });

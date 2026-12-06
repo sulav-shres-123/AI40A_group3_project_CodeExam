@@ -65,6 +65,11 @@ def test_student_overview_api(client, login):
     assert data["courses"] == []
 
 
+def test_teacher_dashboard_js_loads_exams_from_server(client):
+    js = client.get("/static/js/teacher_dashboard.js").data
+    assert b"codeexam_exams" not in js
+
+
 def test_student_overview_api_needs_login(client):
     response = client.get("/api/student/overview")
     assert response.status_code == 401

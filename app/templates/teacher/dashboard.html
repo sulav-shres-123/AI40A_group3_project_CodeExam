@@ -40,6 +40,12 @@
 
         <article class="card">
           <h2>Your exams</h2>
+          <div class="filters" id="examFilters" role="group" aria-label="Filter exams by status">
+            <button type="button" class="btn small" data-filter="" aria-pressed="true">All</button>
+            <button type="button" class="btn small" data-filter="draft" aria-pressed="false">Drafts</button>
+            <button type="button" class="btn small" data-filter="published" aria-pressed="false">Published</button>
+            <button type="button" class="btn small" data-filter="closed" aria-pressed="false">Closed</button>
+          </div>
           <div id="examList"></div>
         </article>
       </section>
