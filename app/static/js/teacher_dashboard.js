@@ -483,11 +483,22 @@ async function openExam(examId) {
   location.hash = "create";
   route();
 }
-function onExamTableClick(ev) {
+async function onExamTableClick(ev) {
   const b = ev.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "new") return startNewExam();
-  if (b.dataset.act === "del") return toast("Coming soon");
-  if (b.dataset.act === "edit") return openExam(Number(b.closest("tr").dataset.id));
+  const examId = Number(b.closest("tr").dataset.id);
+  if (b.dataset.act === "edit") return openExam(examId);
+  if (b.dataset.act !== "del") return;
+  if (!confirm("Delete this exam and all its questions?")) return;
+  b.disabled = true;
+  try {
+    await api(`/api/exams/${examId}`, { method: "DELETE" });
+    toast("Exam deleted");
+    loadExams();
+  } catch (err) {
+    toast(err.message || "Could not delete the exam.");
+    b.disabled = false;
+  }
 }
 $("examList").addEventListener("click", onExamTableClick);
 $("examFilters").addEventListener("click", (e) => {
