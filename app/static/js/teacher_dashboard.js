@@ -99,7 +99,42 @@ async function syncTests(q) {
   return failures;
 }
 
-const sectionSize = { "CS200-A": 15, "CS200-B": 15 };
+/* ---------- classes (US-08): the teacher's own classes, ticked per exam ---------- */
+let teacherClasses = null;           // null until GET /api/classes has answered
+const selectedClassIds = new Set();  // class ids ticked in the exam form
+async function loadClasses() {
+  $("classList").innerHTML = `<p class="hint">Loading your classes…</p>`;
+  try {
+    teacherClasses = await api("/api/classes");
+  } catch (err) {
+    teacherClasses = null;
+    $("classList").innerHTML = `<p class="error">${esc(err.message || "Could not load your classes.")}</p>`;
+    renderSummary();
+    return;
+  }
+  renderClassList();
+}
+function renderClassList() {
+  if (!teacherClasses) return;
+  $("classList").innerHTML = teacherClasses.length
+    ? teacherClasses.map((c) => {
+        const n = Number(c.student_count) || 0;
+        return `<label class="class-option"><input type="checkbox" name="class_ids" value="${Number(c.id)}" ${selectedClassIds.has(c.id) ? "checked" : ""}>
+          <span>${esc(c.name)} – ${esc(c.section)} (${n} ${n === 1 ? "student" : "students"})</span></label>`;
+      }).join("")
+    : `<p class="hint">You have no classes yet. Ask an admin to create one.</p>`;
+  renderSummary();
+}
+function pickedClasses() {
+  return (teacherClasses || []).filter((c) => selectedClassIds.has(c.id));
+}
+$("classList").addEventListener("change", (e) => {
+  const box = e.target.closest('input[name="class_ids"]'); if (!box) return;
+  const id = Number(box.value);
+  if (box.checked) selectedClassIds.add(id); else selectedClassIds.delete(id);
+  renderSummary();
+});
+
 const LANGS = {
   "Python": { label: "Python 3.12", file: "solution.py", tpl: "def solve():\n    # TODO: write your solution\n    pass\n" },
   "Java": { label: "Java 21", file: "Main.java", tpl: "public class Main {\n    public static void main(String[] args) {\n        // TODO: write your solution\n    }\n}\n" },
@@ -158,8 +193,11 @@ function renderRows() {
 const fmt = (d) => d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function renderSummary() {
   const dur = Number(form.duration.value) || 0;
-  $("sCourse").textContent = form.course.value;
-  $("sStudents").textContent = sectionSize[form.course.value];
+  const picked = pickedClasses();
+  $("sClasses").textContent = picked.length
+    ? picked.map((c) => `${c.name} – ${c.section}`).join(", ")
+    : "None yet";
+  $("sStudents").textContent = picked.reduce((s, c) => s + (Number(c.student_count) || 0), 0);
   $("sDur").textContent = dur + " min";
   $("sCount").textContent = questions.length;
   $("sPoints").textContent = questions.reduce((s, q) => s + (Number(q.points) || 0), 0);
@@ -466,7 +504,11 @@ async function openExam(examId) {
   form.title.value = data.title;
   form.duration.value = data.duration_minutes;
   form.start.value = toLocalInput(fromServer(data.opens_at));
-  // TODO: course, warn and notes are not stored by the API yet; they keep their defaults.
+  // Tick the exam's classes. GET /api/exams/<id> doesn't list them, so use the
+  // "classes" of this exam in the list the dashboard already loaded (GET /api/exams).
+  const listed = exams.concat(allExams).find((x) => x.id === data.id);
+  ((listed && listed.classes) || []).forEach((c) => selectedClassIds.add(c.id));
+  // TODO: warn and notes are not stored by the API yet; they keep their defaults.
 
   const locked = data.locked_fields || [];
   form.duration.disabled = locked.includes("duration_minutes");
@@ -565,7 +607,11 @@ function route() {
   $("sideCreate").classList.toggle("active", view === "create" || view === "question");
   $("sidebar").classList.remove("open");
   if (view === "dashboard") loadExams();
-  if (view === "create") { renderRows(); $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam"; }
+  if (view === "create") {
+    renderRows();
+    loadClasses();   // fresh list each time the form opens; the ticks are kept in selectedClassIds
+    $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam";
+  }
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
@@ -594,9 +640,8 @@ form.addEventListener("submit", async (e) => {
 
   const exam = {
     id: editingExamId || null, title: form.title.value.trim(),
-    // TODO: not stored by the API yet
-    course: form.course.value,
     start: form.start.value, duration: Number(form.duration.value),
+    // TODO: not stored by the API yet
     warnAfter: Number(form.warn.value), notes: form.notes.value.trim(),
     questions: JSON.parse(JSON.stringify(questions))
   };
@@ -711,6 +756,8 @@ function resetAll() {
   loadedExam = null;
   questions = [];
   editingExamId = null;
+  selectedClassIds.clear();
+  renderClassList();
   renderRows();
 }
 $("cancelBtn").addEventListener("click", resetAll);
