@@ -74,14 +74,17 @@
                     <div id="classList" class="class-list"><p class="hint">Loading your classes…</p></div>
                   </fieldset>
                   <div class="row">
-                    <label for="duration">Duration (minutes)
-                      <input id="duration" type="number" name="duration" min="5" max="300" value="90">
-                    </label>
                     <label for="start">Start date and time
                       <input id="start" type="datetime-local" name="start">
                     </label>
+                    <label for="closes">Closes at <span class="hint">(every attempt ends by then)</span>
+                      <input id="closes" type="datetime-local" name="closes">
+                    </label>
                   </div>
                   <div class="row">
+                    <label for="duration">Duration (minutes)
+                      <input id="duration" type="number" name="duration" min="5" max="300" value="90">
+                    </label>
                     <label for="warn">Tab-switch warning after
                       <select id="warn" name="warn">
                         <option value="2">2 switches</option>
