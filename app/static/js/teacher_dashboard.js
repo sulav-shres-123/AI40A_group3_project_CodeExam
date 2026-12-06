@@ -363,6 +363,7 @@ function leaveEditor() { draft = null; editingId = null; location.hash = "create
 let exams = [];          // the list currently shown in the table (filtered)
 let allExams = [];       // every non-archived exam, for the stat cards
 let examFilter = "";     // "" = All; otherwise draft, published or closed
+let showArchived = false; // the table shows archived exams only
 let editingExamId = null;
 let loadedExam = null;   // the exam as the server returned it while editing
 const fromServer = (s) => (s ? new Date(s + "Z") : null);
@@ -395,21 +396,26 @@ function examTable(list) {
       <td>${start ? fmt(start) : "Not set"}</td><td>${e.duration_minutes} min</td>
       <td>${e.question_count} · ${Number(e.total_points) || 0} pts</td>
       <td><span class="pill ${s}">${s}</span></td>
-      <td><button type="button" class="btn small" data-act="edit">Edit</button><button type="button" class="btn small danger" data-act="del">Delete</button></td>
+      <td>${e.status === "archived"
+        ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
+        : `<button type="button" class="btn small" data-act="edit">Edit</button><button type="button" class="btn small" data-act="archive">Archive</button><button type="button" class="btn small danger" data-act="del">Delete</button>`}</td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
 const emptyExams = `<div class="empty" style="margin-top:12px"><p>You haven't created any exams yet.</p><button type="button" class="btn primary" data-act="new">+ Create your first exam</button></div>`;
 const emptyFiltered = `<div class="empty" style="margin-top:12px"><p>No exams with this status.</p></div>`;
+const emptyArchived = `<div class="empty" style="margin-top:12px"><p>No archived exams.</p></div>`;
 
 async function loadExams() {
   $("today").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   $("examList").innerHTML = `<div class="empty"><p>Loading…</p></div>`;
-  const query = examFilter ? "?status=" + encodeURIComponent(examFilter) : "";
+  const query = showArchived
+    ? "?status=archived"
+    : (examFilter ? "?status=" + encodeURIComponent(examFilter) : "");
   try {
-    // The table shows the filtered list; the stat cards always count every exam.
+    // The table shows the filtered list; the stat cards always count every non-archived exam.
     const [shown, all] = await Promise.all([
       api("/api/exams" + query),
-      examFilter ? api("/api/exams") : Promise.resolve(null)
+      showArchived || examFilter ? api("/api/exams") : Promise.resolve(null)
     ]);
     exams = shown;
     allExams = all || shown;
@@ -421,10 +427,12 @@ async function loadExams() {
 }
 function renderFilterButtons() {
   document.querySelectorAll("#examFilters [data-filter]").forEach((b) => {
-    const on = b.dataset.filter === examFilter;
+    const on = !showArchived && b.dataset.filter === examFilter;
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.disabled = showArchived;
   });
+  $("showArchived").checked = showArchived;
 }
 function renderDashboard() {
   const st = allExams.map(examStatus);
@@ -435,7 +443,7 @@ function renderDashboard() {
   renderFilterButtons();
   $("examList").innerHTML = exams.length
     ? examTable(exams)
-    : (allExams.length ? emptyFiltered : emptyExams);
+    : (showArchived ? emptyArchived : (allExams.length ? emptyFiltered : emptyExams));
 }
 function startNewExam() {
   const inForm = !$("examView").hidden || !$("questionView").hidden;
@@ -488,6 +496,31 @@ async function onExamTableClick(ev) {
   if (b.dataset.act === "new") return startNewExam();
   const examId = Number(b.closest("tr").dataset.id);
   if (b.dataset.act === "edit") return openExam(examId);
+  if (b.dataset.act === "archive") {
+    if (!confirm("Archive this exam? You can unarchive it later.")) return;
+    b.disabled = true;
+    try {
+      await api(`/api/exams/${examId}/archive`, { method: "POST" });
+      toast("Exam archived");
+      loadExams();
+    } catch (err) {
+      toast(err.message || "Could not archive the exam.");
+      b.disabled = false;
+    }
+    return;
+  }
+  if (b.dataset.act === "unarchive") {
+    b.disabled = true;
+    try {
+      const data = await api(`/api/exams/${examId}/unarchive`, { method: "POST" });
+      toast(data.status === "closed" ? "Moved to completed" : "Back to drafts");
+      loadExams();
+    } catch (err) {
+      toast(err.message || "Could not unarchive the exam.");
+      b.disabled = false;
+    }
+    return;
+  }
   if (b.dataset.act !== "del") return;
   if (!confirm("Delete this exam and all its questions?")) return;
   b.disabled = true;
@@ -503,8 +536,13 @@ async function onExamTableClick(ev) {
 $("examList").addEventListener("click", onExamTableClick);
 $("examFilters").addEventListener("click", (e) => {
   const b = e.target.closest("[data-filter]"); if (!b) return;
-  if (b.dataset.filter === examFilter) return;
+  if (showArchived || b.dataset.filter === examFilter) return;
   examFilter = b.dataset.filter;
+  loadExams();
+});
+$("showArchived").addEventListener("change", (e) => {
+  showArchived = e.target.checked;
+  if (showArchived) examFilter = "";
   loadExams();
 });
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
