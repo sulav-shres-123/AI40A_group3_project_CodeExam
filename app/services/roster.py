@@ -1,9 +1,3 @@
-"""Class rosters from CSV (US-07).
-
-Parsing and enrolling live here because a roster touches users and class_students:
-an existing student is only linked, a new email gets an account with a temporary
-password. Everything happens in one transaction, so a failure saves nothing.
-"""
 import csv
 import io
 import re
