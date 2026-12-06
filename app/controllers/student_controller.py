@@ -44,8 +44,8 @@ class StudentController(BaseController):
                            info=instructions_for(exam, g.user.id))
 
     def overview(self):
-        # Shape expected by static/js/student_dashboard.js.
-        # Real numbers come later: classes (US-29), exams (US-12), practice (US-30).
+        # Shape expected by static/js/student_dashboard.js. Exams come from
+        # /api/student/exams (US-12); practice progress is US-30.
         return jsonify(
             student={"name": g.user.name},
             courses=[],

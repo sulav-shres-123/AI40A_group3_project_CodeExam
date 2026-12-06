@@ -12,13 +12,12 @@ CREATE TABLE classes (
     CONSTRAINT uq_classes_name_section UNIQUE (name, section)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE class_members (
-    id         INT AUTO_INCREMENT PRIMARY KEY,
+CREATE TABLE class_students (
     class_id   INT NOT NULL,
     student_id INT NOT NULL,
-    CONSTRAINT uq_class_members_pair UNIQUE (class_id, student_id),
-    CONSTRAINT fk_cm_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE,
-    CONSTRAINT fk_cm_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE
+    PRIMARY KEY (class_id, student_id),
+    CONSTRAINT fk_cs_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cs_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Append-only: the app only ever INSERTs and SELECTs here.

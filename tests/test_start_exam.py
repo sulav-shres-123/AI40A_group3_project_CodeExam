@@ -431,3 +431,41 @@ def test_instructions_page_escapes_the_title(app, client, login, world, monkeypa
 def test_instructions_page_refuses_an_outsider(app, client, world):
     login_outsider(client, app, world)
     assert client.get(f"/student/exams/{world['exam']}/instructions").status_code == 403
+
+
+def test_instructions_page_needs_the_ticked_confirmation(app, client, login, world, monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=10))
+    login(STUDENT)
+    html = client.get(f"/student/exams/{world['exam']}/instructions").get_data(as_text=True)
+    assert 'id="confirm-start"' in html
+    assert 'id="start-exam"' in html
+    assert "disabled" in html
+    assert count_sessions(app, world["exam"]) == 0
+
+
+def test_instructions_page_offers_no_start_before_the_exam_opens(
+        client, login, world, monkeypatch):
+    set_now(monkeypatch, OPENS - timedelta(days=1))
+    login(STUDENT)
+    html = client.get(f"/student/exams/{world['exam']}/instructions").get_data(as_text=True)
+    assert 'id="start-exam"' not in html
+    assert "has not opened yet" in html
+
+
+def test_instructions_page_offers_no_start_after_the_exam_closed(
+        client, login, world, monkeypatch):
+    set_now(monkeypatch, CLOSES + timedelta(minutes=1))
+    login(STUDENT)
+    html = client.get(f"/student/exams/{world['exam']}/instructions").get_data(as_text=True)
+    assert 'id="start-exam"' not in html
+    assert "closed" in html.lower()
+
+
+def test_instructions_page_says_resume_for_an_active_session(
+        app, client, login, world, monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=10))
+    login(STUDENT)
+    client.post(f"/api/exams/{world['exam']}/start")
+    html = client.get(f"/student/exams/{world['exam']}/instructions").get_data(as_text=True)
+    assert "Resume exam" in html
+    assert count_sessions(app, world["exam"]) == 1

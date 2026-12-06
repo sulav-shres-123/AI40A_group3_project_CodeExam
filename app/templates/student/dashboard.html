@@ -16,6 +16,18 @@
     </div>
   </div>
 
+  <section class="exams" aria-labelledby="examsTitle">
+    <div class="exams-head">
+      <h2 id="examsTitle">Your exams</h2>
+      <p class="muted">Only exams assigned to your classes are listed. Opening this page never
+        starts your timer.</p>
+    </div>
+    <p class="muted" id="examsLoading">Loading your exams…</p>
+    <p class="muted" id="examsEmpty" hidden>No exams are assigned to your classes yet.</p>
+    <p class="form-error" id="examsError" hidden></p>
+    <div class="exam-rows" id="examRows"></div>
+  </section>
+
   <div class="stats loading" id="stats">
     <!-- Enrolled courses -->
     <article class="card" aria-label="Enrolled courses">

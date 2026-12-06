@@ -32,6 +32,15 @@ def test_student_lands_on_student_dashboard(client, login):
     assert b"Test Student" in page.data
 
 
+def test_student_dashboard_has_the_available_exams_section(client, login):
+    login(STUDENT)
+    page = client.get("/student/dashboard").data
+    assert b"Your exams" in page
+    assert b'id="examRows"' in page
+    assert b"/api/student/exams" in client.get(
+        "/static/js/student_dashboard.js").data
+
+
 def test_student_cannot_open_teacher_dashboard(client, login):
     login(STUDENT)
     assert client.get("/teacher/dashboard").status_code == 403
@@ -88,11 +97,13 @@ def test_roster_page_needs_login(client):
     "/static/css/landing.css",
     "/static/css/teacher_dashboard.css",
     "/static/css/student_dashboard.css",
+    "/static/css/exam_instructions.css",
     "/static/css/roster.css",
     "/static/js/login.js",
     "/static/js/landing.js",
     "/static/js/teacher_dashboard.js",
     "/static/js/student_dashboard.js",
+    "/static/js/exam_instructions.js",
     "/static/js/admin_roster.js",
     "/static/images/logo.png",
 ])

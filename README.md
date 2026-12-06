@@ -469,7 +469,7 @@ users              (id, name, email, password_hash,
                     role = student | teacher | admin, active)
 
 classes            (id, name, section, teacher_id → users)
-class_members      (id, class_id → classes, student_id → users)
+class_students     (class_id → classes, student_id → users)
 
 exams              (id, title, teacher_id, duration_minutes,
                     opens_at, closes_at, language,
