@@ -344,7 +344,9 @@ $("backBtn").addEventListener("click", () => {
 function leaveEditor() { draft = null; editingId = null; location.hash = "create"; }
 
 /* ================= exams (loaded from the server) ================= */
-let exams = [];
+let exams = [];          // the list currently shown in the table (filtered)
+let allExams = [];       // every non-archived exam, for the stat cards
+let examFilter = "";     // "" = All; otherwise draft, published or closed
 let editingExamId = null;
 const fromServer = (s) => (s ? new Date(s + "Z") : null);
 
@@ -375,27 +377,43 @@ function examTable(list) {
     </tr>`; }).join("")}</tbody></table></div>`;
 }
 const emptyExams = `<div class="empty" style="margin-top:12px"><p>You haven't created any exams yet.</p><button type="button" class="btn primary" data-act="new">+ Create your first exam</button></div>`;
+const emptyFiltered = `<div class="empty" style="margin-top:12px"><p>No exams with this status.</p></div>`;
 
 async function loadExams() {
   $("today").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   $("examList").innerHTML = `<div class="empty"><p>Loading…</p></div>`;
+  const query = examFilter ? "?status=" + encodeURIComponent(examFilter) : "";
   try {
-    exams = await api("/api/exams");
+    // The table shows the filtered list; the stat cards always count every exam.
+    const [shown, all] = await Promise.all([
+      api("/api/exams" + query),
+      examFilter ? api("/api/exams") : Promise.resolve(null)
+    ]);
+    exams = shown;
+    allExams = all || shown;
   } catch (err) {
     $("examList").innerHTML = `<div class="empty"><p>${esc(err.message || "Could not load your exams.")}</p></div>`;
     return;
   }
   renderDashboard();
 }
+function renderFilterButtons() {
+  document.querySelectorAll("#examFilters [data-filter]").forEach((b) => {
+    const on = b.dataset.filter === examFilter;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
 function renderDashboard() {
-  const st = exams.map(examStatus);
-  $("stTotal").textContent = exams.length;
+  const st = allExams.map(examStatus);
+  $("stTotal").textContent = allExams.length;
   $("stUpcoming").textContent = st.filter((s) => s === "Scheduled").length;
   $("stLive").textContent = st.filter((s) => s === "Live").length;
   $("stDraft").textContent = st.filter((s) => s === "Draft").length;
+  renderFilterButtons();
   $("examList").innerHTML = exams.length
     ? examTable(exams)
-    : emptyExams;
+    : (allExams.length ? emptyFiltered : emptyExams);
 }
 function startNewExam() {
   const inForm = !$("examView").hidden || !$("questionView").hidden;
@@ -409,6 +427,12 @@ function onExamTableClick(ev) {
   if (b.dataset.act === "edit" || b.dataset.act === "del") toast("Coming soon");
 }
 $("examList").addEventListener("click", onExamTableClick);
+$("examFilters").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-filter]"); if (!b) return;
+  if (b.dataset.filter === examFilter) return;
+  examFilter = b.dataset.filter;
+  loadExams();
+});
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
 $("newExamBtn").addEventListener("click", startNewExam);
 $("sideCreate").addEventListener("click", startNewExam);
