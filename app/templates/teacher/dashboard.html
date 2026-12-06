@@ -69,18 +69,19 @@
                     <input id="title" name="title" placeholder="e.g. Data Structures Midterm" maxlength="100" autocomplete="off">
                   </label>
                   <p class="error" id="titleErr" role="alert"></p>
+                  <fieldset class="class-picker">
+                    <legend>Classes <span class="hint">(students in the ticked classes can sit this exam)</span></legend>
+                    <div id="classList" class="class-list"><p class="hint">Loading your classes…</p></div>
+                  </fieldset>
                   <div class="row">
-                    <label for="course">Course / section
-                      <select id="course" name="course"><option>CS200-A</option><option>CS200-B</option></select>
-                    </label>
                     <label for="duration">Duration (minutes)
                       <input id="duration" type="number" name="duration" min="5" max="300" value="90">
                     </label>
-                  </div>
-                  <div class="row">
                     <label for="start">Start date and time
                       <input id="start" type="datetime-local" name="start">
                     </label>
+                  </div>
+                  <div class="row">
                     <label for="warn">Tab-switch warning after
                       <select id="warn" name="warn">
                         <option value="2">2 switches</option>
@@ -116,13 +117,13 @@
             <aside class="card summary" aria-label="Exam summary">
               <h2>Summary</h2>
               <dl>
-                <dt>Course</dt><dd id="sCourse">CS200-A</dd>
+                <dt>Classes</dt><dd id="sClasses">None yet</dd>
                 <dt>Starts</dt><dd id="sStart">Not set</dd>
                 <dt>Ends</dt><dd id="sEnd">—</dd>
                 <dt>Duration</dt><dd id="sDur">90 min</dd>
                 <dt>Questions</dt><dd id="sCount">0</dd>
                 <dt>Total points</dt><dd id="sPoints">0</dd>
-                <dt>Students</dt><dd id="sStudents">15</dd>
+                <dt>Students</dt><dd id="sStudents">0</dd>
               </dl>
               <ol class="picked-list" id="sPicked"></ol>
               <button type="submit" class="btn primary" data-status="Scheduled">Schedule exam</button>
