@@ -118,8 +118,6 @@ class Question(BaseModel):
             "statement": self.statement,
             "starter_code": self.starter_code,
             "points": float(self.points),
-            "cpu_limit": float(self.cpu_limit),
-            "memory_limit": int(self.memory_limit),
             "sample_tests": [
                 {"id": test.id, "stdin": test.stdin, "expected_output": test.expected_stdout}
                 for test in TestCase.visible_for_question(self.id)
