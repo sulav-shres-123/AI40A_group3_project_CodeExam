@@ -75,6 +75,10 @@ label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
 .summary dd { margin: 0; text-align: right; font-weight: 600; word-break: break-word; }
 .summary .btn { width: 100%; text-align: center; }
 .picked-list { margin: 0; padding-left: 18px; font-size: .85rem; }
+/* US-08: what still blocks publishing, from GET /publish-check */
+.publish-problems { background: #fff3d6; border: 1px solid #f3d18b; border-radius: 6px; padding: 8px 10px; font-size: .85rem; color: var(--text); }
+.publish-problems p { margin: 0 0 4px; }
+.publish-problems ul { margin: 0; padding-left: 18px; }
 
 /* question editor page */
 .editor-card { max-width: 860px; display: grid; gap: 18px; }
