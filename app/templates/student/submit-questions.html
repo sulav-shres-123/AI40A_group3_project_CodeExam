@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeExam | Exam session</title>
+<link rel="stylesheet" href="submit-questions.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand js-home-link" href="/" aria-label="CodeExam home" title="Go to CodeExam home"><img class="logo-img" src="codeexam-logo.png" onerror="this.onerror=null;this.src='assets/codeexam-logo.png'" alt="CodeExam"></a>
+  <div class="exam-meta">
+    <span class="exam-title">Data Structures: Final Practical</span>
+    <span id="sessionState" class="pill pill-live">In progress</span>
+  </div>
+  <button id="submitExamBtn" class="btn btn-primary">Submit exam</button>
+</header>
+
+<div id="lockBanner" class="lock-banner" hidden>
+  This exam was submitted. Your editor is locked and answers can no longer be changed.
+</div>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="Questions">
+    <h2>Questions</h2>
+    <ul id="questionList"></ul>
+    <p class="progress" id="progressText"></p>
+  </nav>
+
+  <main class="workspace">
+    <section class="prompt">
+      <h1 id="qTitle"></h1>
+      <p id="qPrompt"></p>
+    </section>
+
+    <section class="editor-card">
+      <div class="editor-bar">
+        <label for="editor">Your code</label>
+        <span id="saveState" class="save-state">Not saved yet</span>
+      </div>
+      <textarea id="editor" spellcheck="false" autocomplete="off" aria-label="Code editor"></textarea>
+      <div class="editor-foot">
+        <span id="statusLine" class="status"></span>
+        <button id="submitQBtn" class="btn btn-primary">Submit question</button>
+      </div>
+    </section>
+
+    <section class="history" aria-live="polite">
+      <h2>Submissions for this question</h2>
+      <p id="historyEmpty" class="muted">Nothing submitted yet. Only your latest submission is graded.</p>
+      <ol id="historyList"></ol>
+    </section>
+  </main>
+</div>
+
+<!-- Confirmation dialog (used by every submit) -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"></h2>
+    <div id="modalBody" class="modal-body"></div>
+    <div class="modal-actions">
+      <button id="modalCancel" class="btn btn-ghost">Cancel</button>
+      <button id="modalConfirm" class="btn btn-primary"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Re-entry block -->
+<div id="blocked" class="blocked" hidden>
+  <div class="blocked-box">
+    <a class="js-home-link" href="/" aria-label="CodeExam home"><img class="logo-img big" src="codeexam-logo.png" onerror="this.onerror=null;this.src='assets/codeexam-logo.png'" alt="CodeExam"></a>
+    <h1>Exam already submitted</h1>
+    <p>You can't re-enter this session. If you think this is a mistake, contact your invigilator.</p>
+    <button id="demoReset" class="link-btn">Reset demo session</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="submit-questions.js"></script>
+</body>
+</html>
