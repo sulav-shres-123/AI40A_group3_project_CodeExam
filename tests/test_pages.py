@@ -41,6 +41,28 @@ def test_student_dashboard_has_the_available_exams_section(client, login):
         "/static/js/student_dashboard.js").data
 
 
+def test_student_exams_page_opens_for_a_student(client, login):
+    """US-12: the My exams page renders and loads its data from the API."""
+    login(STUDENT)
+    page = client.get("/student/exams")
+    assert page.status_code == 200
+    assert b"My exams" in page.data
+    assert b"student_exams.js" in page.data
+    js = client.get("/static/js/student_exams.js").data
+    assert b"/api/student/exams" in js
+
+
+def test_teacher_cannot_open_the_student_exams_page(client, login):
+    login(TEACHER)
+    assert client.get("/student/exams").status_code == 403
+
+
+def test_student_exams_page_needs_login(client):
+    response = client.get("/student/exams")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
 def test_student_cannot_open_teacher_dashboard(client, login):
     login(STUDENT)
     assert client.get("/teacher/dashboard").status_code == 403
@@ -137,12 +159,14 @@ def test_roster_page_needs_login(client):
     "/static/css/landing.css",
     "/static/css/teacher_dashboard.css",
     "/static/css/student_dashboard.css",
+    "/static/css/student_exams.css",
     "/static/css/exam_instructions.css",
     "/static/css/roster.css",
     "/static/js/login.js",
     "/static/js/landing.js",
     "/static/js/teacher_dashboard.js",
     "/static/js/student_dashboard.js",
+    "/static/js/student_exams.js",
     "/static/js/exam_instructions.js",
     "/static/js/admin_roster.js",
     "/static/images/logo.png",

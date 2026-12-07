@@ -6,6 +6,7 @@
         <a href="{{ url_for('teacher.dashboard') }}">Dashboard</a>
       {% elif current_user.role == "student" %}
         <a href="{{ url_for('student.dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('student.exams') }}">My exams</a>
       {% elif current_user.role == "admin" %}
         <a href="{{ url_for('admin.users') }}">Users</a>
         <a href="{{ url_for('admin.classes') }}">Classes</a>

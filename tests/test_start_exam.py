@@ -472,3 +472,66 @@ def test_instructions_page_says_resume_for_an_active_session(
     assert f"/student/sessions/{session_id}/workspace" in html
     assert 'id="start-exam"' not in html
     assert count_sessions(app, world["exam"]) == 1
+
+
+# ---------- /api/student/overview: upcoming exams ----------
+
+def upcoming_codes(client, login):
+    login(STUDENT)
+    return [item["code"] for item in client.get("/api/student/overview").get_json()["upcomingExams"]]
+
+
+def test_dashboard_lists_a_published_exam_from_my_class(client, login, world, monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=5))
+    login(STUDENT)
+    data = client.get("/api/student/overview").get_json()
+    assert data["upcomingExams"] == [{"code": "Midterm", "label": "open now"}]
+    assert data["courses"] == []
+    assert data["practice"] == {"solved": 0, "total": 0}
+
+
+def test_dashboard_hides_draft_closed_expired_and_other_class_exams(
+        app, client, login, world, monkeypatch):
+    teacher = world["teacher"]
+    with app.app_context():
+        Exam.create(teacher, "Draft", DURATION, opens_at=OPENS, closes_at=CLOSES)
+        Exam.create(teacher, "Cancelled", DURATION, opens_at=OPENS, closes_at=CLOSES,
+                    status="closed")
+        expired = Exam.create(teacher, "Expired", DURATION,
+                              opens_at=OPENS - timedelta(days=2),
+                              closes_at=OPENS - timedelta(days=1), status="published")
+        foreign = Exam.create(teacher, "Foreign", DURATION, opens_at=OPENS,
+                              closes_at=CLOSES, status="published")
+        class_b = SchoolClass.create("CS200", "Z", teacher)
+        db = get_db()
+        class_a_id = db.fetch_one(
+            "SELECT id FROM school_classes WHERE code = 'CS200' AND section = 'A'")["id"]
+        with db.transaction():
+            db.execute("INSERT INTO exam_classes (exam_id, class_id) VALUES (%s, %s)",
+                       (expired.id, class_a_id))
+            db.execute("INSERT INTO exam_classes (exam_id, class_id) VALUES (%s, %s)",
+                       (foreign.id, class_b.id))
+    set_now(monkeypatch, OPENS + timedelta(minutes=5))
+    assert upcoming_codes(client, login) == ["Midterm"]
+
+
+def test_dashboard_drops_a_submitted_exam(app, client, login, world, monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=5))
+    login(STUDENT)
+    assert client.post(f"/api/exams/{world['exam']}/start").status_code == 201
+    assert upcoming_codes(client, login) == ["Midterm"]
+    run_sql(app, "UPDATE exam_sessions SET status = 'submitted' WHERE exam_id = %s",
+            (world["exam"],))
+    assert upcoming_codes(client, login) == []
+
+
+@pytest.mark.parametrize("moment, label", [
+    (OPENS - timedelta(hours=2), "today"),
+    (OPENS - timedelta(days=1), "tomorrow"),
+    (OPENS - timedelta(days=3), OPENS.strftime("%a")),
+])
+def test_dashboard_labels_the_open_day(client, login, world, monkeypatch, moment, label):
+    set_now(monkeypatch, moment)
+    login(STUDENT)
+    [item] = client.get("/api/student/overview").get_json()["upcomingExams"]
+    assert item["label"] == label
