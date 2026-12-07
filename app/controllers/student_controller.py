@@ -1,12 +1,30 @@
 """Student pages, and the small JSON endpoint the student dashboard reads."""
+from datetime import timedelta
+
 from flask import g, jsonify, redirect, url_for
 
 from app.controllers.base_controller import BaseController
 
 
+def _overview_label(opens_at, state, now):
+    """The dashboard's short label: "open now", or the UTC day the exam opens."""
+    if opens_at is None or state in ("open", "in_progress"):
+        return "open now"
+    if opens_at.date() == now.date():
+        return "today"
+    if opens_at.date() == now.date() + timedelta(days=1):
+        return "tomorrow"
+    return opens_at.strftime("%a")
+
+
 class StudentController(BaseController):
     def dashboard(self):
         return self.render("student/dashboard.html")
+
+    def exams(self):
+        """My exams (US-12). The list is drawn by student_exams.js from
+        GET /api/student/exams; opening this page never starts a timer."""
+        return self.render("student/exams.html")
 
     def exam_workspace(self):
         return self.render("student/exam_workspace.html")
@@ -49,9 +67,22 @@ class StudentController(BaseController):
     def overview(self):
         # Shape expected by static/js/student_dashboard.js. Exams come from
         # /api/student/exams (US-12); practice progress is US-30.
+        from app.models.exam import Exam
+        from app.models.exam_session import ExamSession
+        from app.services import clock
+        from app.services.sessions import exam_state
+
+        now = clock.now()
+        upcoming = []
+        for exam in Exam.list_published_for_student(g.user.id):
+            session = ExamSession.find_for(exam.id, g.user.id)
+            state = exam_state(exam, session, now)
+            if state in ("upcoming", "open", "in_progress"):
+                upcoming.append({"code": exam.title,
+                                 "label": _overview_label(exam.opens_at, state, now)})
         return jsonify(
             student={"name": g.user.name},
             courses=[],
-            upcomingExams=[],
+            upcomingExams=upcoming,
             practice={"solved": 0, "total": 0},
         )

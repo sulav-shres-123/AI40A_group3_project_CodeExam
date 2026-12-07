@@ -3,71 +3,44 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">{% endblock %}
 
 {% block body %}
-<main class="login-container">
-  <div class="login-card">
+<main class="login">
+  <div class="lcard">
 
-    <!-- Logo Header -->
-    <div class="logo-header">
-      <a href="{{ url_for('main.home') }}" class="logo-box" aria-label="CodeExam home">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#0f3d7a"/>
-          <path d="M9.5 9.5L7 12L9.5 14.5M14.5 9.5L17 12L14.5 14.5M13 8.5L11 15.5" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <div class="brand">
+      <a href="{{ url_for('main.home') }}" class="logo" aria-label="CodeExam home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2l8.5 5v10L12 22 3.5 17V7z" fill="#1e3a8a"/>
+          <path d="M10 9l-3 3 3 3M14 9l3 3-3 3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </a>
       <h1>CodeExam</h1>
     </div>
 
-    <p class="intro-text">
-      Sign in to access your coding exams, run test cases, and view your grades.
-    </p>
+    {# One form for every role: the server reads the role from the account. #}
+    <p class="sub">Sign in as a student, teacher or admin.</p>
 
     {% include "partials/_flash.html" %}
-
-    <!-- Role Tabs: only change the email hint. The server reads the role from the account. -->
-    <div class="role-tabs">
-      <button type="button" class="tab active" id="student-tab">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-          <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-        </svg>
-        Student
-      </button>
-      <button type="button" class="tab" id="teacher-tab">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-        Teacher
-      </button>
-    </div>
-
-    <div aria-live="assertive">
-      {% if error %}<p class="form-error" id="login-error">{{ error }}</p>{% endif %}
-    </div>
 
     {# No action attribute: the form posts back to this URL, keeping any ?next= #}
     <form id="login-form" method="post" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-      <div class="form-group">
-        <label for="email">Institutional Email</label>
-        <input type="email" id="email" name="email" placeholder="student@college.edu"
-               autocomplete="email" required autofocus value="{{ email or '' }}"
-               {% if error %}aria-describedby="login-error"{% endif %}>
+      <label for="email">Institutional email</label>
+      <input class="inp" type="email" id="email" name="email" placeholder="you@college.edu"
+             autocomplete="username" required autofocus value="{{ email or '' }}"
+             {% if error %}aria-describedby="login-error" aria-invalid="true"{% endif %}>
+
+      <label for="password">Password</label>
+      <div class="pw">
+        <input class="inp" type="password" id="password" name="password" placeholder="Enter your password"
+               autocomplete="current-password" required
+               {% if error %}aria-describedby="login-error" aria-invalid="true"{% endif %}>
+        <button type="button" id="toggle-password" aria-pressed="false" aria-controls="password">Show</button>
       </div>
 
-      <div class="form-group">
-        <label for="password">Password</label>
-        <div class="password-box">
-          <input type="password" id="password" name="password" placeholder="Enter your password"
-                 autocomplete="current-password" required>
-          <button type="button" id="toggle-password" class="show-btn" aria-pressed="false">Show</button>
-        </div>
-      </div>
+      <div class="err" id="login-error" role="alert">{% if error %}{{ error }}{% endif %}</div>
 
-      <button type="submit" class="btn-signin">Sign In to Portal</button>
+      <button type="submit" class="btn full">Sign in to portal</button>
     </form>
 
   </div>
