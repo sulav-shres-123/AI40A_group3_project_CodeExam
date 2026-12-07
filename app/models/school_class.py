@@ -1,6 +1,8 @@
 """SchoolClass model: one row of the classes table, plus its students (US-29).
 
-Named SchoolClass because "class" is a Python keyword.
+Named SchoolClass because "class" is a Python keyword. Creating, deleting and the
+ownership check are inherited from BaseModel. Reading is overridden, because a class
+is always read together with its teacher's name and its size (a JOIN).
 """
 from app.models.base_model import BaseModel
 
@@ -14,6 +16,10 @@ _SELECT = """
 
 
 class SchoolClass(BaseModel):
+    TABLE = "classes"
+    COLUMNS = ("id", "name", "section", "teacher_id", "teacher_name", "student_count")
+    OWNER_COLUMN = "teacher_id"               # is_owned_by() inherited: the teacher, or any admin
+
     def __init__(self, id, name, section, teacher_id, teacher_name=None, student_count=0):
         self.id = id
         self.name = name
@@ -22,25 +28,20 @@ class SchoolClass(BaseModel):
         self.teacher_name = teacher_name
         self.student_count = int(student_count or 0)
 
-    @classmethod
-    def from_row(cls, row):
-        if row is None:
-            return None
-        return cls(row["id"], row["name"], row["section"], row["teacher_id"],
-                   row.get("teacher_name"), row.get("student_count", 0))
+    # from_row, delete (class_students rows go too, ON DELETE CASCADE), is_owned_by: inherited
 
     @classmethod
     def create(cls, name, section, teacher_id):
-        db = cls.db()
-        with db.transaction():
-            new_id = db.execute(
-                "INSERT INTO classes (name, section, teacher_id) VALUES (%s, %s, %s)",
-                (name, section, teacher_id))
-        return cls.find_by_id(new_id)
+        return cls.insert(name=name, section=section, teacher_id=teacher_id)
 
+    # ---- overrides: a class is always read with its teacher's name and size (JOIN) ----
     @classmethod
     def find_by_id(cls, class_id):
         return cls.from_row(cls.db().fetch_one(_SELECT + " WHERE c.id = %s", (class_id,)))
+
+    @classmethod
+    def list_all(cls):
+        return cls.from_rows(cls.db().fetch_all(_SELECT + " ORDER BY c.name, c.section, c.id"))
 
     @classmethod
     def find_by_name_section(cls, name, section):
@@ -48,39 +49,23 @@ class SchoolClass(BaseModel):
             _SELECT + " WHERE c.name = %s AND c.section = %s", (name, section)))
 
     @classmethod
-    def list_all(cls):
-        rows = cls.db().fetch_all(_SELECT + " ORDER BY c.name, c.section, c.id")
-        return [cls.from_row(row) for row in rows]
-
-    @classmethod
     def list_for_teacher(cls, teacher_id):
-        rows = cls.db().fetch_all(
-            _SELECT + " WHERE c.teacher_id = %s ORDER BY c.name, c.section, c.id", (teacher_id,))
-        return [cls.from_row(row) for row in rows]
+        return cls.from_rows(cls.db().fetch_all(
+            _SELECT + " WHERE c.teacher_id = %s ORDER BY c.name, c.section, c.id", (teacher_id,)))
 
-    @classmethod
-    def delete(cls, class_id):
-        """class_students rows go too (ON DELETE CASCADE)."""
-        db = cls.db()
-        with db.transaction():
-            db.execute("DELETE FROM classes WHERE id = %s", (class_id,))
-
+    # ---- its students (the class_students table) ----
     def add_student(self, student_id):
         """Returns True if the student was added, False if they were already in the class."""
         if self.has_student(student_id):
             return False
-        db = self.db()
-        with db.transaction():
-            # IGNORE: if two requests race, the primary key still keeps one row
-            db.execute("INSERT IGNORE INTO class_students (class_id, student_id) VALUES (%s, %s)",
-                       (self.id, student_id))
+        # IGNORE: if two requests race, the primary key still keeps one row
+        self._write("INSERT IGNORE INTO class_students (class_id, student_id) VALUES (%s, %s)",
+                    (self.id, student_id))
         return True
 
     def remove_student(self, student_id):
-        db = self.db()
-        with db.transaction():
-            db.execute("DELETE FROM class_students WHERE class_id = %s AND student_id = %s",
-                       (self.id, student_id))
+        self._write("DELETE FROM class_students WHERE class_id = %s AND student_id = %s",
+                    (self.id, student_id))
 
     def student_ids(self):
         rows = self.db().fetch_all(
@@ -108,10 +93,6 @@ class SchoolClass(BaseModel):
         return self.db().fetch_one(
             "SELECT 1 AS found FROM exam_classes WHERE class_id = %s LIMIT 1",
             (self.id,)) is not None
-
-    def is_owned_by(self, user):
-        """The class's teacher may see it; admins may see any class."""
-        return user is not None and (user.role == "admin" or self.teacher_id == user.id)
 
     def to_dict(self):
         return {

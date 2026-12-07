@@ -3,7 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.models.audit_log import AuditLog
 from app.models.base_model import BaseModel
+from app.models.school_class import SchoolClass
+from app.models.user import User
+from tests.conftest import STUDENT
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -70,3 +74,45 @@ def test_a_model_without_a_table_refuses_sql():
         TABLE = None
     with pytest.raises(NotImplementedError):
         _NoTable._table()
+
+
+# ---------- account models inherit (User, SchoolClass, AuditLog) ----------
+
+@pytest.mark.parametrize("model, method", [
+    (User, "find_by_id"), (User, "list_all"), (User, "from_row"), (User, "delete"),
+    (SchoolClass, "delete"), (SchoolClass, "is_owned_by"), (SchoolClass, "from_row"),
+    (AuditLog, "find_all_where"), (AuditLog, "from_row"),
+])
+def test_inherited_from_base_model_not_rewritten(model, method):
+    assert method not in vars(model)          # the child has no copy of its own
+    assert hasattr(model, method)             # but it can still use it
+
+
+@pytest.mark.parametrize("model, method", [
+    (SchoolClass, "find_by_id"), (SchoolClass, "list_all"),
+    (AuditLog, "_build"), (AuditLog, "save"), (AuditLog, "delete"),
+])
+def test_overridden_on_purpose(model, method):
+    assert method in vars(model)
+
+
+def test_audit_log_is_append_only():
+    with pytest.raises(PermissionError):
+        AuditLog.delete(1)
+    row = AuditLog(1, 1, "x", "user", 1, None, None)
+    with pytest.raises(PermissionError):
+        row.save(action="changed")
+
+
+def test_audit_log_decodes_json_details_then_lets_the_parent_build():
+    row = AuditLog.from_row({"id": 1, "actor_id": 2, "action": "a", "target_type": "user",
+                             "target_id": 3, "details": '{"role": "teacher"}', "created_at": None})
+    assert row.details == {"role": "teacher"}
+
+
+def test_user_save_writes_and_reloads(app, user_id):
+    with app.app_context():
+        user = User.find_by_id(user_id(STUDENT))
+        user.set_role("teacher")
+        assert user.role == "teacher"
+        assert User.find_by_id(user.id).role == "teacher"
