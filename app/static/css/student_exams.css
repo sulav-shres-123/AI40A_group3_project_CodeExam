@@ -1,6 +1,6 @@
-/* US-12: my exams. The look comes from app/static/css/view_exam_instruction.css (the
-   US-12 mock-up); selectors are scoped to .exams-page so base.html's nav and app.css
-   buttons are not restyled. */
+/* US-12: my exams and exam instructions. The look comes from
+   app/static/css/view_exam_instruction.css (the US-12 mock-up); selectors are scoped to
+   .exams-page / .instructions-page so base.html's nav and app.css are not restyled. */
 :root {
   --ink: #17202e;
   --muted: #667085;
@@ -15,9 +15,42 @@
   --red-soft: #fdecea;
 }
 
+/* ---------- shared ---------- */
+
 .exams-page { max-width: 720px; }
-.exams-page h1 { font-size: 1.6rem; margin: 0 0 4px; color: var(--ink); }
-.exams-page .sub { color: var(--muted); margin: 0 0 24px; }
+.instructions-page { max-width: 720px; }
+
+.exams-page h1,
+.instructions-page h1 { font-size: 1.6rem; margin: 0 0 4px; color: var(--ink); }
+.exams-page .sub,
+.instructions-page .sub { color: var(--muted); margin: 0 0 24px; }
+
+.exams-page .btn,
+.instructions-page .btn {
+  display: inline-block;
+  background: var(--blue);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+}
+.exams-page .btn:hover,
+.instructions-page .btn:hover { background: #1a44bb; }
+.exams-page .btn.light {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.exams-page .btn.light:hover { background: #f7f8fa; }
+.exams-page .btn:disabled,
+.instructions-page .btn:disabled { opacity: .4; cursor: not-allowed; }
+.exams-page .btn:focus-visible,
+.instructions-page .btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* ---------- my exams ---------- */
 
 .exams-page .card {
   border: 1px solid var(--line);
@@ -48,26 +81,66 @@
 .badge.in_progress { background: var(--amber-soft); color: var(--amber); }
 .badge.closed { background: var(--red-soft); color: var(--red); }
 
-.exams-page .btn {
+/* ---------- exam instructions ---------- */
+
+.instructions-page .link {
   display: inline-block;
-  background: var(--blue);
-  color: #fff;
+  background: none;
   border: 0;
-  border-radius: 8px;
-  padding: 10px 20px;
+  color: var(--blue);
+  padding: 0;
   font-weight: 600;
-  font-size: 1rem;
+  margin-bottom: 16px;
   text-decoration: none;
 }
-.exams-page .btn:hover { background: #1a44bb; }
-.exams-page .btn.light {
-  background: #fff;
+.instructions-page .link:hover { text-decoration: underline; }
+
+.instructions-page .stats { display: flex; gap: 32px; margin: 0 0 24px; }
+.instructions-page .stats b {
+  display: block;
+  font-size: 1.6rem;
+  line-height: 1.2;
   color: var(--ink);
-  border: 1px solid var(--line);
 }
-.exams-page .btn.light:hover { background: #f7f8fa; }
-.exams-page .btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.instructions-page .stats span { color: var(--muted); font-size: .9rem; }
+
+.instructions-page h3 { font-size: 1rem; margin: 0 0 6px; color: var(--ink); }
+.instructions-page .monitored { margin: 0 0 20px; padding-left: 20px; }
+.instructions-page .monitored li { margin: 3px 0; }
+
+.instructions-page .note { color: var(--muted); font-size: .92rem; margin: 0 0 20px; }
+
+.instructions-page .confirm {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--blue-soft);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 0 0 16px;
+  font-weight: 500;
+}
+.instructions-page .confirm input {
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+  flex: none;
+}
+
+.instructions-page .notice {
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 0 0 16px;
+  font-weight: 600;
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.instructions-page .start-result { margin: 16px 0 0; font-weight: 600; }
+.instructions-page .start-result p { margin: 0 0 4px; }
+.instructions-page .start-result .muted { color: var(--muted); font-weight: 500; }
 
 @media (max-width: 520px) {
   .side { align-items: flex-start; }
+  .instructions-page .stats { flex-wrap: wrap; gap: 20px; }
 }
