@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{# US-12: my exams. student_exams.js draws every card with textContent, so no server
+   text is ever inserted as HTML. Opening this page never starts a timer. #}
+{% block title %}My exams · CodeExam{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/student_exams.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="exams-page">
+  <header class="exams-head">
+    <h1>My exams</h1>
+    <p class="sub">Only exams assigned to your classes are listed. Your timer starts only
+      when you press Start.</p>
+  </header>
+
+  <p class="muted" id="examsLoading">Loading your exams…</p>
+  <p class="muted" id="examsEmpty" hidden>No exams are assigned to your classes yet.</p>
+  <p class="form-error" id="examsError" hidden></p>
+  <div class="exam-list" id="examList"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/student_exams.js') }}"></script>
+{% endblock %}

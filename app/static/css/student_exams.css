@@ -1,0 +1,73 @@
+/* US-12: my exams. The look comes from app/static/css/view_exam_instruction.css (the
+   US-12 mock-up); selectors are scoped to .exams-page so base.html's nav and app.css
+   buttons are not restyled. */
+:root {
+  --ink: #17202e;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --blue: #1d4ed8;
+  --blue-soft: #eef3ff;
+  --green: #067647;
+  --green-soft: #e8f6ee;
+  --amber: #b54708;
+  --amber-soft: #fef3e6;
+  --red: #b42318;
+  --red-soft: #fdecea;
+}
+
+.exams-page { max-width: 720px; }
+.exams-page h1 { font-size: 1.6rem; margin: 0 0 4px; color: var(--ink); }
+.exams-page .sub { color: var(--muted); margin: 0 0 24px; }
+
+.exams-page .card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.exams-page .card h2 { font-size: 1.1rem; margin: 0; color: var(--ink); }
+.exams-page .card p { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
+.exams-page .card .meta { margin-top: 10px; color: var(--ink); }
+
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+
+.badge {
+  border-radius: 99px;
+  padding: 2px 12px;
+  font-size: .8rem;
+  font-weight: 600;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.badge.open { background: var(--green-soft); color: var(--green); }
+.badge.in_progress { background: var(--amber-soft); color: var(--amber); }
+.badge.closed { background: var(--red-soft); color: var(--red); }
+
+.exams-page .btn {
+  display: inline-block;
+  background: var(--blue);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+}
+.exams-page .btn:hover { background: #1a44bb; }
+.exams-page .btn.light {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.exams-page .btn.light:hover { background: #f7f8fa; }
+.exams-page .btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+@media (max-width: 520px) {
+  .side { align-items: flex-start; }
+}

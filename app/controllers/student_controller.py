@@ -8,6 +8,11 @@ class StudentController(BaseController):
     def dashboard(self):
         return self.render("student/dashboard.html")
 
+    def exams(self):
+        """My exams (US-12). The list is drawn by student_exams.js from
+        GET /api/student/exams; opening this page never starts a timer."""
+        return self.render("student/exams.html")
+
     def exam_workspace(self):
         return self.render("student/exam_workspace.html")
 
