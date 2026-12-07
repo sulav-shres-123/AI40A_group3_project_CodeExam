@@ -93,6 +93,18 @@ def test_teacher_dashboard_saves_classes_and_close_time(client, login):
     assert "form.closes.value" in js         # closes_at comes from the field
 
 
+def test_teacher_dashboard_publishes_through_the_publish_check(client, login):
+    """US-08: "Schedule exam" asks the server what blocks publishing, then publishes."""
+    login(TEACHER)
+    page = client.get("/teacher/dashboard").get_data(as_text=True)
+    assert 'id="publishProblems"' in page
+    js = client.get("/static/js/teacher_dashboard.js").get_data(as_text=True)
+    assert "/publish-check`" in js
+    assert "/publish`" in js
+    assert "/unpublish`" in js
+    assert 'data-act="unpublish"' in js
+
+
 def test_student_overview_api_needs_login(client):
     response = client.get("/api/student/overview")
     assert response.status_code == 401

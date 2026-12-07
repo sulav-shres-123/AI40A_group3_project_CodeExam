@@ -25,6 +25,7 @@ async function api(path, options = {}) {
     const err = new Error((data && data.message) || "The server could not save this.");
     err.status = response.status;
     err.fields = (data && data.fields) || {};
+    err.problems = (data && data.problems) || [];   // POST /publish 409 lists what blocks it
     throw err;
   }
   return data;
@@ -468,7 +469,8 @@ function examTable(list) {
       <td><span class="pill ${s}">${s}</span></td>
       <td>${e.status === "archived"
         ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
-        : `<button type="button" class="btn small" data-act="edit">Edit</button><button type="button" class="btn small" data-act="archive">Archive</button><button type="button" class="btn small danger" data-act="del">Delete</button>`}</td>
+        : `<button type="button" class="btn small" data-act="edit">Edit</button>${e.status === "published"
+            ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" class="btn small" data-act="archive">Archive</button><button type="button" class="btn small danger" data-act="del">Delete</button>`}</td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
 const emptyExams = `<div class="empty" style="margin-top:12px"><p>You haven't created any exams yet.</p><button type="button" class="btn primary" data-act="new">+ Create your first exam</button></div>`;
@@ -588,6 +590,22 @@ async function onExamTableClick(ev) {
     }
     return;
   }
+  if (b.dataset.act === "unpublish") {
+    if (!confirm("Unpublish this exam? Students will no longer see it, and it goes back to drafts.")) return;
+    b.disabled = true;
+    try {
+      await api(`/api/exams/${examId}/unpublish`, { method: "POST" });
+      toast("Back to drafts");
+      loadExams();
+    } catch (err) {
+      // 409 once students have started: the only way out then is archiving.
+      toast(err.fields && err.fields.exam
+        ? `${err.message} Archive it instead.`
+        : (err.message || "Could not unpublish the exam."));
+      b.disabled = false;
+    }
+    return;
+  }
   if (b.dataset.act === "unarchive") {
     b.disabled = true;
     try {
@@ -653,6 +671,44 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 
+/* ================= publish (US-08) ================= */
+function showProblems(list) {
+  $("problemList").innerHTML = list.map((p) => `<li>${esc(p)}</li>`).join("");
+  $("publishProblems").hidden = false;
+  $("publishProblems").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function hideProblems() {
+  $("publishProblems").hidden = true;
+  $("problemList").innerHTML = "";
+}
+// The exam is already saved as a draft. Ask the server what still blocks it, then publish.
+// The server's problems list decides; the page doesn't repeat those rules.
+async function tryPublish(examId, note) {
+  let check;
+  try {
+    check = await api(`/api/exams/${examId}/publish-check`);
+  } catch (err) {
+    showProblems([err.message || "Could not check the exam."]);
+    return;
+  }
+  if (!check.can_publish) {
+    showProblems(check.problems);
+    if (note) toast(note);
+    return;
+  }
+  try {
+    const published = await api(`/api/exams/${examId}/publish`, { method: "POST" });
+    const opens = fromServer(published.opens_at);
+    toast(note || `Exam published. It opens at ${opens ? fmt(opens) : "its start time"}.`);
+    resetAll();
+    location.hash = "dashboard";
+  } catch (err) {
+    // 409: something changed since the check, or the exam is no longer a draft.
+    const problems = err.problems || [];
+    showProblems(problems.length ? problems : [err.message || "Could not publish the exam."]);
+  }
+}
+
 /* ================= submit exam ================= */
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -660,19 +716,24 @@ form.addEventListener("submit", async (e) => {
   const editing = editingExamId !== null;
   ["titleErr", "timeErr", "qErr"].forEach((id) => ($(id).textContent = ""));
   form.title.classList.remove("field-err");
+  hideProblems();
+  // "Schedule exam" saves, then publishes a draft. A published exam is only saved.
+  const wantsPublish = status === "Scheduled" && (!editing || loadedExam.status === "draft");
   let ok = true;
 
   if (!form.title.value.trim()) {
     $("titleErr").textContent = "Enter a title so you can find this exam later.";
     form.title.classList.add("field-err"); ok = false;
   }
-  if (!editing && status === "Scheduled") {
+  // Early hints only. What blocks publishing (classes, times, questions, hidden tests)
+  // comes from the server's publish-check after the save.
+  if (wantsPublish) {
     const dur = Number(form.duration.value);
-    if (!form.start.value) { $("timeErr").textContent = "Choose a start date and time to schedule the exam."; ok = false; }
-    else if (new Date(form.start.value) <= new Date()) { $("timeErr").textContent = "The start time must be in the future."; ok = false; }
-    else if (!dur || dur < 5 || dur > 300) { $("timeErr").textContent = "Duration must be between 5 and 300 minutes."; ok = false; }
-    else if (!form.closes.value) { $("timeErr").textContent = "Choose when the exam closes."; ok = false; }
-    if (!questions.length) { $("qErr").textContent = "Add at least one question to schedule the exam, or save it as a draft."; ok = false; }
+    if (form.start.value && !form.start.disabled && new Date(form.start.value) <= new Date()) {
+      $("timeErr").textContent = "The start time must be in the future."; ok = false;
+    } else if (!dur || dur < 5 || dur > 300) {
+      $("timeErr").textContent = "Duration must be between 5 and 300 minutes."; ok = false;
+    }
   }
   const closeProblem = closeTimeProblem();
   if (closeProblem && !$("timeErr").textContent) { $("timeErr").textContent = closeProblem; ok = false; }
@@ -689,6 +750,7 @@ form.addEventListener("submit", async (e) => {
   // New exams are created on the server (US-02). Questions and test cases are
   // saved separately by US-04/US-05.
   let warning = "";
+  let created = null;   // the new exam as POST /api/exams returned it
   if (editing) {
     const payload = {};
     const locked = loadedExam.locked_fields || [];
@@ -708,7 +770,7 @@ form.addEventListener("submit", async (e) => {
       payload.closes_at = newClose ? newClose.toISOString() : null;
 
     const saveClassList = classesChanged();
-    if (!Object.keys(payload).length && !saveClassList) { toast("Nothing to change."); return; }
+    if (!Object.keys(payload).length && !saveClassList && !wantsPublish) { toast("Nothing to change."); return; }
 
     const button = e.submitter;
     if (button) button.disabled = true;
@@ -733,6 +795,13 @@ form.addEventListener("submit", async (e) => {
         if (button) button.disabled = false;
         return;
       }
+      loadedClassIds = [...selectedClassIds];
+    }
+    // 3. publish a draft ("Schedule exam")
+    if (wantsPublish) {
+      await tryPublish(editingExamId);
+      if (button) button.disabled = false;
+      return;
     }
     if (button) button.disabled = false;
     toast("Exam updated");
@@ -765,6 +834,7 @@ form.addEventListener("submit", async (e) => {
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) { location.href = "/login?next=/teacher/dashboard"; return; }
       if (!response.ok) { toast(data.message || "Could not save the exam. Check the details and try again."); return; }
+      created = data;
       exam.id = data.id;
       exam.status = data.status === "draft" ? "Draft" : status;
 
@@ -772,6 +842,7 @@ form.addEventListener("submit", async (e) => {
       let classWarning = "";
       try {
         await saveClasses(exam.id);
+        loadedClassIds = [...selectedClassIds];
       } catch (err) {
         classWarning = `Exam saved, but its classes were not: ${classError(err)}`;
       }
@@ -803,8 +874,23 @@ form.addEventListener("submit", async (e) => {
     }
   }
 
+  if (wantsPublish && created) {
+    // From here the form edits the exam that now exists, so fixing a problem and
+    // pressing "Schedule exam" again saves to it instead of creating a second one.
+    editingExamId = created.id;
+    loadedExam = created;
+    questions = exam.questions;
+    $("examPageTitle").textContent = "Edit Exam";
+    renderRows();
+    const button = e.submitter;
+    if (button) button.disabled = true;
+    await tryPublish(created.id, warning);
+    if (button) button.disabled = false;
+    return;
+  }
+
   // The dashboard reloads the list from the server when it opens again.
-  toast(warning || (exam.status === "Draft" ? "Draft saved" : "Exam scheduled"));
+  toast(warning || "Draft saved");
   resetAll();
   location.hash = "dashboard";
 });
@@ -815,6 +901,7 @@ function resetAll() {
   form.start.disabled = false;
   form.closes.disabled = false;
   closeEdited = false;
+  hideProblems();
   $("lockNote").hidden = true;
   loadedExam = null;
   questions = [];
