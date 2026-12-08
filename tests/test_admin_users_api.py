@@ -227,10 +227,19 @@ def test_audit_log_has_no_update_or_delete_routes(client, login):
     assert client.patch("/api/admin/audit-log", json={}).status_code == 405
 
 
-def test_audit_log_model_has_no_update_or_delete_methods():
+def test_audit_log_model_refuses_every_update_and_delete():
+    """Append-only. AuditLog inherits save(), update() and delete() from BaseModel like every
+    model, so instead of checking the names are missing, check that each one refuses."""
     from app.models.audit_log import AuditLog
-    for name in dir(AuditLog):
-        assert "update" not in name.lower() and "delete" not in name.lower()
+    row = AuditLog(1, 1, "user.created", "user", 1, None, None)
+    for change in (lambda: row.save(action="changed"),
+                   lambda: row.update(action="changed"),
+                   lambda: AuditLog.delete(1)):
+        with pytest.raises(PermissionError):
+            change()
+    # No other update/delete method of its own: only the refusing override.
+    own = [name for name in vars(AuditLog) if "update" in name.lower() or "delete" in name.lower()]
+    assert own == ["delete"]
 
 
 # ---------- pages ----------
