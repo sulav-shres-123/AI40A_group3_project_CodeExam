@@ -25,7 +25,17 @@ class StudentController(BaseController):
         return self.render("student/exams.html")
 
     def exam_workspace(self):
-        return self.render("student/exam_workspace.html")
+        """Resume the student's running exam, or send them to the exam list to start one.
+
+        The old demo page had no session id, so submitting from it could never be saved.
+        """
+        from app.models.exam_session import ExamSession
+        from app.services import clock
+
+        session = ExamSession.find_active_for_student(self.current_user.id, clock.now())
+        if session is None:
+            return self.redirect_to("student.exams")
+        return self.redirect_to("student.exam_workspace_session", session_id=session.id)
 
     def exam_workspace_session(self, session_id):
         """The workspace for one active session (US-13). The session API supplies the
