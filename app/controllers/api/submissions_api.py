@@ -1,0 +1,51 @@
+"""JSON endpoint for the submission queue (US-20): queue a submission.
+
+Only a row is written here; the worker runs and grades it, so Flask never executes code.
+"""
+from flask import g, jsonify, request
+
+from app.controllers.api.helpers import error, parse_number
+from app.models.question import Question
+from app.models.submission import Submission
+from app.models.test_case import TestCase
+from app.services.sessions import SessionRefused, require_active_session
+
+MAX_CODE_CHARS = 20000
+
+
+class SubmissionsApiController:
+    def create(self):
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            payload = {}
+
+        session_id, message = parse_number(payload.get("session_id"), "session_id", integer=True)
+        if message:
+            return error(message, fields={"session_id": message})
+        question_id, message = parse_number(payload.get("question_id"), "question_id",
+                                           integer=True)
+        if message:
+            return error(message, fields={"question_id": message})
+
+        code = payload.get("code")
+        if not isinstance(code, str) or not code.strip():
+            return error("code is required.", fields={"code": "code is required."})
+        if len(code) > MAX_CODE_CHARS:
+            return error(f"code must be at most {MAX_CODE_CHARS} characters.",
+                         fields={"code": f"code must be at most {MAX_CODE_CHARS} characters."})
+
+        try:
+            session = require_active_session(session_id, g.user.id)
+        except SessionRefused as refused:
+            return error(refused.message, status=refused.status)
+
+        question = Question.find_by_id(question_id)
+        if question is None or question.exam_id != session.exam_id:
+            return error("Question not found.", status=404)
+        if Submission.find_open_for(session.id, question.id) is not None:
+            return error("A submission for this question is already being graded.", status=409)
+        if not TestCase.all_for_question(question.id):
+            return error("This question has no tests yet.", status=409)
+
+        submission = Submission.create_queued(session.id, question.id, code)
+        return jsonify({"submission_id": submission.id, "status": submission.status}), 202
