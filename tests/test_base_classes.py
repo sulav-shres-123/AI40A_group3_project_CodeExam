@@ -3,12 +3,20 @@ from types import SimpleNamespace
 
 import pytest
 
-# Module import for test_case: pytest would try to collect a class named TestCase.
+# Module imports for anything named Test...: pytest would try to collect it as a test class.
+import app.controllers.api.exam_api as exam_api_module
+import app.controllers.api.question_api as question_api_module
+import app.controllers.api.test_case_api as test_case_api_module
 import app.models.test_case as test_case_model
 from app.controllers.admin_controller import AdminController
 from app.controllers.api.admin_api import AdminApiController
 from app.controllers.api.class_api import ClassApiController
+from app.controllers.api.exam_api import ExamApiController
 from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.question_api import QuestionApiController
+from app.controllers.api.run_api import RunApiController
+from app.controllers.api.session_question_api import SessionQuestionApiController
+from app.controllers.api.student_exam_api import StudentExamApiController
 from app.controllers.auth_controller import AuthController
 from app.controllers.base_controller import BaseController
 from app.controllers.main_controller import MainController
@@ -23,7 +31,8 @@ from app.models.school_class import SchoolClass
 from app.models.user import User
 from tests.conftest import STUDENT
 
-CaseModel = test_case_model.TestCase      # a name not starting with "Test", so pytest skips it
+CaseModel = test_case_model.TestCase      # names not starting with "Test", so pytest skips them
+CaseApiController = test_case_api_module.TestCaseApiController
 ALL_MODELS = [AuditLog, Exam, ExamSession, Question, SchoolClass, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
@@ -277,3 +286,30 @@ def test_controllers_do_not_rewrite_the_parent_helpers(controller):
     for helper in ("render", "ok", "error", "json_body", "find_or_404", "find_owned",
                    "transaction", "audit", "current_user"):
         assert helper not in vars(controller)
+
+
+# ---------- exam-side API controllers inherit ----------
+
+@pytest.mark.parametrize("controller", [ExamApiController, QuestionApiController,
+                                        CaseApiController])
+def test_exam_content_controllers_are_three_levels_deep(controller):
+    # BaseController -> ExamContentController -> controller  (multilevel inheritance)
+    assert controller.__mro__[1] is ExamContentController
+    assert controller.__mro__[2] is BaseController
+    for method in ("owned_exam", "owned_question", "owned_test"):
+        assert method not in vars(controller)          # used, not copied
+
+
+@pytest.mark.parametrize("controller", [RunApiController, SessionQuestionApiController,
+                                        StudentExamApiController])
+def test_other_api_controllers_inherit_base_controller(controller):
+    assert controller.__mro__[1] is BaseController
+
+
+@pytest.mark.parametrize("module, name", [
+    (exam_api_module, "_owned_exam"),
+    (question_api_module, "_owned_exam"), (question_api_module, "_owned_question"),
+    (test_case_api_module, "_owned_question"), (test_case_api_module, "_owned_test"),
+])
+def test_copied_ownership_helpers_are_gone(module, name):
+    assert not hasattr(module, name)
