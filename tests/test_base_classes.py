@@ -3,8 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.models.test_case as test_case_model      # module import: pytest would otherwise
-from app.models.audit_log import AuditLog           # try to collect a class named TestCase
+# Module import for test_case: pytest would try to collect a class named TestCase.
+import app.models.test_case as test_case_model
+from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.base_controller import BaseController
+from app.models.audit_log import AuditLog
 from app.models.base_model import BaseModel
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
@@ -161,3 +164,91 @@ def test_exams_belong_to_their_teacher_and_admins():
     assert exam.is_owned_by(TEACHER_7)
     assert exam.is_owned_by(ADMIN_1)
     assert not exam.is_owned_by(TEACHER_8)
+
+
+# ---------- BaseController and ExamContentController ----------
+
+class _Missing:
+    """A stand-in model whose find_by_id finds nothing."""
+    @classmethod
+    def find_by_id(cls, record_id):
+        return None
+
+
+class _Found:
+    """A stand-in model whose find_by_id always finds a note owned by teacher 7."""
+    @classmethod
+    def find_by_id(cls, record_id):
+        return _Note(record_id, "t", teacher_id=7)
+
+
+@pytest.mark.parametrize("body", [[1, 2], "text", None])
+def test_json_body_refuses_anything_but_an_object(app, body):
+    with app.test_request_context(json=body):
+        data, failure = BaseController().json_body()
+        response, status = failure
+        assert data is None and status == 400
+        assert response.get_json()["message"] == "Send a JSON object."
+
+
+def test_json_body_allow_empty(app):
+    with app.test_request_context():
+        assert BaseController().json_body(allow_empty=True) == ({}, None)
+
+
+def test_json_body_returns_the_object(app):
+    with app.test_request_context(json={"title": "Midterm"}):
+        assert BaseController().json_body() == ({"title": "Midterm"}, None)
+
+
+def test_reply_helpers(app):
+    controller = BaseController()
+    with app.test_request_context():
+        assert controller.created({"id": 1}).status_code == 201
+        assert controller.ok([1], status=409).status_code == 409
+        assert controller.no_content() == ("", 204)
+        response, status = controller.invalid({"title": "Required."})
+        assert status == 400 and response.get_json()["fields"] == {"title": "Required."}
+
+
+def test_find_or_404_and_find_owned_work_for_any_model(app):
+    from flask import g
+    controller = BaseController()
+    with app.test_request_context():
+        _, (_, status) = controller.find_or_404(_Missing, 1, "Nope.")
+        assert status == 404
+        g.user = TEACHER_8
+        _, (_, status) = controller.find_owned(_Found, 1, "Nope.", "Not yours.")
+        assert status == 403
+        g.user = TEACHER_7
+        record, failure = controller.find_owned(_Found, 1, "Nope.", "Not yours.")
+        assert failure is None and record.id == 1
+
+
+def test_current_user_and_is_admin(app):
+    from flask import g
+    controller = BaseController()
+    with app.test_request_context():
+        assert controller.current_user is None and not controller.is_admin
+        g.user = ADMIN_1
+        assert controller.current_user is ADMIN_1 and controller.is_admin
+
+
+def test_exam_content_controller_is_a_middle_parent():
+    assert issubclass(ExamContentController, BaseController)
+    for method in ("owned_exam", "owned_question", "owned_test"):
+        assert method in vars(ExamContentController)       # defined once, here
+        assert method not in vars(BaseController)
+
+
+def test_owned_checks_answer_404_for_missing_records(app):
+    from flask import g
+    controller = ExamContentController()
+    with app.test_request_context():
+        g.user = TEACHER_7
+        for check, message in ((controller.owned_exam, "Exam not found."),
+                               (controller.owned_question, "Question not found."),
+                               (controller.owned_test, "Test case not found.")):
+            record, (response, status) = check(999999)
+            assert record is None and status == 404
+            assert response.get_json()["message"] == message
