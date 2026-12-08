@@ -5,14 +5,15 @@ temporary password: it is returned ONCE, to the admin, in the response that crea
 never stored in plain text or written to the audit log.
 
 Every change to a user writes an audit_log row in the same transaction.
+Replies, lookups, transactions and the audit row come from BaseController.
 """
 import re
 
 import pymysql
-from flask import g, jsonify, request
+from flask import request
 
-from app.controllers.api.helpers import error, parse_number
-from app.database import get_db
+from app.controllers.api.helpers import parse_number
+from app.controllers.base_controller import BaseController
 from app.models.audit_log import AuditLog
 from app.models.user import User
 
@@ -52,14 +53,14 @@ def _read_email(data, errors, *, current_user_id=None):
     return email
 
 
-class AdminApiController:
+class AdminApiController(BaseController):
     def list_users(self):
-        return jsonify([user.to_dict() for user in User.list_all()])
+        return self.ok([user.to_dict() for user in User.list_all()])
 
     def create_user(self):
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return error("Send a JSON object.")
+        data, failure = self.json_body()
+        if failure:
+            return failure
 
         errors = {}
         name = _read_name(data, errors)
@@ -68,31 +69,29 @@ class AdminApiController:
         if role not in User.ROLES:
             errors["role"] = "Must be student, teacher or admin."
         if errors:
-            return error("Please fix the highlighted fields.", fields=errors)
+            return self.invalid(errors)
 
         try:
-            with get_db().transaction():
+            with self.transaction():
                 user, temporary_password = User.create_with_temporary_password(name, email, role)
-                AuditLog.write(g.user.id, "user.created", "user", user.id, {"role": role})
+                self.audit("user.created", "user", user.id, {"role": role})
         except pymysql.err.IntegrityError:
             # Someone created the same email a moment ago.
-            return error(EMAIL_TAKEN, fields={"email": EMAIL_TAKEN})
+            return self.error(EMAIL_TAKEN, fields={"email": EMAIL_TAKEN})
 
-        response = jsonify({"user": user.to_dict(), "temporary_password": temporary_password})
-        response.status_code = 201
-        return response
+        return self.created({"user": user.to_dict(), "temporary_password": temporary_password})
 
     def update_user(self, user_id):
-        user = User.find_by_id(user_id)
-        if user is None:
-            return error("User not found.", status=404)
+        user, failure = self.find_or_404(User, user_id, "User not found.")
+        if failure:
+            return failure
 
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return error("Send a JSON object.")
+        data, failure = self.json_body()
+        if failure:
+            return failure
         if not any(key in data for key in ("role", "active", "name", "email")):
             message = "Send role, active, name and/or email."
-            return error(message, fields={key: message for key in ("role", "active")})
+            return self.error(message, fields={key: message for key in ("role", "active")})
 
         fields = {}
         role = data.get("role", user.role)
@@ -105,50 +104,51 @@ class AdminApiController:
         email = (_read_email(data, fields, current_user_id=user.id) if "email" in data
                  else user.email)
         if fields:
-            return error("Please fix the highlighted fields.", fields=fields)
+            return self.invalid(fields)
 
-        if user.id == g.user.id:
+        if user.id == self.current_user.id:
             # An admin can't lock themselves out of the admin pages.
             if not active:
-                return error("You can't deactivate your own account.", status=409)
+                return self.error("You can't deactivate your own account.", status=409)
             if role != "admin":
-                return error("You can't remove your own admin role.", status=409)
+                return self.error("You can't remove your own admin role.", status=409)
 
         old_details = {"name": user.name, "email": user.email}
         new_details = {"name": name, "email": email}
         changed = [key for key in ("name", "email") if old_details[key] != new_details[key]]
 
         try:
-            with get_db().transaction():
+            with self.transaction():
                 if changed:
                     user.update_details(name=name, email=email)
-                    AuditLog.write(g.user.id, "user.updated", "user", user.id,
-                                   {"from": {key: old_details[key] for key in changed},
-                                    "to": {key: new_details[key] for key in changed}})
+                    self.audit("user.updated", "user", user.id,
+                               {"from": {key: old_details[key] for key in changed},
+                                "to": {key: new_details[key] for key in changed}})
                 if role != user.role:
                     old_role = user.role
                     user.set_role(role)
-                    AuditLog.write(g.user.id, "user.role_changed", "user", user.id,
-                                   {"from": old_role, "to": role})
+                    self.audit("user.role_changed", "user", user.id,
+                               {"from": old_role, "to": role})
                 if active != user.active:
                     user.set_active(active)
-                    AuditLog.write(g.user.id, "user.activated" if active else "user.deactivated",
-                                   "user", user.id)
+                    self.audit("user.activated" if active else "user.deactivated",
+                               "user", user.id)
         except pymysql.err.IntegrityError:
-            return error(EMAIL_TAKEN, fields={"email": EMAIL_TAKEN})
+            return self.error(EMAIL_TAKEN, fields={"email": EMAIL_TAKEN})
 
-        return jsonify(User.find_by_id(user.id).to_dict())
+        return self.ok(User.find_by_id(user.id).to_dict())
 
     def reset_password(self, user_id):
-        user = User.find_by_id(user_id)
-        if user is None:
-            return error("User not found.", status=404)
-        if user.id == g.user.id:
-            return error("Change your own password from your account page instead.", status=409)
-        with get_db().transaction():
+        user, failure = self.find_or_404(User, user_id, "User not found.")
+        if failure:
+            return failure
+        if user.id == self.current_user.id:
+            return self.error("Change your own password from your account page instead.",
+                              status=409)
+        with self.transaction():
             temporary_password = user.reset_temporary_password()
-            AuditLog.write(g.user.id, "user.password_reset", "user", user.id)
-        return jsonify({"temporary_password": temporary_password})
+            self.audit("user.password_reset", "user", user.id)
+        return self.ok({"temporary_password": temporary_password})
 
     def audit_log(self):
         limit = DEFAULT_AUDIT_LIMIT
@@ -156,5 +156,5 @@ class AdminApiController:
             limit, message = parse_number(request.args.get("limit"), "limit", integer=True,
                                           minimum=1, maximum=MAX_AUDIT_LIMIT)
             if message:
-                return error(message, fields={"limit": message})
-        return jsonify([row.to_dict() for row in AuditLog.list_recent(limit)])
+                return self.error(message, fields={"limit": message})
+        return self.ok([row.to_dict() for row in AuditLog.list_recent(limit)])

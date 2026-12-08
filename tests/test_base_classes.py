@@ -5,8 +5,15 @@ import pytest
 
 # Module import for test_case: pytest would try to collect a class named TestCase.
 import app.models.test_case as test_case_model
+from app.controllers.admin_controller import AdminController
+from app.controllers.api.admin_api import AdminApiController
+from app.controllers.api.class_api import ClassApiController
 from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.auth_controller import AuthController
 from app.controllers.base_controller import BaseController
+from app.controllers.main_controller import MainController
+from app.controllers.student_controller import StudentController
+from app.controllers.teacher_controller import TeacherController
 from app.models.audit_log import AuditLog
 from app.models.base_model import BaseModel
 from app.models.exam import Exam
@@ -252,3 +259,21 @@ def test_owned_checks_answer_404_for_missing_records(app):
             record, (response, status) = check(999999)
             assert record is None and status == 404
             assert response.get_json()["message"] == message
+
+
+# ---------- page, admin and class controllers inherit ----------
+
+@pytest.mark.parametrize("controller", [
+    AdminController, AuthController, MainController, StudentController, TeacherController,
+    AdminApiController, ClassApiController])
+def test_controllers_inherit_base_controller(controller):
+    assert issubclass(controller, BaseController)
+
+
+@pytest.mark.parametrize("controller", [
+    AdminController, AuthController, MainController, StudentController, TeacherController,
+    AdminApiController, ClassApiController])
+def test_controllers_do_not_rewrite_the_parent_helpers(controller):
+    for helper in ("render", "ok", "error", "json_body", "find_or_404", "find_owned",
+                   "transaction", "audit", "current_user"):
+        assert helper not in vars(controller)
