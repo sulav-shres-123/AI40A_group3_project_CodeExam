@@ -1,21 +1,21 @@
 """JSON routes for questions (US-04)."""
-from flask import Blueprint
-
-from app.auth import role_required
 from app.controllers.api.question_api import QuestionApiController
+from app.routes.base_routes import BaseRoutes
+
+TEACHERS = ("teacher",)
 
 
-class QuestionApiRoutes:
-    def __init__(self):
-        self.bp = Blueprint("question_api", __name__, url_prefix="/api")
-        self.controller = QuestionApiController()
-        self.only_teachers = role_required("teacher")
+class QuestionApiRoutes(BaseRoutes):
+    NAME = "question_api"
+    URL_PREFIX = "/api"
+    CONTROLLER = QuestionApiController
 
     def register(self):
-        self.bp.add_url_rule("/exams/<int:exam_id>/questions", "create_question",
-                             self.only_teachers(self.controller.create), methods=["POST"])
-        self.bp.add_url_rule("/questions/<int:question_id>", "update_question",
-                             self.only_teachers(self.controller.update), methods=["PATCH", "PUT"])
-        self.bp.add_url_rule("/questions/<int:question_id>", "delete_question",
-                             self.only_teachers(self.controller.delete), methods=["DELETE"])
+        c = self.controller
+        self.add("/exams/<int:exam_id>/questions", "create_question", c.create, roles=TEACHERS,
+                 methods=["POST"])
+        self.add("/questions/<int:question_id>", "update_question", c.update, roles=TEACHERS,
+                 methods=["PATCH", "PUT"])
+        self.add("/questions/<int:question_id>", "delete_question", c.delete, roles=TEACHERS,
+                 methods=["DELETE"])
         return self.bp

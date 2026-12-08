@@ -1,24 +1,22 @@
 """JSON routes for admins: users, roles and the audit log (US-29)."""
-from flask import Blueprint
-
-from app.auth import admin_required
 from app.controllers.api.admin_api import AdminApiController
+from app.routes.base_routes import BaseRoutes
+
+ADMINS = ("admin",)
 
 
-class AdminApiRoutes:
-    def __init__(self):
-        self.bp = Blueprint("admin_api", __name__, url_prefix="/api/admin")
-        self.controller = AdminApiController()
+class AdminApiRoutes(BaseRoutes):
+    NAME = "admin_api"
+    URL_PREFIX = "/api/admin"
+    CONTROLLER = AdminApiController
 
     def register(self):
-        self.bp.add_url_rule("/users", "list_users",
-                             admin_required(self.controller.list_users), methods=["GET"])
-        self.bp.add_url_rule("/users", "create_user",
-                             admin_required(self.controller.create_user), methods=["POST"])
-        self.bp.add_url_rule("/users/<int:user_id>", "update_user",
-                             admin_required(self.controller.update_user), methods=["PATCH"])
-        self.bp.add_url_rule("/users/<int:user_id>/reset-password", "reset_password",
-                             admin_required(self.controller.reset_password), methods=["POST"])
-        self.bp.add_url_rule("/audit-log", "audit_log",
-                             admin_required(self.controller.audit_log), methods=["GET"])
+        c = self.controller
+        self.add("/users", "list_users", c.list_users, roles=ADMINS, methods=["GET"])
+        self.add("/users", "create_user", c.create_user, roles=ADMINS, methods=["POST"])
+        self.add("/users/<int:user_id>", "update_user", c.update_user, roles=ADMINS,
+                 methods=["PATCH"])
+        self.add("/users/<int:user_id>/reset-password", "reset_password", c.reset_password,
+                 roles=ADMINS, methods=["POST"])
+        self.add("/audit-log", "audit_log", c.audit_log, roles=ADMINS, methods=["GET"])
         return self.bp

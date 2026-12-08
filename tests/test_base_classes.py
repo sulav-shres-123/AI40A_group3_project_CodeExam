@@ -8,6 +8,7 @@ import app.controllers.api.exam_api as exam_api_module
 import app.controllers.api.question_api as question_api_module
 import app.controllers.api.test_case_api as test_case_api_module
 import app.models.test_case as test_case_model
+import app.routes.api.test_case_api_routes as test_case_routes_module
 from app.controllers.admin_controller import AdminController
 from app.controllers.api.admin_api import AdminApiController
 from app.controllers.api.class_api import ClassApiController
@@ -29,10 +30,24 @@ from app.models.exam_session import ExamSession
 from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.user import User
+from app.routes.admin_routes import AdminRoutes
+from app.routes.api.admin_api_routes import AdminApiRoutes
+from app.routes.api.class_api_routes import ClassApiRoutes
+from app.routes.api.exam_api_routes import ExamApiRoutes
+from app.routes.api.question_api_routes import QuestionApiRoutes
+from app.routes.api.run_api_routes import RunApiRoutes
+from app.routes.api.session_question_api_routes import SessionQuestionApiRoutes
+from app.routes.api.student_exam_api_routes import StudentExamApiRoutes
+from app.routes.auth_routes import AuthRoutes
+from app.routes.base_routes import BaseRoutes
+from app.routes.main_routes import MainRoutes
+from app.routes.student_routes import StudentRoutes
+from app.routes.teacher_routes import TeacherRoutes
 from tests.conftest import STUDENT
 
 CaseModel = test_case_model.TestCase      # names not starting with "Test", so pytest skips them
 CaseApiController = test_case_api_module.TestCaseApiController
+CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
 ALL_MODELS = [AuditLog, Exam, ExamSession, Question, SchoolClass, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
@@ -313,3 +328,105 @@ def test_other_api_controllers_inherit_base_controller(controller):
 ])
 def test_copied_ownership_helpers_are_gone(module, name):
     assert not hasattr(module, name)
+
+
+# ---------- routes inherit from BaseRoutes ----------
+
+ALL_ROUTES = [AuthRoutes, MainRoutes, TeacherRoutes, StudentRoutes, AdminRoutes,
+              ExamApiRoutes, QuestionApiRoutes, CaseApiRoutes, AdminApiRoutes, ClassApiRoutes,
+              RunApiRoutes, StudentExamApiRoutes, SessionQuestionApiRoutes]
+
+
+@pytest.mark.parametrize("routes", ALL_ROUTES)
+def test_every_routes_class_inherits_base_routes(routes):
+    assert issubclass(routes, BaseRoutes)
+    assert "__init__" not in vars(routes)        # blueprint + controller setup is inherited
+    assert "register" in vars(routes)            # the one method each child must write
+    assert routes.NAME and routes.CONTROLLER
+
+
+def test_base_routes_cannot_be_created_on_its_own():
+    with pytest.raises(TypeError):               # register() is abstract
+        BaseRoutes()
+
+
+def test_a_routes_class_without_a_name_is_refused():
+    class _NoName(BaseRoutes):
+        CONTROLLER = BaseController
+
+        def register(self):
+            return self.bp
+    with pytest.raises(NotImplementedError):
+        _NoName()
+
+
+def test_role_checks_still_apply(client, login):
+    assert client.get("/api/sessions/1/questions").status_code == 401   # not logged in
+    login(STUDENT)
+    assert client.get("/api/exams").status_code == 403                  # wrong role
+
+
+# Every URL of the app before the refactor: endpoint -> (rule, methods).
+EXPECTED_URLS = {
+    "auth.login": ("/login", {"GET", "POST"}),
+    "auth.logout": ("/logout", {"POST"}),
+    "auth.change_password": ("/account/password", {"GET", "POST"}),
+    "main.home": ("/", {"GET"}),
+    "teacher.dashboard": ("/teacher/dashboard", {"GET"}),
+    "student.dashboard": ("/student/dashboard", {"GET"}),
+    "student.exams": ("/student/exams", {"GET"}),
+    "student.exam_workspace": ("/student/exam-workspace", {"GET"}),
+    "student.exam_workspace_session": ("/student/sessions/<int:session_id>/workspace", {"GET"}),
+    "student.exam_instructions": ("/student/exams/<int:exam_id>/instructions", {"GET"}),
+    "student.overview": ("/api/student/overview", {"GET"}),
+    "admin.users": ("/admin/users", {"GET"}),
+    "admin.classes": ("/admin/classes", {"GET"}),
+    "admin.roster": ("/admin/roster", {"GET"}),
+    "admin_api.list_users": ("/api/admin/users", {"GET"}),
+    "admin_api.create_user": ("/api/admin/users", {"POST"}),
+    "admin_api.update_user": ("/api/admin/users/<int:user_id>", {"PATCH"}),
+    "admin_api.reset_password": ("/api/admin/users/<int:user_id>/reset-password", {"POST"}),
+    "admin_api.audit_log": ("/api/admin/audit-log", {"GET"}),
+    "class_api.list_classes": ("/api/classes", {"GET"}),
+    "class_api.create_class": ("/api/classes", {"POST"}),
+    "class_api.get_class": ("/api/classes/<int:class_id>", {"GET"}),
+    "class_api.delete_class": ("/api/classes/<int:class_id>", {"DELETE"}),
+    "class_api.add_student": ("/api/classes/<int:class_id>/students", {"POST"}),
+    "class_api.remove_student": ("/api/classes/<int:class_id>/students/<int:student_id>",
+                                 {"DELETE"}),
+    "class_api.move_student": ("/api/classes/<int:class_id>/students/<int:student_id>/move",
+                               {"POST"}),
+    "class_api.upload_roster": ("/api/classes/<int:class_id>/roster", {"POST"}),
+    "exam_api.list_exams": ("/api/exams", {"GET"}),
+    "exam_api.create_exam": ("/api/exams", {"POST"}),
+    "exam_api.get_exam": ("/api/exams/<int:exam_id>", {"GET"}),
+    "exam_api.update_exam": ("/api/exams/<int:exam_id>", {"PATCH"}),
+    "exam_api.delete_exam": ("/api/exams/<int:exam_id>", {"DELETE"}),
+    "exam_api.archive_exam": ("/api/exams/<int:exam_id>/archive", {"POST"}),
+    "exam_api.unarchive_exam": ("/api/exams/<int:exam_id>/unarchive", {"POST"}),
+    "exam_api.set_exam_classes": ("/api/exams/<int:exam_id>/classes", {"PUT"}),
+    "exam_api.exam_publish_check": ("/api/exams/<int:exam_id>/publish-check", {"GET"}),
+    "exam_api.publish_exam": ("/api/exams/<int:exam_id>/publish", {"POST"}),
+    "exam_api.unpublish_exam": ("/api/exams/<int:exam_id>/unpublish", {"POST"}),
+    "question_api.create_question": ("/api/exams/<int:exam_id>/questions", {"POST"}),
+    "question_api.update_question": ("/api/questions/<int:question_id>", {"PATCH", "PUT"}),
+    "question_api.delete_question": ("/api/questions/<int:question_id>", {"DELETE"}),
+    "test_case_api.list_tests": ("/api/questions/<int:question_id>/tests", {"GET"}),
+    "test_case_api.create_test": ("/api/questions/<int:question_id>/tests", {"POST"}),
+    "test_case_api.update_test": ("/api/tests/<int:test_id>", {"PATCH", "PUT"}),
+    "test_case_api.delete_test": ("/api/tests/<int:test_id>", {"DELETE"}),
+    "run_api.run_code": ("/api/student/run", {"POST"}),
+    "student_exam_api.list_exams": ("/api/student/exams", {"GET"}),
+    "student_exam_api.instructions": ("/api/exams/<int:exam_id>/instructions", {"GET"}),
+    "student_exam_api.start_exam": ("/api/exams/<int:exam_id>/start", {"POST"}),
+    "student_exam_api.get_session": ("/api/sessions/<int:session_id>", {"GET"}),
+    "session_question_api.list_questions": ("/api/sessions/<int:session_id>/questions", {"GET"}),
+    "session_question_api.get_question": (
+        "/api/sessions/<int:session_id>/questions/<int:question_id>", {"GET"}),
+}
+
+
+def test_every_url_endpoint_and_method_is_unchanged(app):
+    actual = {rule.endpoint: (rule.rule, set(rule.methods) - {"HEAD", "OPTIONS"})
+              for rule in app.url_map.iter_rules() if rule.endpoint != "static"}
+    assert actual == EXPECTED_URLS
