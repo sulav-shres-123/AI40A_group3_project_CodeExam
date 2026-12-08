@@ -3,11 +3,18 @@
 Visible tests may be shown to students. Hidden tests must only ever be used for
 grading, so student-facing code uses visible_for_question() and the worker uses
 all_for_grading(). Never return all_for_grading() rows to a student.
+
+Finding and deleting are inherited from BaseModel. update() is overridden to convert
+is_hidden to 0/1, then calls the parent's update().
 """
 from app.models.base_model import BaseModel
 
 
 class TestCase(BaseModel):
+    TABLE = "test_cases"
+    COLUMNS = ("id", "question_id", "stdin", "expected_stdout", "is_hidden", "weight", "position")
+    EDITABLE = ("stdin", "expected_stdout", "is_hidden", "weight", "position")
+
     def __init__(self, id, question_id, stdin, expected_stdout, is_hidden, weight, position):
         self.id = id
         self.question_id = question_id
@@ -17,87 +24,42 @@ class TestCase(BaseModel):
         self.weight = weight
         self.position = position
 
-    @classmethod
-    def from_row(cls, row):
-        if row is None:
-            return None
-        return cls(row["id"], row["question_id"], row["stdin"], row["expected_stdout"],
-                   row["is_hidden"], row["weight"], row["position"])
-
-    @classmethod
-    def find_by_id(cls, test_id):
-        return cls.from_row(cls.db().fetch_one("SELECT * FROM test_cases WHERE id = %s", (test_id,)))
+    # from_row, find_by_id, delete: inherited from BaseModel
 
     @classmethod
     def visible_for_question(cls, question_id):
         """The only test-case list a student may receive."""
-        rows = cls.db().fetch_all(
-            "SELECT * FROM test_cases WHERE question_id = %s AND is_hidden = 0 "
-            "ORDER BY position, id", (question_id,))
-        return [cls.from_row(row) for row in rows]
+        return cls.find_all_where(order_by="position, id", question_id=question_id, is_hidden=0)
 
     @classmethod
     def hidden_count(cls, question_id):
-        row = cls.db().fetch_one(
-            "SELECT COUNT(*) AS n FROM test_cases WHERE question_id = %s AND is_hidden = 1",
-            (question_id,))
-        return int(row["n"])
+        return cls.count_where(question_id=question_id, is_hidden=1)
 
     @classmethod
     def all_for_question(cls, question_id):
         """Teacher authoring view; safe to show every test to its owner only."""
-        rows = cls.db().fetch_all(
-            "SELECT * FROM test_cases WHERE question_id = %s ORDER BY position, id",
-            (question_id,))
-        return [cls.from_row(row) for row in rows]
+        return cls.find_all_where(order_by="position, id", question_id=question_id)
 
     # Name from the backend guide; same rows as all_for_question().
     all_for_grading = all_for_question
 
     @classmethod
     def next_position(cls, question_id):
-        row = cls.db().fetch_one(
-            "SELECT COALESCE(MAX(position), 0) AS last FROM test_cases WHERE question_id = %s",
-            (question_id,))
-        return int(row["last"]) + 1
+        return cls._next_position(question_id=question_id)
 
     @classmethod
     def create(cls, question_id, stdin, expected_stdout, is_hidden=False,
                weight=1, position=None):
-        db = cls.db()
         if position is None:
             position = cls.next_position(question_id)
-        with db.transaction():
-            new_id = db.execute(
-                """
-                INSERT INTO test_cases (question_id, stdin, expected_stdout, is_hidden,
-                                        weight, position)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                """,
-                (question_id, stdin, expected_stdout, int(bool(is_hidden)), weight, position))
-        return cls.find_by_id(new_id)
+        return cls.insert(question_id=question_id, stdin=stdin, expected_stdout=expected_stdout,
+                          is_hidden=int(bool(is_hidden)), weight=weight, position=position)
 
-    def update(self, stdin=None, expected_stdout=None, is_hidden=None, weight=None, position=None):
-        changes, params = [], []
-        for column, value in (("stdin", stdin), ("expected_stdout", expected_stdout),
-                              ("is_hidden", None if is_hidden is None else int(bool(is_hidden))),
-                              ("weight", weight), ("position", position)):
-            if value is not None:
-                changes.append(f"{column} = %s")
-                params.append(value)
-        if not changes:
-            return self
-        params.append(self.id)
-        db = self.db()
-        with db.transaction():
-            db.execute(f"UPDATE test_cases SET {', '.join(changes)} WHERE id = %s", tuple(params))
-        return self.find_by_id(self.id)
-
-    @classmethod
-    def delete(cls, test_id):
-        db = cls.db()
-        with db.transaction():
-            db.execute("DELETE FROM test_cases WHERE id = %s", (test_id,))
+    def update(self, **fields):
+        """Override: is_hidden is stored as 0/1, so convert it, then let the parent update."""
+        if fields.get("is_hidden") is not None:
+            fields["is_hidden"] = int(bool(fields["is_hidden"]))
+        return super().update(**fields)
 
     def to_dict(self):
         return {

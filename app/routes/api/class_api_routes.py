@@ -1,33 +1,31 @@
 """JSON routes for classes and class membership (US-29)."""
-from flask import Blueprint
-
-from app.auth import admin_required, role_required
 from app.controllers.api.class_api import ClassApiController
+from app.routes.base_routes import BaseRoutes
+
+ADMINS = ("admin",)
+TEACHERS_AND_ADMINS = ("teacher", "admin")
 
 
-class ClassApiRoutes:
-    def __init__(self):
-        self.bp = Blueprint("class_api", __name__, url_prefix="/api")
-        self.controller = ClassApiController()
-        self.teachers_and_admins = role_required("teacher", "admin")
+class ClassApiRoutes(BaseRoutes):
+    NAME = "class_api"
+    URL_PREFIX = "/api"
+    CONTROLLER = ClassApiController
 
     def register(self):
         c = self.controller
-        self.bp.add_url_rule("/classes", "list_classes",
-                             self.teachers_and_admins(c.list_classes), methods=["GET"])
-        self.bp.add_url_rule("/classes", "create_class",
-                             admin_required(c.create), methods=["POST"])
-        self.bp.add_url_rule("/classes/<int:class_id>", "get_class",
-                             self.teachers_and_admins(c.get_class), methods=["GET"])
-        self.bp.add_url_rule("/classes/<int:class_id>", "delete_class",
-                             admin_required(c.delete), methods=["DELETE"])
-        self.bp.add_url_rule("/classes/<int:class_id>/students", "add_student",
-                             admin_required(c.add_student), methods=["POST"])
-        self.bp.add_url_rule("/classes/<int:class_id>/students/<int:student_id>",
-                             "remove_student", admin_required(c.remove_student),
-                             methods=["DELETE"])
-        self.bp.add_url_rule("/classes/<int:class_id>/students/<int:student_id>/move",
-                             "move_student", admin_required(c.move_student), methods=["POST"])
-        self.bp.add_url_rule("/classes/<int:class_id>/roster", "upload_roster",
-                             admin_required(c.upload_roster), methods=["POST"])
+        self.add("/classes", "list_classes", c.list_classes, roles=TEACHERS_AND_ADMINS,
+                 methods=["GET"])
+        self.add("/classes", "create_class", c.create, roles=ADMINS, methods=["POST"])
+        self.add("/classes/<int:class_id>", "get_class", c.get_class,
+                 roles=TEACHERS_AND_ADMINS, methods=["GET"])
+        self.add("/classes/<int:class_id>", "delete_class", c.delete, roles=ADMINS,
+                 methods=["DELETE"])
+        self.add("/classes/<int:class_id>/students", "add_student", c.add_student,
+                 roles=ADMINS, methods=["POST"])
+        self.add("/classes/<int:class_id>/students/<int:student_id>", "remove_student",
+                 c.remove_student, roles=ADMINS, methods=["DELETE"])
+        self.add("/classes/<int:class_id>/students/<int:student_id>/move", "move_student",
+                 c.move_student, roles=ADMINS, methods=["POST"])
+        self.add("/classes/<int:class_id>/roster", "upload_roster", c.upload_roster,
+                 roles=ADMINS, methods=["POST"])
         return self.bp

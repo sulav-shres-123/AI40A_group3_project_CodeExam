@@ -1,6 +1,4 @@
 """Home page: the public landing page for visitors, or the right dashboard for a logged-in user."""
-from flask import g, redirect, url_for
-
 from app.controllers.base_controller import BaseController
 
 # Which page each role lands on after login. Admin keeps the placeholder until US-29.
@@ -12,10 +10,10 @@ DASHBOARDS = {
 
 class MainController(BaseController):
     def home(self):
-        if g.user is None:
+        if self.current_user is None:
             return self.render("landing.html")
 
-        endpoint = DASHBOARDS.get(g.user.role)
+        endpoint = DASHBOARDS.get(self.current_user.role)
         if endpoint:
-            return redirect(url_for(endpoint))
+            return self.redirect_to(endpoint)
         return self.render("home.html")

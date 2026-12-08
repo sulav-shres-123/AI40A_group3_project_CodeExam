@@ -1,4 +1,8 @@
-"""User model: one row of the users table."""
+"""User model: one row of the users table.
+
+Finding, listing, saving and deleting are inherited from BaseModel; this class only
+describes the table and adds the account rules (roles, passwords).
+"""
 import secrets
 
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -7,6 +11,9 @@ from app.models.base_model import BaseModel
 
 
 class User(BaseModel):
+    TABLE = "users"
+    COLUMNS = ("id", "name", "email", "password_hash", "role", "active", "must_change_password")
+    DEFAULT_ORDER = "role, name, id"          # list_all() is inherited and uses this
     ROLES = ("student", "teacher", "admin")
 
     def __init__(self, id, name, email, password_hash, role, active, must_change_password=False):
@@ -18,32 +25,19 @@ class User(BaseModel):
         self.active = bool(active)
         self.must_change_password = bool(must_change_password)
 
-    @classmethod
-    def from_row(cls, row):
-        if row is None:
-            return None
-        return cls(row["id"], row["name"], row["email"], row["password_hash"], row["role"], row["active"],
-                   row.get("must_change_password", 0))
-
-    @classmethod
-    def find_by_id(cls, user_id):
-        return cls.from_row(cls.db().fetch_one("SELECT * FROM users WHERE id = %s", (user_id,)))
+    # from_row, find_by_id, list_all, delete: inherited from BaseModel
 
     @classmethod
     def find_by_email(cls, email):
-        return cls.from_row(cls.db().fetch_one(
-            "SELECT * FROM users WHERE email = %s", (email.strip().lower(),)))
+        return cls.find_one_where(email=email.strip().lower())
 
     @classmethod
     def create(cls, name, email, password, role, active=True):
         if role not in cls.ROLES:
             raise ValueError(f"Unknown role: {role}")
-        db = cls.db()
-        with db.transaction():
-            new_id = db.execute(
-                "INSERT INTO users (name, email, password_hash, role, active) VALUES (%s, %s, %s, %s, %s)",
-                (name.strip(), email.strip().lower(), generate_password_hash(password), role, int(active)))
-        return cls.find_by_id(new_id)
+        return cls.insert(name=name.strip(), email=email.strip().lower(),
+                          password_hash=generate_password_hash(password),
+                          role=role, active=int(active))
 
     @classmethod
     def create_with_temporary_password(cls, name, email, role):
@@ -54,68 +48,37 @@ class User(BaseModel):
         """
         temporary_password = secrets.token_urlsafe(9)
         user = cls.create(name, email, temporary_password, role)
-        db = cls.db()
-        with db.transaction():
-            db.execute("UPDATE users SET must_change_password = 1 WHERE id = %s", (user.id,))
-        user.must_change_password = True
+        user.save(must_change_password=1)
         return user, temporary_password
-
-    @classmethod
-    def list_all(cls):
-        rows = cls.db().fetch_all("SELECT * FROM users ORDER BY role, name, id")
-        return [cls.from_row(row) for row in rows]
 
     def set_role(self, role):
         if role not in self.ROLES:
             raise ValueError(f"Unknown role: {role}")
-        db = self.db()
-        with db.transaction():
-            db.execute("UPDATE users SET role = %s WHERE id = %s", (role, self.id))
-        self.role = role
+        self.save(role=role)
+
+    def set_active(self, active):
+        self.save(active=int(active))
+
+    def set_password(self, new_password):
+        """The user's own new password: hash it and clear the temporary-password flag."""
+        self.save(password_hash=generate_password_hash(new_password), must_change_password=0)
+
+    def reset_temporary_password(self):
+        """Give the account a new temporary password (admin reset). Returns it once."""
+        temporary_password = secrets.token_urlsafe(9)
+        self.save(password_hash=generate_password_hash(temporary_password),
+                  must_change_password=1)
+        return temporary_password
+
+    def update_details(self, name=None, email=None):
+        """Change the name and/or email. The email is stored trimmed and lower-case."""
+        self.save(name=name.strip() if name is not None else self.name,
+                  email=email.strip().lower() if email is not None else self.email)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
 
     def to_dict(self):
         """Safe to send to the browser: never includes password_hash."""
         return {"id": self.id, "name": self.name, "email": self.email,
                 "role": self.role, "active": self.active}
-
-    def set_active(self, active):
-        db = self.db()
-        with db.transaction():
-            db.execute("UPDATE users SET active = %s WHERE id = %s", (int(active), self.id))
-        self.active = bool(active)
-
-    def set_password(self, new_password):
-        """The user's own new password: hash it and clear the temporary-password flag."""
-        new_hash = generate_password_hash(new_password)
-        db = self.db()
-        with db.transaction():
-            db.execute("UPDATE users SET password_hash = %s, must_change_password = 0 WHERE id = %s",
-                       (new_hash, self.id))
-        self.password_hash = new_hash
-        self.must_change_password = False
-
-    def reset_temporary_password(self):
-        """Give the account a new temporary password (admin reset). Returns it once."""
-        temporary_password = secrets.token_urlsafe(9)
-        new_hash = generate_password_hash(temporary_password)
-        db = self.db()
-        with db.transaction():
-            db.execute("UPDATE users SET password_hash = %s, must_change_password = 1 WHERE id = %s",
-                       (new_hash, self.id))
-        self.password_hash = new_hash
-        self.must_change_password = True
-        return temporary_password
-
-    def update_details(self, name=None, email=None):
-        """Change the name and/or email. The email is stored trimmed and lower-case."""
-        if name is not None:
-            self.name = name.strip()
-        if email is not None:
-            self.email = email.strip().lower()
-        db = self.db()
-        with db.transaction():
-            db.execute("UPDATE users SET name = %s, email = %s WHERE id = %s",
-                       (self.name, self.email, self.id))
-
-    def check_password(self, password):
-        return check_password_hash(self.password_hash, password)

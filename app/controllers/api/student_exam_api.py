@@ -4,9 +4,8 @@ my session (US-12).
 Times come only from the server clock (clock.now()). Any time sent in a request body is
 ignored. No question content is returned here: US-13 serves questions.
 """
-from flask import g, jsonify
-
-from app.controllers.api.helpers import error
+from app.controllers.base_controller import BaseController
+from app.models.base_model import BaseModel
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.services import clock
@@ -16,9 +15,7 @@ from app.services.sessions import SessionRefused, exam_state, seconds_left, star
 # What the exam screen watches (best effort, NFR-06). Shown to the student before they start.
 MONITORED = ["tab switches", "full-screen exits", "paste attempts"]
 
-
-def _iso(value):
-    return value.isoformat() if value is not None else None
+iso = BaseModel.iso        # one date format for the whole app, defined in the parent model
 
 
 def instructions_for(exam, student_id):
@@ -30,8 +27,8 @@ def instructions_for(exam, student_id):
         "duration_minutes": exam.duration_minutes,
         "question_count": question_count,
         "total_points": total_points,
-        "opens_at": _iso(exam.opens_at),
-        "closes_at": _iso(exam.closes_at),
+        "opens_at": iso(exam.opens_at),
+        "closes_at": iso(exam.closes_at),
         "monitored": list(MONITORED),
         "state": exam_state(exam, session, clock.now()),
     }
@@ -40,39 +37,40 @@ def instructions_for(exam, student_id):
 def _session_body(session, now):
     return {
         "session_id": session.id,
-        "started_at": _iso(session.started_at),
-        "deadline_at": _iso(session.deadline_at),
-        "server_now": _iso(now),
+        "started_at": iso(session.started_at),
+        "deadline_at": iso(session.deadline_at),
+        "server_now": iso(now),
         "seconds_left": seconds_left(session, now),
     }
 
 
-class StudentExamApiController:
+class StudentExamApiController(BaseController):
     def list_exams(self):
         """Published exams assigned to my classes. Viewing this list creates nothing."""
+        student_id = self.current_user.id
         now = clock.now()
         items = []
-        for exam in Exam.list_published_for_student(g.user.id):
-            check_student_access(exam, g.user.id)
+        for exam in Exam.list_published_for_student(student_id):
+            check_student_access(exam, student_id)
             question_count, total_points = exam.question_summary()
-            session = ExamSession.find_for(exam.id, g.user.id)
+            session = ExamSession.find_for(exam.id, student_id)
             items.append({
                 "id": exam.id,
                 "title": exam.title,
                 "duration_minutes": exam.duration_minutes,
-                "opens_at": _iso(exam.opens_at),
-                "closes_at": _iso(exam.closes_at),
+                "opens_at": iso(exam.opens_at),
+                "closes_at": iso(exam.closes_at),
                 "question_count": question_count,
                 "total_points": total_points,
                 "state": exam_state(exam, session, now),
                 "session_id": session.id if session else None,
             })
-        return jsonify(items)
+        return self.ok(items)
 
     def instructions(self, exam_id):
         """Instructions only: never creates a session, never returns question content."""
-        exam = check_student_access(Exam.find_by_id(exam_id), g.user.id)
-        return jsonify(instructions_for(exam, g.user.id))
+        exam = check_student_access(Exam.find_by_id(exam_id), self.current_user.id)
+        return self.ok(instructions_for(exam, self.current_user.id))
 
     def start(self, exam_id):
         """Start my session. The request body is ignored on purpose.
@@ -80,24 +78,22 @@ class StudentExamApiController:
         A second start for the same exam is refused (US-12); the student resumes from
         the dashboard, which links straight to the running session.
         """
-        exam = check_student_access(Exam.find_by_id(exam_id), g.user.id)
+        exam = check_student_access(Exam.find_by_id(exam_id), self.current_user.id)
         try:
-            session, _ = start_session(exam, g.user.id)
+            session, _ = start_session(exam, self.current_user.id)
         except SessionRefused as refused:
-            return error(refused.message, status=refused.status)
-        response = jsonify(_session_body(session, clock.now()))
-        response.status_code = 201
-        return response
+            return self.error(refused.message, status=refused.status)
+        return self.created(_session_body(session, clock.now()))
 
     def get_session(self, session_id):
         """My own session, with the server time so the countdown (US-19) can correct
-        for a wrong client clock."""
-        session = ExamSession.find_by_id(session_id)
-        if session is None:
-            return error("Session not found.", status=404)
-        if not session.is_owned_by(g.user):
-            return error("This isn't your session.", status=403)
+        for a wrong client clock. find_owned gives 404, or 403 for anyone else's session:
+        ExamSession does not let admins in (ADMIN_OWNS_ALL = False)."""
+        session, failure = self.find_owned(ExamSession, session_id, "Session not found.",
+                                           "This isn't your session.")
+        if failure:
+            return failure
         now = clock.now()
         body = session.to_dict()
-        body.update(server_now=_iso(now), seconds_left=seconds_left(session, now))
-        return jsonify(body)
+        body.update(server_now=iso(now), seconds_left=seconds_left(session, now))
+        return self.ok(body)
