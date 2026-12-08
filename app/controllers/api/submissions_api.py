@@ -5,8 +5,10 @@ Only a row is written here; the worker runs and grades it, so Flask never execut
 from flask import g, jsonify, request
 
 from app.controllers.api.helpers import error, parse_number
+from app.models.exam_session import ExamSession
 from app.models.question import Question
 from app.models.submission import Submission
+from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase
 from app.services.sessions import SessionRefused, require_active_session
 
@@ -49,3 +51,18 @@ class SubmissionsApiController:
 
         submission = Submission.create_queued(session.id, question.id, code)
         return jsonify({"submission_id": submission.id, "status": submission.status}), 202
+
+    def get(self, submission_id):
+        """The student's own submission, readable even after the deadline (polling continues)."""
+        submission = Submission.find_by_id(submission_id)
+        if submission is None:
+            return error("Submission not found.", status=404)
+        session = ExamSession.find_by_id(submission.session_id)
+        if session is None or session.student_id != g.user.id:
+            return error("This isn't your submission.", status=403)
+        body = submission.to_student_dict()
+        body["results"] = [
+            {"position": result.position, "is_hidden": result.is_hidden, "status": result.status}
+            for result in SubmissionResult.for_submission(submission.id)
+        ]
+        return jsonify(body)

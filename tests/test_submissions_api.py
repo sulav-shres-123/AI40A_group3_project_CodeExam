@@ -199,3 +199,95 @@ def test_submit_still_202_when_the_sandbox_is_down(client, login, world, monkeyp
     monkeypatch.setattr("app.services.sandbox.run_tests", boom)
     login(STUDENT)
     assert submit(client, world).status_code == 202
+
+
+# ---------- GET /api/submissions/<id> ----------
+
+VISIBLE_STDOUT = "visible-output-aa11"
+
+
+def mark_graded(app, submission_id):
+    run_sql(app, "UPDATE submissions SET status = 'graded', auto_score = 7.5, tests_passed = 2, "
+                 "tests_total = 3, graded_at = %s WHERE id = %s",
+            (STARTED + timedelta(minutes=30), submission_id))
+    run_sql(app, "INSERT INTO submission_results (submission_id, position, is_hidden, status, "
+                 "stdout, stderr) VALUES (%s, 1, 0, 'Accepted', %s, '')",
+            (submission_id, VISIBLE_STDOUT))
+    run_sql(app, "INSERT INTO submission_results (submission_id, position, is_hidden, status, "
+                 "stdout, stderr) VALUES (%s, 2, 1, 'Wrong Answer', %s, '')",
+            (submission_id, HIDDEN_EXPECTED))
+
+
+def queued_submission(client, login, world, monkeypatch):
+    set_now(monkeypatch, BEFORE_DEADLINE)
+    login(STUDENT)
+    response = submit(client, world)
+    assert response.status_code == 202
+    return response.get_json()["submission_id"]
+
+
+def test_poll_queued_submission_has_no_results(client, login, world, monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    response = client.get(f"/api/submissions/{submission_id}")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["status"] == "queued"
+    assert body["auto_score"] is None
+    assert body["results"] == []
+    assert "code" not in body
+
+
+def test_poll_graded_submission_shows_results_without_output(app, client, login, world,
+                                                             monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    mark_graded(app, submission_id)
+    response = client.get(f"/api/submissions/{submission_id}")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["status"] == "graded"
+    assert body["auto_score"] == 7.5
+    assert body["tests_passed"] == 2
+    assert body["tests_total"] == 3
+    assert body["results"] == [
+        {"position": 1, "is_hidden": False, "status": "Accepted"},
+        {"position": 2, "is_hidden": True, "status": "Wrong Answer"},
+    ]
+    text = response.get_data(as_text=True)
+    assert HIDDEN_EXPECTED not in text
+    assert VISIBLE_STDOUT not in text
+
+
+def test_poll_another_students_submission_is_403(app, client, login, world, monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    login_other_student(client, app, world)
+    response = client.get(f"/api/submissions/{submission_id}")
+    assert response.status_code == 403
+
+
+def test_poll_missing_submission_is_404(client, login, world):
+    login(STUDENT)
+    assert client.get("/api/submissions/99999").status_code == 404
+
+
+def test_poll_teacher_is_403(client, login, world, monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    login(TEACHER)
+    assert client.get(f"/api/submissions/{submission_id}").status_code == 403
+
+
+def test_poll_visitor_is_401(client, login, world, monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    with client.session_transaction() as flask_session:
+        flask_session.clear()
+    assert client.get(f"/api/submissions/{submission_id}").status_code == 401
+
+
+def test_poll_still_works_after_the_deadline_and_when_submitted(app, client, login, world,
+                                                                monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    run_sql(app, "UPDATE exam_sessions SET status = 'submitted' WHERE id = %s",
+            (world["session"],))
+    set_now(monkeypatch, DEADLINE + timedelta(minutes=5))
+    response = client.get(f"/api/submissions/{submission_id}")
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "queued"

@@ -14,4 +14,6 @@ class SubmissionsApiRoutes:
         only_students = role_required("student")
         self.bp.add_url_rule("/submissions", "create", only_students(self.controller.create),
                              methods=["POST"])
+        self.bp.add_url_rule("/submissions/<int:submission_id>", "get",
+                             only_students(self.controller.get))
         return self.bp
