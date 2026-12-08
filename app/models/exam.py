@@ -1,16 +1,22 @@
-"""Exam model: one row of the exams table (US-02 create exam)."""
+"""Exam model: one row of the exams table (US-02 create exam).
+
+Finding, deleting and the ownership check (the teacher, or any admin) are inherited from
+BaseModel. update() is overridden, because for an exam None means "clear the date".
+"""
 from app.models.base_model import BaseModel
+from app.models.exam_session import ExamSession
 from app.models.question import Question
 from app.models.test_case import TestCase
 
 STATUSES = ("draft", "published", "closed", "archived")
 
 
-def _iso(value):
-    return value.isoformat() if value is not None else None
-
-
 class Exam(BaseModel):
+    TABLE = "exams"
+    COLUMNS = ("id", "title", "teacher_id", "duration_minutes", "opens_at", "closes_at",
+               "language", "status")
+    EDITABLE = ("title", "duration_minutes", "opens_at", "closes_at")
+    OWNER_COLUMN = "teacher_id"               # is_owned_by(): the teacher, or any admin
     STATUSES = STATUSES
 
     def __init__(self, id, title, teacher_id, duration_minutes, opens_at, closes_at,
@@ -24,16 +30,8 @@ class Exam(BaseModel):
         self.language = language
         self.status = status
 
-    @classmethod
-    def from_row(cls, row):
-        if row is None:
-            return None
-        return cls(row["id"], row["title"], row["teacher_id"], row["duration_minutes"],
-                   row["opens_at"], row["closes_at"], row["language"], row["status"])
-
-    @classmethod
-    def find_by_id(cls, exam_id):
-        return cls.from_row(cls.db().fetch_one("SELECT * FROM exams WHERE id = %s", (exam_id,)))
+    # from_row, find_by_id, delete (questions and tests go too, ON DELETE CASCADE),
+    # is_owned_by: inherited from BaseModel
 
     @classmethod
     def create(cls, teacher_id, title, duration_minutes, language="python",
@@ -41,16 +39,9 @@ class Exam(BaseModel):
         """New exams always start as a draft (US-02)."""
         if status not in STATUSES:
             raise ValueError(f"Unknown exam status: {status}")
-        db = cls.db()
-        with db.transaction():
-            new_id = db.execute(
-                """
-                INSERT INTO exams (title, teacher_id, duration_minutes, opens_at,
-                                   closes_at, language, status)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                """,
-                (title, teacher_id, duration_minutes, opens_at, closes_at, language, status))
-        return cls.find_by_id(new_id)
+        return cls.insert(title=title, teacher_id=teacher_id, duration_minutes=duration_minutes,
+                          opens_at=opens_at, closes_at=closes_at, language=language,
+                          status=status)
 
     @classmethod
     def list_overview(cls, *, teacher_id=None, status=None):
@@ -113,8 +104,8 @@ class Exam(BaseModel):
                 "id": row["id"],
                 "title": row["title"],
                 "status": row["status"],
-                "opens_at": _iso(row["opens_at"]),
-                "closes_at": _iso(row["closes_at"]),
+                "opens_at": cls.iso(row["opens_at"]),
+                "closes_at": cls.iso(row["closes_at"]),
                 "duration_minutes": row["duration_minutes"],
                 "teacher_name": row["teacher_name"],
                 "classes": classes[row["id"]],
@@ -126,7 +117,7 @@ class Exam(BaseModel):
     @classmethod
     def list_published_for_student(cls, student_id):
         """Published exams assigned to any class the student is in (US-12), soonest first."""
-        rows = cls.db().fetch_all(
+        return cls.from_rows(cls.db().fetch_all(
             """
             SELECT DISTINCT e.*
             FROM exams e
@@ -134,8 +125,7 @@ class Exam(BaseModel):
             JOIN class_students cs ON cs.class_id = ec.class_id
             WHERE e.status = 'published' AND cs.student_id = %s
             ORDER BY e.opens_at IS NULL, e.opens_at, e.id
-            """, (student_id,))
-        return [cls.from_row(row) for row in rows]
+            """, (student_id,)))
 
     def question_summary(self):
         """(question_count, total_points) only: no statements or code, safe for students."""
@@ -145,42 +135,19 @@ class Exam(BaseModel):
         return int(row["n"]), float(row["total"])
 
     def update(self, **fields):
-        """Change an editable column; None clears a date window (US-03)."""
-        allowed = ("title", "duration_minutes", "opens_at", "closes_at")
-        changes, params = [], []
-        for column in allowed:
-            if column in fields:
-                changes.append(f"{column} = %s")
-                params.append(fields[column])
-        if not changes:
-            return self
-        params.append(self.id)
-        db = self.db()
-        with db.transaction():
-            db.execute(f"UPDATE exams SET {', '.join(changes)} WHERE id = %s", tuple(params))
-        return self.find_by_id(self.id)
-
-    @classmethod
-    def delete(cls, exam_id):
-        """Questions and their test cases go with the exam (ON DELETE CASCADE)."""
-        db = cls.db()
-        with db.transaction():
-            db.execute("DELETE FROM exams WHERE id = %s", (exam_id,))
+        """Override: here None means "clear it" (removes the date window, US-03), so every
+        EDITABLE field that was sent is saved, even None."""
+        return self.save(**{name: fields[name] for name in self.EDITABLE if name in fields})
 
     def set_status(self, status):
         if status not in STATUSES:
             raise ValueError(f"Unknown exam status: {status}")
-        db = self.db()
-        with db.transaction():
-            db.execute("UPDATE exams SET status = %s WHERE id = %s", (status, self.id))
-        return self.find_by_id(self.id)
+        return self.save(status=status)
 
     def has_started(self):
         """True once any student has started this exam. After that, only archiving is allowed."""
         # US-18: also check submissions
-        return self.db().fetch_one(
-            "SELECT 1 AS found FROM exam_sessions WHERE exam_id = %s LIMIT 1",
-            (self.id,)) is not None
+        return ExamSession.exists_where(exam_id=self.id)
 
     def class_ids(self):
         """Ids of the classes this exam is assigned to."""
@@ -214,18 +181,14 @@ class Exam(BaseModel):
             LIMIT 1
             """, (self.id, student_id)) is not None
 
-    def is_owned_by(self, user):
-        """Teachers may only touch their own exams; admins may touch any."""
-        return user is not None and (user.role == "admin" or self.teacher_id == user.id)
-
     def to_dict(self):
         return {
             "id": self.id,
             "title": self.title,
             "teacher_id": self.teacher_id,
             "duration_minutes": self.duration_minutes,
-            "opens_at": _iso(self.opens_at),
-            "closes_at": _iso(self.closes_at),
+            "opens_at": self.iso(self.opens_at),
+            "closes_at": self.iso(self.closes_at),
             "language": self.language,
             "status": self.status,
         }

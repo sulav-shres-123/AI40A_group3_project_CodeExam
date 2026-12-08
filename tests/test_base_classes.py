@@ -3,11 +3,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.models.audit_log import AuditLog
+import app.models.test_case as test_case_model      # module import: pytest would otherwise
+from app.models.audit_log import AuditLog           # try to collect a class named TestCase
 from app.models.base_model import BaseModel
+from app.models.exam import Exam
+from app.models.exam_session import ExamSession
+from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.user import User
 from tests.conftest import STUDENT
+
+CaseModel = test_case_model.TestCase      # a name not starting with "Test", so pytest skips it
+ALL_MODELS = [AuditLog, Exam, ExamSession, Question, SchoolClass, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -116,3 +123,41 @@ def test_user_save_writes_and_reloads(app, user_id):
         user.set_role("teacher")
         assert user.role == "teacher"
         assert User.find_by_id(user.id).role == "teacher"
+
+
+# ---------- exam models inherit (Exam, ExamSession, Question, TestCase) ----------
+
+@pytest.mark.parametrize("model", ALL_MODELS)
+def test_every_model_inherits_base_model(model):
+    assert issubclass(model, BaseModel)
+    assert model.TABLE and "id" in model.COLUMNS
+
+
+@pytest.mark.parametrize("model, method", [
+    (Exam, "find_by_id"), (Exam, "from_row"), (Exam, "delete"), (Exam, "is_owned_by"),
+    (ExamSession, "find_by_id"), (ExamSession, "from_row"), (ExamSession, "is_owned_by"),
+    (Question, "find_by_id"), (Question, "from_row"), (Question, "update"), (Question, "delete"),
+    (CaseModel, "find_by_id"), (CaseModel, "from_row"), (CaseModel, "delete"),
+])
+def test_exam_side_inherits(model, method):
+    assert method not in vars(model)
+    assert hasattr(model, method)
+
+
+@pytest.mark.parametrize("model, method", [(Exam, "update"), (CaseModel, "update")])
+def test_exam_side_overrides(model, method):
+    assert method in vars(model)
+
+
+def test_sessions_belong_only_to_their_student():
+    session = ExamSession(1, 1, 7, None, None, 1, 0, "active", None)
+    assert session.is_owned_by(TEACHER_7)       # id 7 is the session's student here
+    assert not session.is_owned_by(TEACHER_8)
+    assert not session.is_owned_by(ADMIN_1)     # ADMIN_OWNS_ALL = False
+
+
+def test_exams_belong_to_their_teacher_and_admins():
+    exam = Exam(1, "Midterm", 7, 60, None, None, "python", "draft")
+    assert exam.is_owned_by(TEACHER_7)
+    assert exam.is_owned_by(ADMIN_1)
+    assert not exam.is_owned_by(TEACHER_8)
