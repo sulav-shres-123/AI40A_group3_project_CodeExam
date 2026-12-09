@@ -127,8 +127,11 @@ def require_active_session(session_id, student_id):
 def question_status(session, question):
     """Where the student is with this question, for the exam sidebar (US-13).
 
-    Always "not_started" for now. Extend it, in this order of priority:
-    - US-18: a submission for this question in this session -> "submitted"
-    - US-16: a saved code snapshot for this question in this session -> "in_progress"
+    A submission in this session means "submitted"; saved code without a submission is
+    US-16's "in_progress" (not built yet).
     """
+    from app.models.submission import Submission
+
+    if Submission.exists_for(session.id, question.id):
+        return "submitted"
     return "not_started"

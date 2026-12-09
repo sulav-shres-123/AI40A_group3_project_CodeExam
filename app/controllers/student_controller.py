@@ -25,7 +25,19 @@ class StudentController(BaseController):
         return self.render("student/exams.html")
 
     def exam_workspace(self):
-        return self.render("student/exam_workspace.html")
+        """The exam workspace page (US-13), the student's landing page after login.
+
+        With a running session it opens that session's exam; without one it still renders
+        the workspace, so the page is reachable at this URL every time.
+        """
+        from app.models.exam_session import ExamSession
+        from app.services import clock
+
+        session = ExamSession.find_active_for_student(self.current_user.id, clock.now())
+        if session is None:
+            return self.render("student/exam_workspace.html", session_id=None,
+                               seconds_left=None, exam_title="")
+        return self.exam_workspace_session(session.id)
 
     def exam_workspace_session(self, session_id):
         """The workspace for one active session (US-13). The session API supplies the
