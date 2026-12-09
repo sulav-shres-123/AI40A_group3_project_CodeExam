@@ -6,9 +6,12 @@ before the deadline. Only Question.to_student_dict() is ever returned here, neve
 to_dict(), so hidden tests never reach the student; only their count does.
 """
 from app.controllers.base_controller import BaseController
+from app.models.code_snapshot import CodeSnapshot
 from app.models.question import Question
+from app.services import clock
 from app.services.sessions import question_status
 
+MAX_CODE_LENGTH = 100_000   # a solution longer than this is a mistake, not a solution
 
 class SessionQuestionApiController(BaseController):
     def list_questions(self, session_id):
@@ -29,11 +32,41 @@ class SessionQuestionApiController(BaseController):
 
     def get_question(self, session_id, question_id):
         """One question, student view only (statement, starter code, sample tests and the
-        number of hidden tests)."""
+        number of hidden tests), plus the student's latest auto-saved code (US-16)."""
         session, failure = self.active_session(session_id)
         if failure:
             return failure
         question = Question.find_by_id(question_id)
         if question is None or question.exam_id != session.exam_id:
             return self.error("Question not found.", status=404)
-        return self.ok(question.to_student_dict())
+        body = question.to_student_dict()
+        latest = CodeSnapshot.latest_for(session.id, question.id)
+        body["saved_code"] = latest.code if latest else None
+        body["saved_at"] = latest.iso(latest.saved_at) if latest else None
+        return self.ok(body)
+
+    def save_code(self, session_id, question_id):
+        """Auto-save the student's code as a new snapshot (US-16).
+
+        The server clock decides: a save arriving at or after the deadline is refused by
+        self.active_session() with 409 and nothing is written.
+        """
+        session, failure = self.active_session(session_id)
+        if failure:
+            return failure
+        question = Question.find_by_id(question_id)
+        if question is None or question.exam_id != session.exam_id:
+            return self.error("Question not found.", status=404)
+
+        data, failure = self.json_body()
+        if failure:
+            return failure
+        code = data.get("code")
+        if not isinstance(code, str) or not code.strip():
+            return self.invalid({"code": "Write some code before saving."})
+        if len(code) > MAX_CODE_LENGTH:
+            return self.invalid({"code": "This code is too long to save."})
+
+        snapshot = CodeSnapshot.create(session.id, question.id, code, clock.now())
+        return self.created(snapshot.to_dict())
+

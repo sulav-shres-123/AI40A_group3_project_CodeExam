@@ -16,4 +16,6 @@ class SessionQuestionApiRoutes(BaseRoutes):
                  roles=STUDENTS)
         self.add("/sessions/<int:session_id>/questions/<int:question_id>", "get_question",
                  c.get_question, roles=STUDENTS)
+        self.add("/sessions/<int:session_id>/questions/<int:question_id>/code", "save_code",
+                 c.save_code, roles=STUDENTS, methods=["PUT"])
         return self.bp

@@ -384,18 +384,23 @@
   };
 
   const questionState = {};
+  const lastSaved = {};
   let currentQuestion = 1;
+  let sessionReady = false;
 
   function indexQuestionState() {
     Object.keys(questionState).forEach((key) => delete questionState[key]);
+    Object.keys(lastSaved).forEach((key) => delete lastSaved[key]);
     QUESTIONS.forEach((question, index) => {
       questionState[question.number] = {
-        code: question.starter,
+        code: question.savedCode != null ? question.savedCode : question.starter,
         stdinLines: [],
         consoleLog: [],
         status: question.status || (index === 0 ? "in_progress" : "not_started"),
+        savedAt: question.savedAt || null,
         attempts: 0
       };
+      if (question.savedAt) lastSaved[question.number] = questionState[question.number].code;
     });
   }
   indexQuestionState();
@@ -462,6 +467,114 @@
     return data;
   }
 
+  // ── US-16: auto-save snapshots to the server ───────────────────────────────
+  // Every save is a new snapshot; the server stamps saved_at with its own clock and
+  // refuses saves once the deadline has passed.
+  const AUTOSAVE_INTERVAL_MS = 5000;
+  const savingNumbers = new Set();
+  let autosaveTimer = null;
+
+  function setAutosaveStatus(text, kind) {
+    const badge = $("autosave");
+    if (!badge) return;
+    badge.textContent = text;
+    badge.className = "autosave" + (kind ? " is-" + kind : "");
+  }
+
+  function formatSavedTime(iso) {
+    if (!iso) return "";
+    const hasZone = /Z$|[+-]\d{2}:?\d{2}$/.test(iso);
+    const when = new Date(hasZone ? iso : iso + "Z");
+    if (isNaN(when.getTime())) return "";
+    return when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function saveUrl(number) {
+    return "/api/sessions/" + SESSION_ID + "/questions/" +
+      QUESTIONS[number - 1].id + "/code";
+  }
+
+  function showSavedStatus(number) {
+    const state = stateFor(number);
+    const time = state && state.savedAt ? formatSavedTime(state.savedAt) : "";
+    if (time) setAutosaveStatus("Saved " + time, "saved");
+    else setAutosaveStatus("Auto-save on");
+  }
+
+  async function saveCode(number) {
+    if (!SESSION_ID || savingNumbers.has(number)) return false;
+    const state = stateFor(number);
+    if (!state) return false;
+    const source = state.code;
+    if (lastSaved[number] === source) return true;
+
+    savingNumbers.add(number);
+    setAutosaveStatus("Saving…", "muted");
+    try {
+      const response = await fetch(saveUrl(number), {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ code: source })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 409) {
+        stopAutosave();
+        setAutosaveStatus("Auto-save stopped — time is up.", "warn");
+        return false;
+      }
+      if (!response.ok) {
+        throw new Error(data.message || "The code could not be saved.");
+      }
+      lastSaved[number] = source;
+      state.savedAt = data.saved_at || state.savedAt;
+      if (number === currentQuestion) {
+        const time = formatSavedTime(data.saved_at);
+        setAutosaveStatus(time ? "Saved " + time : "Saved", "saved");
+      }
+      return true;
+    } catch (error) {
+      if (number === currentQuestion) setAutosaveStatus("Not saved — retrying", "warn");
+      return false;
+    } finally {
+      savingNumbers.delete(number);
+    }
+  }
+
+  function startAutosave() {
+    if (!SESSION_ID || autosaveTimer) return;
+    autosaveTimer = setInterval(() => { saveCode(currentQuestion); }, AUTOSAVE_INTERVAL_MS);
+  }
+
+  function stopAutosave() {
+    if (!autosaveTimer) return;
+    clearInterval(autosaveTimer);
+    autosaveTimer = null;
+  }
+
+  function saveBeforeLeaving() {
+    if (!sessionReady) return;
+    saveCurrentQuestion();
+    const state = currentState();
+    if (lastSaved[currentQuestion] === state.code) return;
+    // keepalive lets the request finish while the page is going away.
+    fetch(saveUrl(currentQuestion), {
+      method: "PUT",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken()
+      },
+      body: JSON.stringify({ code: state.code })
+    }).catch(() => {});
+  }
+
   function sessionQuestionFromApi(summary, detail) {
     const samples = (detail.sample_tests || []).map((test, index) => ({
       title: "Sample " + (index + 1),
@@ -484,6 +597,8 @@
       constraints: [],
       samples: samples,
       hiddenTestCount: Number(detail.hidden_test_count) || 0,
+      savedCode: typeof detail.saved_code === "string" ? detail.saved_code : null,
+      savedAt: detail.saved_at || null,
       status: summary.status || "not_started"
     };
   }
@@ -508,6 +623,9 @@
     const title = workspaceRoot.dataset.examTitle;
     if (title && $("examTitle")) $("examTitle").textContent = title;
 
+    sessionReady = true;
+    showSavedStatus(currentQuestion);
+    startAutosave();
     startSessionTimer();
   }
 
@@ -676,7 +794,9 @@
   function selectQuestion(number) {
     if (!questionState[number] || number === currentQuestion) return;
 
+    const leaving = currentQuestion;
     saveCurrentQuestion();
+    if (sessionReady) saveCode(leaving);
     currentQuestion = number;
     const state = currentState();
 
@@ -699,6 +819,7 @@
     renderProblem();
     renderSubmissionFacts();
     activateTab("results");
+    if (sessionReady) showSavedStatus(number);
     code.focus();
   }
 
@@ -912,6 +1033,7 @@
     resetResultsPanel("Code reset. Write your solution and press Run code.");
     renderQuestionSidebar();
     renderSubmissionFacts();
+    if (sessionReady) saveCode(currentQuestion);
     code.focus();
   }
 
@@ -1073,6 +1195,9 @@
       updateGutter();
       currentState().code = code.value;
       markInProgress();
+      if (sessionReady && lastSaved[currentQuestion] !== code.value) {
+        setAutosaveStatus("Unsaved changes", "muted");
+      }
     });
 
     const questionList = $("questionList");
@@ -1097,5 +1222,8 @@
         onRunCode();
       }
     });
+
+    // US-16: a crash or reload should not lose the last few keystrokes.
+    window.addEventListener("pagehide", saveBeforeLeaving);
   });
 })();

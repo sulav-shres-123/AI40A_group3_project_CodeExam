@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pymysql
 
+from app.models.code_snapshot import CodeSnapshot
 from app.models.exam_session import ExamSession
 from app.services import clock
 
@@ -127,8 +128,10 @@ def require_active_session(session_id, student_id):
 def question_status(session, question):
     """Where the student is with this question, for the exam sidebar (US-13).
 
-    Always "not_started" for now. Extend it, in this order of priority:
-    - US-18: a submission for this question in this session -> "submitted"
-    - US-16: a saved code snapshot for this question in this session -> "in_progress"
+    A saved snapshot means the student has started the question (US-16). Extend this when
+    US-18 lands: a submission for this question in this session -> "submitted", checked
+    before the snapshot.
     """
+    if CodeSnapshot.exists_for(session.id, question.id):
+        return "in_progress"
     return "not_started"
