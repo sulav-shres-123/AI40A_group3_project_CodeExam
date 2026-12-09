@@ -51,14 +51,29 @@ def submit_answers(session, answers):
             for question_id, code in parsed.items()]
 
 
+def _open_questions(session):
+    """Questions the student has not submitted one by one yet, numbered 1..N."""
+    questions = Question.list_for_exam(session.exam_id)
+    return [(number, question) for number, question in enumerate(questions, start=1)
+            if not Submission.exists_for(session.id, question.id)]
+
+
 def submit_exam(session, answers):
     """Save every answer and end the session together (US-18).
 
-    The answers and the status change commit as one transaction: a failure leaves the
-    session active and nothing half-saved.
+    Every question must be submitted on its own first: the exam cannot be ended while a
+    question is still open. The answers and the status change commit as one transaction:
+    a failure leaves the session active and nothing half-saved.
     """
     question_ids = {question.id for question in Question.list_for_exam(session.exam_id)}
     parsed = _parse_answers(answers, question_ids)
+    open_questions = _open_questions(session)
+    if open_questions:
+        still_open = ", ".join(f"Q{number} ({question.title})"
+                               for number, question in open_questions)
+        raise SubmissionError(
+            "Submit every question before ending the exam. Still open: " + still_open + ".",
+            status=409)
     now = clock.now()
     db = session.db()
     with db.transaction():
