@@ -288,6 +288,26 @@ def workspace_url(world):
     return f"/student/sessions/{world['session']}/workspace"
 
 
+def test_legacy_workspace_url_redirects_to_the_running_session(client, login, world, questions,
+                                                               monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    response = client.get("/student/exam-workspace")
+    assert response.status_code == 302
+    assert response.headers["Location"] == workspace_url(world)
+
+
+def test_legacy_workspace_url_without_a_session_goes_to_the_dashboard(
+        app, client, login, world, questions, monkeypatch):
+    run_sql(app, "UPDATE exam_sessions SET status = 'submitted' WHERE id = %s",
+            (world["session"],))
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    response = client.get("/student/exam-workspace")
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/student/dashboard"
+
+
 def test_workspace_page_passes_the_session_time_and_exam_title(
         client, login, world, questions, monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
