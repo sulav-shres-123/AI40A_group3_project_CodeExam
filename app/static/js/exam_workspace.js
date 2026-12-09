@@ -975,8 +975,16 @@
       renderQuestionSidebar();
       renderSubmissionFacts();
       // Full grading is queued and handled by the background worker (US-20).
-      showToast("Submission saved for Q" + currentQuestion
-        + ". It will be graded when you submit the exam.", "success");
+      const submittedNumber = currentQuestion;
+      const remaining = unansweredQuestions();
+      if (remaining.length) {
+        showToast("Q" + submittedNumber + " submitted. " + remaining.length
+          + " still open — opening Q" + remaining[0].number + ".", "success");
+        selectQuestion(remaining[0].number);
+      } else {
+        showToast("Q" + submittedNumber
+          + " submitted. Every question is done — use Submit Exam to finish.", "success");
+      }
     } catch (error) {
       showToast(error.message, "error");
     } finally {
@@ -1013,13 +1021,17 @@
     }
     saveCurrentQuestion();
 
+    // US-18: every question must be submitted on its own before the exam can be ended.
     const pending = unansweredQuestions();
-    const message = pending.length
-      ? "These questions have not been submitted yet:\n\n"
-        + pending.map((question) => "Q" + question.number + " " + question.title).join("\n")
-        + "\n\nSubmit the exam now? Your latest saved code will be used."
-      : "Submit the exam now? You cannot reopen it after submitting.";
-    if (!window.confirm(message)) return;
+    if (pending.length) {
+      const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
+        + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
+      showToast("Submit each question before ending the exam. Still open: " + listed
+        + ".", "error");
+      selectQuestion(pending[0].number);
+      return;
+    }
+    if (!window.confirm("Submit the exam now? You cannot reopen it after submitting.")) return;
 
     const button = $("submitExam");
     if (button) button.disabled = true;
