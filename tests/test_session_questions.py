@@ -362,3 +362,14 @@ def test_workspace_page_has_no_ai_assistant(client, login, world, questions, mon
     html = response.get_data(as_text=True).lower()
     assert "ai_assistant" not in html
     assert "/api/ai/" not in html
+
+
+
+
+def test_workspace_page_has_the_editor_container_and_loader(client, login, world, questions, monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    html = client.get(workspace_url(world)).get_data(as_text=True)
+    assert 'id="editor"' in html                 # Monaco mounts here
+    assert "monaco-editor@" in html              # pinned version, not "latest"
+    assert "js/editor.js" in html
