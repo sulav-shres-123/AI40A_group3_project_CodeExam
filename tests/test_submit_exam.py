@@ -91,12 +91,21 @@ def answers(world):
     ]}
 
 
+def save_every_answer(client, world):
+    """US-18: each question must be submitted on its own before the exam can be ended."""
+    for question_id in (world["first"], world["second"]):
+        response = client.post(save_url(world),
+                               json={"question_id": question_id, "code": "print('saved')"})
+        assert response.status_code == 200
+
+
 # ---------- the happy path ----------
 
 def test_submit_saves_every_answer_and_ends_the_session(client, login, world, monkeypatch):
     now = STARTED + timedelta(minutes=5)
     set_now(monkeypatch, now)
     login(STUDENT)
+    save_every_answer(client, world)
 
     response = client.post(submit_url(world), json=answers(world))
     assert response.status_code == 200
@@ -111,18 +120,19 @@ def test_submit_saves_every_answer_and_ends_the_session(client, login, world, mo
     assert session["submitted_at"] == now
 
     rows = submissions_for(client.application, world["session"])
-    assert [(row["question_id"], row["code"]) for row in rows] == [
+    finals = [row for row in rows if row["is_final"] == 1]
+    assert [(row["question_id"], row["code"]) for row in finals] == [
         (world["first"], "print('first')"),
         (world["second"], "print('second')"),
     ]
     assert all(row["status"] == "queued" for row in rows)
-    assert all(row["is_final"] == 1 for row in rows)
 
 
 def test_the_server_sets_the_submission_time(client, login, world, monkeypatch):
     now = STARTED + timedelta(minutes=5)
     set_now(monkeypatch, now)
     login(STUDENT)
+    save_every_answer(client, world)
     body = answers(world)
     body["submitted_at"] = "2000-01-01T00:00:00"
     body["status"] = "graded"
@@ -137,6 +147,7 @@ def test_the_server_sets_the_submission_time(client, login, world, monkeypatch):
 def test_the_latest_code_for_a_question_wins(client, login, world, monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
     login(STUDENT)
+    save_every_answer(client, world)
     body = {"answers": [
         {"question_id": world["first"], "code": "first attempt"},
         {"question_id": world["first"], "code": "latest attempt"},
@@ -145,24 +156,42 @@ def test_the_latest_code_for_a_question_wins(client, login, world, monkeypatch):
     assert client.post(submit_url(world), json=body).status_code == 200
 
     rows = submissions_for(client.application, world["session"])
-    assert len(rows) == 1
-    assert rows[0]["code"] == "latest attempt"
+    finals = [row for row in rows if row["is_final"] == 1]
+    first_final = [row["code"] for row in finals if row["question_id"] == world["first"]]
+    assert first_final == ["latest attempt"]
 
 
-def test_an_exam_with_no_answers_can_still_be_submitted(client, login, world, monkeypatch):
+def test_ending_the_exam_with_no_answers_is_409(client, login, world, monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
     login(STUDENT)
     response = client.post(submit_url(world), json={"answers": []})
-    assert response.status_code == 200
-    assert session_row(client.application, world["session"])["status"] == "submitted"
+    assert response.status_code == 409
+    message = response.get_json()["message"]
+    assert message.startswith("Submit every question before ending the exam.")
+    assert "Q1 (First)" in message and "Q2 (Second)" in message
+    assert session_row(client.application, world["session"])["status"] == "active"
     assert submissions_for(client.application, world["session"]) == []
+
+
+def test_ending_the_exam_with_a_question_still_open_is_409(client, login, world, monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    client.post(save_url(world), json={"question_id": world["first"], "code": "print('hi')"})
+
+    response = client.post(submit_url(world), json=answers(world))
+    assert response.status_code == 409
+    message = response.get_json()["message"]
+    assert "Q2 (Second)" in message and "Q1 (First)" not in message
+    assert session_row(client.application, world["session"])["status"] == "active"
+    assert len(submissions_for(client.application, world["session"])) == 1
 
 
 def test_question_status_turns_submitted_after_the_exam_is_submitted(
         client, login, world, monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
     login(STUDENT)
-    client.post(submit_url(world), json=answers(world))
+    save_every_answer(client, world)
+    assert client.post(submit_url(world), json=answers(world)).status_code == 200
 
     with client.application.app_context():
         session = ExamSession.find_by_id(world["session"])
@@ -175,12 +204,14 @@ def test_question_status_turns_submitted_after_the_exam_is_submitted(
 def test_submitting_twice_is_refused(client, login, world, monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
     login(STUDENT)
+    save_every_answer(client, world)
     assert client.post(submit_url(world), json=answers(world)).status_code == 200
+    saved_rows = len(submissions_for(client.application, world["session"]))
 
     response = client.post(submit_url(world), json=answers(world))
     assert response.status_code == 409
     assert response.get_json()["message"] == "This exam session has ended."
-    assert len(submissions_for(client.application, world["session"])) == 2
+    assert len(submissions_for(client.application, world["session"])) == saved_rows
 
 
 def test_another_students_session_is_403(app, client, world, monkeypatch):
@@ -336,6 +367,7 @@ def test_saving_after_the_deadline_is_409(client, login, world, monkeypatch):
 def test_saving_into_a_submitted_session_is_409(client, login, world, monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
     login(STUDENT)
+    save_every_answer(client, world)
     client.post(submit_url(world), json=answers(world))
 
     response = client.post(save_url(world),
@@ -375,23 +407,22 @@ def test_a_save_body_that_is_not_an_object_is_400(client, login, world, monkeypa
     assert response.get_json()["message"] == "Send a JSON object with question_id and code."
 
 
-# ---------- /student/exam-workspace resumes the running session ----------
+# ---------- /student/exam-workspace opens the running session in place ----------
 
-def test_exam_workspace_redirects_to_the_active_session(client, login, world, monkeypatch):
+def test_exam_workspace_opens_the_active_session(client, login, world, monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
     login(STUDENT)
     response = client.get("/student/exam-workspace")
-    assert response.status_code == 302
-    assert response.headers["Location"] == \
-        f"/student/sessions/{world['session']}/workspace"
+    assert response.status_code == 200
+    assert f'data-session-id="{world["session"]}"' in response.get_data(as_text=True)
 
 
-def test_exam_workspace_without_a_session_goes_to_the_exam_list(client, login, world,
-                                                                monkeypatch):
+def test_exam_workspace_without_a_session_still_renders(client, login, world,
+                                                        monkeypatch):
     set_now(monkeypatch, STARTED + timedelta(minutes=5))
     run_sql(client.application, "UPDATE exam_sessions SET status = 'submitted' WHERE id = %s",
             (world["session"],))
     login(STUDENT)
     response = client.get("/student/exam-workspace")
-    assert response.status_code == 302
-    assert response.headers["Location"] == "/student/exams"
+    assert response.status_code == 200
+    assert 'data-session-id=""' in response.get_data(as_text=True)
