@@ -146,6 +146,22 @@ def test_detail_returns_the_latest_saved_code(client, login, world, monkeypatch)
     assert body["saved_at"] == later.isoformat()
 
 
+def test_detail_restores_the_submitted_answer_over_an_older_draft(
+        app, client, login, world, monkeypatch):
+    """After US-18 submit, reloading must show the submitted code, not a stale draft."""
+    from app.models.submission import Submission
+
+    set_now(monkeypatch, NOW)
+    login(STUDENT)
+    client.put(save_url(world, world["first"]), json={"code": "draft"})
+    with app.app_context():
+        Submission.create(world["session"], world["first"], "final answer", NOW)
+
+    body = client.get(detail_url(world, world["first"])).get_json()
+    assert body["saved_code"] == "final answer"
+    assert body["saved_at"] == NOW.isoformat()
+
+
 def test_a_saved_question_is_in_progress_in_the_sidebar_list(client, login, world,
                                                              monkeypatch):
     set_now(monkeypatch, NOW)

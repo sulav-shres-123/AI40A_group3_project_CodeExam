@@ -25,19 +25,21 @@ class StudentController(BaseController):
         return self.render("student/exams.html")
 
     def exam_workspace(self):
-        """Legacy workspace URL: send the student to their running session, if any.
+        """The exam workspace page (US-13), the student's landing page after login.
 
-        The page only auto-saves (US-16) when it is opened for a real session, so the old
-        bookmarkable URL must never render a session-less editor.
+        With a running session it opens that session's exam; without one it still renders
+        the workspace, so the page is reachable at this URL every time. Auto-save (US-16)
+        only runs when the page is opened for a real session, so a session-less visit
+        never edits anything.
         """
         from app.models.exam_session import ExamSession
         from app.services import clock
 
-        sessions = ExamSession.find_all_where(order_by="deadline_at DESC", limit=1,
-                                              student_id=self.current_user.id, status="active")
-        if sessions and sessions[0].deadline_at > clock.now():
-            return self.redirect_to("student.exam_workspace_session", session_id=sessions[0].id)
-        return self.redirect_to("student.dashboard")
+        session = ExamSession.find_active_for_student(self.current_user.id, clock.now())
+        if session is None:
+            return self.render("student/exam_workspace.html", session_id=None,
+                               seconds_left=None, exam_title="")
+        return self.exam_workspace_session(session.id)
 
     def exam_workspace_session(self, session_id):
         """The workspace for one active session (US-13). The session API supplies the

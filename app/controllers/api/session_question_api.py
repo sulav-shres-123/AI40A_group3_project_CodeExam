@@ -40,6 +40,16 @@ class SessionQuestionApiController(BaseController):
         if question is None or question.exam_id != session.exam_id:
             return self.error("Question not found.", status=404)
         body = question.to_student_dict()
+        # A submitted answer is the code the student last committed, so reload it instead of
+        # an older draft snapshot (US-18 + US-16).
+        from app.models.submission import Submission
+
+        submission = Submission.find_final_for(session.id, question.id)
+        if submission is not None:
+            body["saved_code"] = submission.code
+            body["saved_at"] = Submission.iso(submission.submitted_at)
+            return self.ok(body)
+
         latest = CodeSnapshot.latest_for(session.id, question.id)
         body["saved_code"] = latest.code if latest else None
         body["saved_at"] = latest.iso(latest.saved_at) if latest else None
