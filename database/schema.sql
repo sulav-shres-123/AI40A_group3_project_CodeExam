@@ -115,3 +115,37 @@ CREATE TABLE exam_sessions (
     CONSTRAINT fk_es_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_es_status CHECK (status IN ('active', 'submitted', 'expired'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-18: every submission keeps its code. The latest row per session/question is the final
+-- answer; earlier rows stay for the audit trail (is_final = 0).
+CREATE TABLE submissions (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    session_id   INT NOT NULL,
+    question_id  INT NOT NULL,
+    code         TEXT NOT NULL,
+    submitted_at DATETIME NOT NULL,
+    is_final     TINYINT(1) NOT NULL DEFAULT 1,
+    status       VARCHAR(20) NOT NULL DEFAULT 'queued',
+    auto_score   DECIMAL(8, 2) NULL,
+    tests_passed INT NOT NULL DEFAULT 0,
+    tests_total  INT NOT NULL DEFAULT 0,
+    CONSTRAINT fk_submissions_session FOREIGN KEY (session_id)
+        REFERENCES exam_sessions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_submissions_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE,
+    CONSTRAINT ck_submissions_status CHECK (status IN ('queued', 'running', 'graded')),
+    INDEX idx_submissions_session_question (session_id, question_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Append-only auto-save history (US-16). Every save is a new row, never an update, so a
+-- student's earlier work can be recovered. saved_at comes from the server clock.
+CREATE TABLE code_snapshots (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    session_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    code        MEDIUMTEXT NOT NULL,
+    saved_at    DATETIME NOT NULL,
+    CONSTRAINT fk_cs_session FOREIGN KEY (session_id) REFERENCES exam_sessions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cs_question FOREIGN KEY (question_id) REFERENCES questions (id) ON DELETE CASCADE,
+    INDEX idx_cs_lookup (session_id, question_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

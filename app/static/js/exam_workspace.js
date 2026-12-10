@@ -1,6 +1,8 @@
 // US-21 code box: students write Python in the browser and it runs in the Judge0 sandbox.
 // The "Run code" button POSTs to /api/student/run, which calls Judge0 and returns one result.
 // Nothing runs in the browser here; all execution happens server-side in Judge0.
+// US-14: code is typed in the locked-down editor from editor.js. Use the `editor` API
+// (open, getValue, setValue, onChange, setReadOnly, focus) instead of `code.value`.
 (function () {
   "use strict";
 
@@ -10,7 +12,11 @@
   const SESSION_SECONDS = workspaceRoot && workspaceRoot.dataset.secondsLeft !== ""
     ? Number(workspaceRoot.dataset.secondsLeft)
     : null;
-  const code = $("code");
+  const code = $("code");       // fallback textarea, only shown if Monaco fails to load
+  let editor = null;            // US-14: set in DOMContentLoaded by CodeExamEditor.create
+  // True while the page itself changes the editor text (e.g. Reset), so that change
+  // is not treated as the student typing.
+  let applyingProgrammaticChange = false;
   const stdinLine = $("stdinLine");
   const stdinQueued = $("stdinQueued");
   const consoleBody = $("consoleBody");
@@ -384,18 +390,23 @@
   };
 
   const questionState = {};
+  const lastSaved = {};
   let currentQuestion = 1;
+  let sessionReady = false;
 
   function indexQuestionState() {
     Object.keys(questionState).forEach((key) => delete questionState[key]);
+    Object.keys(lastSaved).forEach((key) => delete lastSaved[key]);
     QUESTIONS.forEach((question, index) => {
       questionState[question.number] = {
-        code: question.starter,
+        code: question.savedCode != null ? question.savedCode : question.starter,
         stdinLines: [],
         consoleLog: [],
         status: question.status || (index === 0 ? "in_progress" : "not_started"),
+        savedAt: question.savedAt || null,
         attempts: 0
       };
+      if (question.savedAt) lastSaved[question.number] = questionState[question.number].code;
     });
   }
   indexQuestionState();
@@ -462,6 +473,116 @@
     return data;
   }
 
+  // ── US-16: auto-save snapshots to the server ───────────────────────────────
+  // Every save is a new snapshot; the server stamps saved_at with its own clock and
+  // refuses saves once the deadline has passed.
+  const AUTOSAVE_INTERVAL_MS = 5000;
+  const savingNumbers = new Set();
+  let autosaveTimer = null;
+
+  function setAutosaveStatus(text, kind) {
+    const badge = $("autosave");
+    if (!badge) return;
+    badge.textContent = text;
+    badge.className = "autosave" + (kind ? " is-" + kind : "");
+  }
+
+  function formatSavedTime(iso) {
+    if (!iso) return "";
+    const hasZone = /Z$|[+-]\d{2}:?\d{2}$/.test(iso);
+    const when = new Date(hasZone ? iso : iso + "Z");
+    if (isNaN(when.getTime())) return "";
+    return when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function saveUrl(number) {
+    return "/api/sessions/" + SESSION_ID + "/questions/" +
+      QUESTIONS[number - 1].id + "/code";
+  }
+
+  function showSavedStatus(number) {
+    const state = stateFor(number);
+    const time = state && state.savedAt ? formatSavedTime(state.savedAt) : "";
+    if (time) setAutosaveStatus("Saved " + time, "saved");
+    else setAutosaveStatus("Auto-save on");
+  }
+
+  async function saveCode(number) {
+    if (!SESSION_ID || savingNumbers.has(number)) return false;
+    const state = stateFor(number);
+    // A submitted answer is final (US-18); there is no draft left to auto-save.
+    if (!state || state.status === "submitted") return true;
+    const source = state.code;
+    if (lastSaved[number] === source) return true;
+
+    savingNumbers.add(number);
+    setAutosaveStatus("Saving…", "muted");
+    try {
+      const response = await fetch(saveUrl(number), {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ code: source })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 409) {
+        stopAutosave();
+        setAutosaveStatus("Auto-save stopped — time is up.", "warn");
+        return false;
+      }
+      if (!response.ok) {
+        throw new Error(data.message || "The code could not be saved.");
+      }
+      lastSaved[number] = source;
+      state.savedAt = data.saved_at || state.savedAt;
+      if (number === currentQuestion) {
+        const time = formatSavedTime(data.saved_at);
+        setAutosaveStatus(time ? "Saved " + time : "Saved", "saved");
+      }
+      return true;
+    } catch (error) {
+      if (number === currentQuestion) setAutosaveStatus("Not saved — retrying", "warn");
+      return false;
+    } finally {
+      savingNumbers.delete(number);
+    }
+  }
+
+  function startAutosave() {
+    if (!SESSION_ID || autosaveTimer) return;
+    autosaveTimer = setInterval(() => { saveCode(currentQuestion); }, AUTOSAVE_INTERVAL_MS);
+  }
+
+  function stopAutosave() {
+    if (!autosaveTimer) return;
+    clearInterval(autosaveTimer);
+    autosaveTimer = null;
+  }
+
+  function saveBeforeLeaving() {
+    if (!sessionReady) return;
+    saveCurrentQuestion();
+    const state = currentState();
+    if (!state || state.status === "submitted") return;
+    if (lastSaved[currentQuestion] === state.code) return;
+    // keepalive lets the request finish while the page is going away.
+    fetch(saveUrl(currentQuestion), {
+      method: "PUT",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken()
+      },
+      body: JSON.stringify({ code: state.code })
+    }).catch(() => {});
+  }
+
   function sessionQuestionFromApi(summary, detail) {
     const samples = (detail.sample_tests || []).map((test, index) => ({
       title: "Sample " + (index + 1),
@@ -484,6 +605,8 @@
       constraints: [],
       samples: samples,
       hiddenTestCount: Number(detail.hidden_test_count) || 0,
+      savedCode: typeof detail.saved_code === "string" ? detail.saved_code : null,
+      savedAt: detail.saved_at || null,
       status: summary.status || "not_started"
     };
   }
@@ -503,11 +626,14 @@
     QUESTIONS = loaded;
     indexQuestionState();
     currentQuestion = 1;
-    code.value = currentState().code;
+    editor.open(currentQuestion, currentState().code);
 
     const title = workspaceRoot.dataset.examTitle;
     if (title && $("examTitle")) $("examTitle").textContent = title;
 
+    sessionReady = true;
+    showSavedStatus(currentQuestion);
+    startAutosave();
     startSessionTimer();
   }
 
@@ -627,7 +753,7 @@
   // questions never throws work away. The timer is never touched here.
   function saveCurrentQuestion() {
     const state = currentState();
-    state.code = code.value;
+    state.code = editor.getValue();
     state.stdinLines = stdinLines.slice();
     state.consoleLog = consoleLog.slice();
   }
@@ -676,7 +802,9 @@
   function selectQuestion(number) {
     if (!questionState[number] || number === currentQuestion) return;
 
+    const leaving = currentQuestion;
     saveCurrentQuestion();
+    if (sessionReady) saveCode(leaving);
     currentQuestion = number;
     const state = currentState();
 
@@ -687,11 +815,12 @@
       syncQuestionFilterControls();
     }
 
-    code.value = state.code;
+    // The editor keeps one model per question, so the starter code is only used the
+    // first time a question is opened; after that the student's own text comes back.
+    editor.open(number, state.code);
     stdinLines = state.stdinLines.slice();
     consoleLog = state.consoleLog.slice();
 
-    updateGutter();
     updateQueuedInput();
     renderConsole();
     resetResultsPanel("Switch tabs or press Run code to run Q" + number + ".");
@@ -699,7 +828,8 @@
     renderProblem();
     renderSubmissionFacts();
     activateTab("results");
-    code.focus();
+    if (sessionReady) showSavedStatus(number);
+    editor.focus();
   }
 
   function renderQuestionSidebar() {
@@ -851,7 +981,7 @@
   let running = false;
 
   async function onRunCode() {
-    const source = code.value;
+    const source = editor.getValue();
     if (!source.trim()) {
       showToast("Write some code first.", "error");
       return;
@@ -903,16 +1033,22 @@
     state.consoleLog = [];
     if (state.status !== "submitted") state.status = "not_started";
 
-    code.value = state.code;
+    // setValue keeps the reset undoable: Ctrl+Z brings the student's code back.
+    applyingProgrammaticChange = true;
+    try {
+      editor.setValue(state.code);
+    } finally {
+      applyingProgrammaticChange = false;
+    }
     stdinLines = [];
     consoleLog = [];
     updateQueuedInput();
-    updateGutter();
     renderConsole();
     resetResultsPanel("Code reset. Write your solution and press Run code.");
     renderQuestionSidebar();
     renderSubmissionFacts();
-    code.focus();
+    if (sessionReady) saveCode(currentQuestion);
+    editor.focus();
   }
 
   // ── Console input (stdin) ────────────────────────────────────────────────
@@ -941,41 +1077,137 @@
   }
 
   // ── Event: Submit solution ────────────────────────────────────────────────
-  function onSubmitSolution() {
-    if (!code.value.trim()) {
+  async function onSubmitSolution() {
+    const source = editor.getValue();
+    if (!source.trim()) {
       showToast("Write some code before submitting.", "error");
       return;
     }
-    const state = currentState();
-    state.code = code.value;
-    state.attempts += 1;
-    state.status = "submitted";
+    const question = currentQuestionData();
+    if (!SESSION_ID || !question.id) {
+      showToast("Open your exam from the dashboard so this answer can be saved.", "error");
+      return;
+    }
+    saveCurrentQuestion();
+
+    const button = $("submitSolution");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/sessions/" + SESSION_ID + "/answers", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ question_id: question.id, code: source })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "That answer could not be saved.");
+
+      const state = currentState();
+      state.attempts += 1;
+      state.status = "submitted";
+      renderQuestionSidebar();
+      renderSubmissionFacts();
+      // Full grading is queued and handled by the background worker (US-20).
+      const submittedNumber = currentQuestion;
+      const remaining = unansweredQuestions();
+      if (remaining.length) {
+        showToast("Q" + submittedNumber + " submitted. " + remaining.length
+          + " still open — opening Q" + remaining[0].number + ".", "success");
+        selectQuestion(remaining[0].number);
+      } else {
+        showToast("Q" + submittedNumber
+          + " submitted. Every question is done — use Submit Exam to finish.", "success");
+      }
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  // ── Event: Submit exam (US-18) ────────────────────────────────────────────
+  function unansweredQuestions() {
+    return QUESTIONS.filter((question) => stateFor(question.number).status !== "submitted");
+  }
+
+  function lockWorkspace() {
+    editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
+    ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
+      const button = $(id);
+      if (button) button.disabled = true;
+    });
+    QUESTIONS.forEach((question) => {
+      questionState[question.number].status = "submitted";
+    });
     renderQuestionSidebar();
     renderSubmissionFacts();
-    // Full grading is queued and handled by the background worker (US-20).
-    showToast("Submission saved for Q" + currentQuestion + ". It will be graded when you submit the exam.",
-      "success");
   }
 
-  // ── Editor conveniences ───────────────────────────────────────────────────
-  function insertTab(event) {
-    if (event.key !== "Tab") return;
-    event.preventDefault();
-    const start = code.selectionStart;
-    const end = code.selectionEnd;
-    code.value = code.value.slice(0, start) + "    " + code.value.slice(end);
-    code.selectionStart = code.selectionEnd = start + 4;
-  }
+  async function onSubmitExam() {
+    if (!SESSION_ID) {
+      showToast("Open your exam from the dashboard so it can be submitted.", "error");
+      return;
+    }
+    if (!QUESTIONS.some((question) => question.id)) {
+      showToast("This exam has no questions to submit.", "error");
+      return;
+    }
+    saveCurrentQuestion();
 
-  function updateGutter() {
-    const gutter = $("gutter");
-    if (!gutter) return;
-    const lines = code.value.split("\n").length;
-    gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join("\n");
+    // US-18: every question must be submitted on its own before the exam can be ended.
+    const pending = unansweredQuestions();
+    if (pending.length) {
+      const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
+        + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
+      showToast("Submit each question before ending the exam. Still open: " + listed
+        + ".", "error");
+      selectQuestion(pending[0].number);
+      return;
+    }
+    if (!window.confirm("Submit the exam now? You cannot reopen it after submitting.")) return;
+
+    const button = $("submitExam");
+    if (button) button.disabled = true;
+    try {
+      const answers = QUESTIONS
+        .filter((question) => question.id)
+        .map((question) => ({ question_id: question.id, code: stateFor(question.number).code }));
+      const response = await fetch("/api/sessions/" + SESSION_ID + "/submit", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ answers: answers })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "The exam could not be submitted.");
+
+      lockWorkspace();
+      showToast("Exam submitted. Your answers were saved.", "success");
+      setTimeout(() => { location.href = "/student/dashboard"; }, 1500);
+    } catch (error) {
+      if (button) button.disabled = false;
+      showToast(error.message, "error");
+    }
   }
 
   // ── Wire up events ────────────────────────────────────────────────────────
   document.addEventListener("DOMContentLoaded", async () => {
+    // US-14: create the locked-down editor first; everything below uses it.
+    // If Monaco cannot load (CDN blocked or slow), this returns the plain textarea instead.
+    editor = await CodeExamEditor.create({ host: $("editor"), fallback: code, mode: "exam" });
+    window.__examEditor = editor;   // for the US-14 console check (guide 6.3)
+    if (editor.kind === "textarea") {
+      showToast("Simple editor in use (syntax colours unavailable).", "error");
+    }
+
     if (SESSION_ID) {
       try {
         await bootSession();
@@ -984,8 +1216,7 @@
       }
     }
 
-    code.value = currentState().code;
-    updateGutter();
+    editor.open(currentQuestion, currentState().code);
     updateQueuedInput();
     renderConsole();
     resetResultsPanel("Write your solution and press Run code to run Q1.");
@@ -1037,6 +1268,7 @@
     const runTestsBtn = $("runTests");
     const resetBtn = $("resetCode");
     const submitBtn = $("submitSolution");
+    const submitExamBtn = $("submitExam");
     const resultsTab = $("resultsTab");
     const consoleTab = $("consoleTab");
 
@@ -1044,6 +1276,7 @@
     if (runTestsBtn) runTestsBtn.addEventListener("click", onRunCode);
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
     if (submitBtn) submitBtn.addEventListener("click", onSubmitSolution);
+    if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
 
     if (resultsTab) resultsTab.addEventListener("click", () => activateTab("results"));
     if (consoleTab) {
@@ -1068,12 +1301,16 @@
       });
     }
 
-    code.addEventListener("keydown", insertTab);
-    code.addEventListener("input", () => {
-      updateGutter();
-      currentState().code = code.value;
+    editor.onChange((text) => {
+      if (applyingProgrammaticChange) return;
+      currentState().code = text;
       markInProgress();
+      if (sessionReady && lastSaved[currentQuestion] !== text) {
+        setAutosaveStatus("Unsaved changes", "muted");
+      }
     });
+    // Inside Monaco, Ctrl/Cmd+Enter would insert a line, so the editor handles it itself.
+    editor.addShortcut("run", onRunCode);
 
     const questionList = $("questionList");
     if (questionList) {
@@ -1090,12 +1327,17 @@
       });
     });
 
-    // Cmd/Ctrl + Enter runs the code.
+    // Cmd/Ctrl + Enter runs the code when focus is outside the editor. If the editor
+    // already handled the key it is marked defaultPrevented, so it never runs twice.
     document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         onRunCode();
       }
     });
+
+    // US-16: a crash or reload should not lose the last few keystrokes.
+    window.addEventListener("pagehide", saveBeforeLeaving);
   });
 })();
