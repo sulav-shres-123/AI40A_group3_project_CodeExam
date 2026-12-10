@@ -219,11 +219,11 @@
       </div>
 
       <div class="editor-body">
-        <!-- US-14: Monaco mounts here. Hidden until the page is switched over to it (day 4). -->
-        <div id="editor" class="monaco-host" role="presentation" hidden></div>
-        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <!-- US-14: Monaco mounts here. The textarea is only shown if Monaco fails to load. -->
+        <div id="editor" class="monaco-host" role="presentation"></div>
         <textarea id="code" class="code-input" spellcheck="false" autocomplete="off"
-                  autocapitalize="off" wrap="off" aria-label="Solution code"></textarea>
+                  autocorrect="off" autocapitalize="off" wrap="off"
+                  aria-label="Solution code" hidden></textarea>
       </div>
 
       <div class="console" id="console">

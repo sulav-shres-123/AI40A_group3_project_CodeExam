@@ -1,19 +1,17 @@
 """URLs for login and logout → AuthController methods."""
-from flask import Blueprint
-
-from app.auth import login_required
 from app.controllers.auth_controller import AuthController
+from app.routes.base_routes import BaseRoutes
 
 
-class AuthRoutes:
-    def __init__(self):
-        self.bp = Blueprint("auth", __name__)
-        self.controller = AuthController()
+class AuthRoutes(BaseRoutes):
+    NAME = "auth"
+    CONTROLLER = AuthController
 
     def register(self):
-        self.bp.add_url_rule("/login", "login", self.controller.login, methods=["GET", "POST"])
-        self.bp.add_url_rule("/logout", "logout", login_required(self.controller.logout), methods=["POST"])
-        self.bp.add_url_rule("/account/password", "change_password",
-                             login_required(self.controller.change_password), methods=["GET", "POST"])
+        c = self.controller
+        self.add("/login", "login", c.login, methods=["GET", "POST"])
+        self.add("/logout", "logout", c.logout, login=True, methods=["POST"])
+        self.add("/account/password", "change_password", c.change_password, login=True,
+                 methods=["GET", "POST"])
         # There is deliberately no /register: only admins create accounts (changed 1 Dec).
         return self.bp

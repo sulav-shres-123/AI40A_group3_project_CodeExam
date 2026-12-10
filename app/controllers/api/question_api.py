@@ -1,39 +1,17 @@
 """JSON endpoints for questions (US-04 add, edit and delete questions).
 
 Questions always belong to an exam, and only the teacher who owns that exam may
-change them.
+change them. The ownership checks (owned_exam, owned_question) come from
+ExamContentController; replies come from BaseController.
 """
-from flask import g, jsonify, request
-
-from app.controllers.api.helpers import error, parse_number
-from app.models.exam import Exam
+from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.helpers import parse_number
 from app.models.question import Question
 
 MAX_TITLE = 255
 DEFAULT_POINTS = 10
 DEFAULT_CPU_LIMIT = 1.0          # seconds
 DEFAULT_MEMORY_LIMIT = 262144    # KiB (256 MiB)
-
-
-def _owned_exam(exam_id):
-    exam = Exam.find_by_id(exam_id)
-    if exam is None:
-        return None, error("Exam not found.", status=404)
-    if not exam.is_owned_by(g.user):
-        return None, error("You do not have access to this exam.", status=403)
-    return exam, None
-
-
-def _owned_question(question_id):
-    question = Question.find_by_id(question_id)
-    if question is None:
-        return None, error("Question not found.", status=404)
-    exam = Exam.find_by_id(question.exam_id) if question.exam_id else None
-    if exam is None:
-        return None, error("Exam not found.", status=404)
-    if not exam.is_owned_by(g.user):
-        return None, error("You do not have access to this question.", status=403)
-    return question, None
 
 
 def _positive(value, field, *, integer=False, maximum=None):
@@ -97,22 +75,22 @@ def _read_question_fields(data, *, partial=False):
     return values, errors
 
 
-class QuestionApiController:
+class QuestionApiController(ExamContentController):
     def create(self, exam_id):
-        exam, failure = _owned_exam(exam_id)
+        exam, failure = self.owned_exam(exam_id)
         if failure:
             return failure
 
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return error("Send a JSON object.")
+        data, failure = self.json_body()
+        if failure:
+            return failure
         values, errors = _read_question_fields(data)
         if errors:
-            return error("Please fix the highlighted fields.", fields=errors)
+            return self.invalid(errors)
 
         question = Question.create(
             exam_id=exam.id,
-            author_id=g.user.id,
+            author_id=self.current_user.id,
             title=values["title"],
             statement=values["statement"],
             starter_code=values.get("starter_code", ""),
@@ -121,30 +99,27 @@ class QuestionApiController:
             memory_limit=values["memory_limit"],
             position=values.get("position"),
         )
-        response = jsonify(question.to_dict())
-        response.status_code = 201
-        return response
+        return self.created(question.to_dict())
 
     def update(self, question_id):
-        question, failure = _owned_question(question_id)
+        question, failure = self.owned_question(question_id)
         if failure:
             return failure
 
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return error("Send a JSON object.")
+        data, failure = self.json_body()
+        if failure:
+            return failure
         values, errors = _read_question_fields(data, partial=True)
         if errors:
-            return error("Please fix the highlighted fields.", fields=errors)
+            return self.invalid(errors)
         if not values:
-            return error("Send at least one field to change.")
+            return self.error("Send at least one field to change.")
 
-        updated = question.update(**values)
-        return jsonify(updated.to_dict())
+        return self.ok(question.update(**values).to_dict())
 
     def delete(self, question_id):
-        question, failure = _owned_question(question_id)
+        question, failure = self.owned_question(question_id)
         if failure:
             return failure
         Question.delete(question.id)
-        return "", 204
+        return self.no_content()

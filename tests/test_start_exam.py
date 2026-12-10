@@ -504,8 +504,7 @@ def test_dashboard_hides_draft_closed_expired_and_other_class_exams(
                               closes_at=CLOSES, status="published")
         class_b = SchoolClass.create("CS200", "Z", teacher)
         db = get_db()
-        class_a_id = db.fetch_one(
-            "SELECT id FROM school_classes WHERE code = 'CS200' AND section = 'A'")["id"]
+        class_a_id = SchoolClass.find_by_name_section("CS200", "A").id
         with db.transaction():
             db.execute("INSERT INTO exam_classes (exam_id, class_id) VALUES (%s, %s)",
                        (expired.id, class_a_id))

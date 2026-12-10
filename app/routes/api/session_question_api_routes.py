@@ -1,19 +1,19 @@
 """JSON routes for the questions in a student's exam session (US-13). Students only."""
-from flask import Blueprint
-
-from app.auth import role_required
 from app.controllers.api.session_question_api import SessionQuestionApiController
+from app.routes.base_routes import BaseRoutes
+
+STUDENTS = ("student",)
 
 
-class SessionQuestionApiRoutes:
-    def __init__(self):
-        self.bp = Blueprint("session_question_api", __name__, url_prefix="/api")
-        self.controller = SessionQuestionApiController()
+class SessionQuestionApiRoutes(BaseRoutes):
+    NAME = "session_question_api"
+    URL_PREFIX = "/api"
+    CONTROLLER = SessionQuestionApiController
 
     def register(self):
-        only_students = role_required("student")
-        self.bp.add_url_rule("/sessions/<int:session_id>/questions", "list_questions",
-                             only_students(self.controller.list_questions))
-        self.bp.add_url_rule("/sessions/<int:session_id>/questions/<int:question_id>",
-                             "get_question", only_students(self.controller.get_question))
+        c = self.controller
+        self.add("/sessions/<int:session_id>/questions", "list_questions", c.list_questions,
+                 roles=STUDENTS)
+        self.add("/sessions/<int:session_id>/questions/<int:question_id>", "get_question",
+                 c.get_question, roles=STUDENTS)
         return self.bp

@@ -2,37 +2,15 @@
 
 Only the teacher who owns the question may author its tests. Student-facing
 responses must use TestCase.visible_for_question() so hidden rows never leak.
+The ownership checks (owned_question, owned_test) come from ExamContentController;
+replies come from BaseController.
 """
-from flask import g, jsonify, request
-
-from app.controllers.api.helpers import error, parse_number
-from app.models.exam import Exam
-from app.models.question import Question
+from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.helpers import parse_number
 from app.models.test_case import TestCase
 
 MAX_WEIGHT = 1000
-
-
-def _owned_question(question_id):
-    question = Question.find_by_id(question_id)
-    if question is None:
-        return None, error("Question not found.", status=404)
-    exam = Exam.find_by_id(question.exam_id) if question.exam_id else None
-    if exam is None:
-        return None, error("Exam not found.", status=404)
-    if not exam.is_owned_by(g.user):
-        return None, error("You do not have access to this question.", status=403)
-    return question, None
-
-
-def _owned_test(test_id):
-    test = TestCase.find_by_id(test_id)
-    if test is None:
-        return None, error("Test case not found.", status=404)
-    question, failure = _owned_question(test.question_id)
-    if failure:
-        return None, failure
-    return test, None
+NEEDS_INPUT_OR_OUTPUT = "A test case needs an input or an expected output."
 
 
 def _boolean(value, field):
@@ -84,21 +62,21 @@ def _read_fields(data, *, partial=False):
     return values, errors
 
 
-class TestCaseApiController:
+class TestCaseApiController(ExamContentController):
     def create(self, question_id):
-        question, failure = _owned_question(question_id)
+        question, failure = self.owned_question(question_id)
         if failure:
             return failure
 
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return error("Send a JSON object.")
+        data, failure = self.json_body()
+        if failure:
+            return failure
         values, errors = _read_fields(data)
         if not errors and not values.get("stdin", "").strip() \
                 and not values.get("expected_stdout", "").strip():
-            errors["stdin"] = "A test case needs an input or an expected output."
+            errors["stdin"] = NEEDS_INPUT_OR_OUTPUT
         if errors:
-            return error("Please fix the highlighted fields.", fields=errors)
+            return self.invalid(errors)
 
         test = TestCase.create(
             question_id=question.id,
@@ -108,42 +86,38 @@ class TestCaseApiController:
             weight=values["weight"],
             position=values.get("position"),
         )
-        response = jsonify(test.to_dict())
-        response.status_code = 201
-        return response
+        return self.created(test.to_dict())
 
     def update(self, test_id):
-        test, failure = _owned_test(test_id)
+        test, failure = self.owned_test(test_id)
         if failure:
             return failure
 
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return error("Send a JSON object.")
+        data, failure = self.json_body()
+        if failure:
+            return failure
         values, errors = _read_fields(data, partial=True)
         if errors:
-            return error("Please fix the highlighted fields.", fields=errors)
+            return self.invalid(errors)
         if not values:
-            return error("Send at least one field to change.")
+            return self.error("Send at least one field to change.")
 
         stdin = values.get("stdin", test.stdin)
         expected = values.get("expected_stdout", test.expected_stdout)
         if not stdin.strip() and not expected.strip():
-            return error("A test case needs an input or an expected output.",
-                         fields={"stdin": "A test case needs an input or an expected output."})
+            return self.error(NEEDS_INPUT_OR_OUTPUT, fields={"stdin": NEEDS_INPUT_OR_OUTPUT})
 
-        updated = test.update(**values)
-        return jsonify(updated.to_dict())
+        return self.ok(test.update(**values).to_dict())
 
     def delete(self, test_id):
-        test, failure = _owned_test(test_id)
+        test, failure = self.owned_test(test_id)
         if failure:
             return failure
         TestCase.delete(test.id)
-        return "", 204
+        return self.no_content()
 
     def list(self, question_id):
-        question, failure = _owned_question(question_id)
+        question, failure = self.owned_question(question_id)
         if failure:
             return failure
-        return jsonify([test.to_dict() for test in TestCase.all_for_question(question.id)])
+        return self.ok([test.to_dict() for test in TestCase.all_for_question(question.id)])

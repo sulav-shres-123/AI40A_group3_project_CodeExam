@@ -3,11 +3,9 @@
 There is no public sign-up: only admins create accounts (changed 1 Dec). An account made by an
 admin starts with a temporary password that the user must replace at first login (US-11).
 """
-from flask import flash, g, redirect, request, session, url_for
+from flask import redirect, request, session
 
 from app.controllers.base_controller import BaseController
-from app.database import get_db
-from app.models.audit_log import AuditLog
 from app.models.user import User
 
 GENERIC_LOGIN_ERROR = "Wrong email or password."
@@ -19,8 +17,8 @@ class AuthController(BaseController):
         if request.method == "GET":
             return self.render("auth/login.html")
 
-        email = request.form.get("email", "")
-        password = request.form.get("password", "")
+        email = self.form_value("email")
+        password = self.form_value("password")
         user = User.find_by_email(email) if email else None
         if user is None or not user.active or not user.check_password(password):
             # Same message for every failure, so nobody can tell which emails exist (US-01)
@@ -31,23 +29,23 @@ class AuthController(BaseController):
 
         next_url = request.args.get("next", "")
         if not next_url.startswith("/") or next_url.startswith("//"):   # only our own pages
-            next_url = url_for("main.home")
+            return self.redirect_to("main.home")
         return redirect(next_url)
 
     def logout(self):                         # POST only, so another site can't log people out
         session.clear()
-        return redirect(url_for("auth.login"))
+        return self.redirect_to("auth.login")
 
     def change_password(self):
         """Set your own password. Required after signing in with a temporary one (US-11)."""
-        user = g.user
+        user = self.current_user
         if request.method == "GET":
             return self.render("auth/change_password.html", errors={},
                                forced=user.must_change_password)
 
-        current = request.form.get("current_password", "")
-        new = request.form.get("new_password", "")
-        confirm = request.form.get("confirm_password", "")
+        current = self.form_value("current_password")
+        new = self.form_value("new_password")
+        confirm = self.form_value("confirm_password")
 
         errors = {}
         if not user.check_password(current):
@@ -63,8 +61,8 @@ class AuthController(BaseController):
             return self.render("auth/change_password.html", errors=errors,
                                forced=user.must_change_password), 400
 
-        with get_db().transaction():
+        with self.transaction():
             user.set_password(new)
-            AuditLog.write(user.id, "user.password_changed", "user", user.id)
-        flash("Your new password is saved.", "success")
-        return redirect(url_for("main.home"))
+            self.audit("user.password_changed", "user", user.id)
+        self.flash_message("Your new password is saved.")
+        return self.redirect_to("main.home")

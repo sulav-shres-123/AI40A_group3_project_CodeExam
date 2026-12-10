@@ -1,8 +1,6 @@
 """Student pages, and the small JSON endpoint the student dashboard reads."""
 from datetime import timedelta
 
-from flask import g, jsonify, redirect, url_for
-
 from app.controllers.base_controller import BaseController
 
 
@@ -37,10 +35,10 @@ class StudentController(BaseController):
         from app.services.sessions import SessionRefused, require_active_session, seconds_left
 
         try:
-            session = require_active_session(session_id, g.user.id)
+            session = require_active_session(session_id, self.current_user.id)
         except SessionRefused:
             # Ended, expired or not mine: the dashboard is the safe place to go.
-            return redirect(url_for("student.dashboard"))
+            return self.redirect_to("student.dashboard")
 
         exam = Exam.find_by_id(session.exam_id)
         return self.render(
@@ -58,11 +56,12 @@ class StudentController(BaseController):
         from app.models.exam_session import ExamSession
         from app.services.exam_access import check_student_access
 
-        exam = check_student_access(Exam.find_by_id(exam_id), g.user.id)
-        session = ExamSession.find_for(exam.id, g.user.id)
+        student_id = self.current_user.id
+        exam = check_student_access(Exam.find_by_id(exam_id), student_id)
+        session = ExamSession.find_for(exam.id, student_id)
         return self.render("student/exam_instructions.html", exam_id=exam.id,
                            session_id=session.id if session else None,
-                           info=instructions_for(exam, g.user.id))
+                           info=instructions_for(exam, student_id))
 
     def overview(self):
         # Shape expected by static/js/student_dashboard.js. Exams come from
@@ -72,17 +71,18 @@ class StudentController(BaseController):
         from app.services import clock
         from app.services.sessions import exam_state
 
+        student = self.current_user
         now = clock.now()
         upcoming = []
-        for exam in Exam.list_published_for_student(g.user.id):
-            session = ExamSession.find_for(exam.id, g.user.id)
+        for exam in Exam.list_published_for_student(student.id):
+            session = ExamSession.find_for(exam.id, student.id)
             state = exam_state(exam, session, now)
             if state in ("upcoming", "open", "in_progress"):
                 upcoming.append({"code": exam.title,
                                  "label": _overview_label(exam.opens_at, state, now)})
-        return jsonify(
-            student={"name": g.user.name},
-            courses=[],
-            upcomingExams=upcoming,
-            practice={"solved": 0, "total": 0},
-        )
+        return self.ok({
+            "student": {"name": student.name},
+            "courses": [],
+            "upcomingExams": upcoming,
+            "practice": {"solved": 0, "total": 0},
+        })

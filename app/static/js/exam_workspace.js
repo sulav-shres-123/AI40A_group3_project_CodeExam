@@ -1,6 +1,8 @@
 // US-21 code box: students write Python in the browser and it runs in the Judge0 sandbox.
 // The "Run code" button POSTs to /api/student/run, which calls Judge0 and returns one result.
 // Nothing runs in the browser here; all execution happens server-side in Judge0.
+// US-14: code is typed in the locked-down editor from editor.js. Use the `editor` API
+// (open, getValue, setValue, onChange, setReadOnly, focus) instead of `code.value`.
 (function () {
   "use strict";
 
@@ -10,7 +12,11 @@
   const SESSION_SECONDS = workspaceRoot && workspaceRoot.dataset.secondsLeft !== ""
     ? Number(workspaceRoot.dataset.secondsLeft)
     : null;
-  const code = $("code");
+  const code = $("code");       // fallback textarea, only shown if Monaco fails to load
+  let editor = null;            // US-14: set in DOMContentLoaded by CodeExamEditor.create
+  // True while the page itself changes the editor text (e.g. Reset), so that change
+  // is not treated as the student typing.
+  let applyingProgrammaticChange = false;
   const stdinLine = $("stdinLine");
   const stdinQueued = $("stdinQueued");
   const consoleBody = $("consoleBody");
@@ -503,7 +509,7 @@
     QUESTIONS = loaded;
     indexQuestionState();
     currentQuestion = 1;
-    code.value = currentState().code;
+    editor.open(currentQuestion, currentState().code);
 
     const title = workspaceRoot.dataset.examTitle;
     if (title && $("examTitle")) $("examTitle").textContent = title;
@@ -627,7 +633,7 @@
   // questions never throws work away. The timer is never touched here.
   function saveCurrentQuestion() {
     const state = currentState();
-    state.code = code.value;
+    state.code = editor.getValue();
     state.stdinLines = stdinLines.slice();
     state.consoleLog = consoleLog.slice();
   }
@@ -687,11 +693,12 @@
       syncQuestionFilterControls();
     }
 
-    code.value = state.code;
+    // The editor keeps one model per question, so the starter code is only used the
+    // first time a question is opened; after that the student's own text comes back.
+    editor.open(number, state.code);
     stdinLines = state.stdinLines.slice();
     consoleLog = state.consoleLog.slice();
 
-    updateGutter();
     updateQueuedInput();
     renderConsole();
     resetResultsPanel("Switch tabs or press Run code to run Q" + number + ".");
@@ -699,7 +706,7 @@
     renderProblem();
     renderSubmissionFacts();
     activateTab("results");
-    code.focus();
+    editor.focus();
   }
 
   function renderQuestionSidebar() {
@@ -851,7 +858,7 @@
   let running = false;
 
   async function onRunCode() {
-    const source = code.value;
+    const source = editor.getValue();
     if (!source.trim()) {
       showToast("Write some code first.", "error");
       return;
@@ -903,16 +910,21 @@
     state.consoleLog = [];
     if (state.status !== "submitted") state.status = "not_started";
 
-    code.value = state.code;
+    // setValue keeps the reset undoable: Ctrl+Z brings the student's code back.
+    applyingProgrammaticChange = true;
+    try {
+      editor.setValue(state.code);
+    } finally {
+      applyingProgrammaticChange = false;
+    }
     stdinLines = [];
     consoleLog = [];
     updateQueuedInput();
-    updateGutter();
     renderConsole();
     resetResultsPanel("Code reset. Write your solution and press Run code.");
     renderQuestionSidebar();
     renderSubmissionFacts();
-    code.focus();
+    editor.focus();
   }
 
   // ── Console input (stdin) ────────────────────────────────────────────────
@@ -942,12 +954,13 @@
 
   // ── Event: Submit solution ────────────────────────────────────────────────
   function onSubmitSolution() {
-    if (!code.value.trim()) {
+    const source = editor.getValue();
+    if (!source.trim()) {
       showToast("Write some code before submitting.", "error");
       return;
     }
     const state = currentState();
-    state.code = code.value;
+    state.code = source;
     state.attempts += 1;
     state.status = "submitted";
     renderQuestionSidebar();
@@ -957,25 +970,16 @@
       "success");
   }
 
-  // ── Editor conveniences ───────────────────────────────────────────────────
-  function insertTab(event) {
-    if (event.key !== "Tab") return;
-    event.preventDefault();
-    const start = code.selectionStart;
-    const end = code.selectionEnd;
-    code.value = code.value.slice(0, start) + "    " + code.value.slice(end);
-    code.selectionStart = code.selectionEnd = start + 4;
-  }
-
-  function updateGutter() {
-    const gutter = $("gutter");
-    if (!gutter) return;
-    const lines = code.value.split("\n").length;
-    gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join("\n");
-  }
-
   // ── Wire up events ────────────────────────────────────────────────────────
   document.addEventListener("DOMContentLoaded", async () => {
+    // US-14: create the locked-down editor first; everything below uses it.
+    // If Monaco cannot load (CDN blocked or slow), this returns the plain textarea instead.
+    editor = await CodeExamEditor.create({ host: $("editor"), fallback: code, mode: "exam" });
+    window.__examEditor = editor;   // for the US-14 console check (guide 6.3)
+    if (editor.kind === "textarea") {
+      showToast("Simple editor in use (syntax colours unavailable).", "error");
+    }
+
     if (SESSION_ID) {
       try {
         await bootSession();
@@ -984,8 +988,7 @@
       }
     }
 
-    code.value = currentState().code;
-    updateGutter();
+    editor.open(currentQuestion, currentState().code);
     updateQueuedInput();
     renderConsole();
     resetResultsPanel("Write your solution and press Run code to run Q1.");
@@ -1068,12 +1071,13 @@
       });
     }
 
-    code.addEventListener("keydown", insertTab);
-    code.addEventListener("input", () => {
-      updateGutter();
-      currentState().code = code.value;
+    editor.onChange((text) => {
+      if (applyingProgrammaticChange) return;
+      currentState().code = text;
       markInProgress();
     });
+    // Inside Monaco, Ctrl/Cmd+Enter would insert a line, so the editor handles it itself.
+    editor.addShortcut("run", onRunCode);
 
     const questionList = $("questionList");
     if (questionList) {
@@ -1090,8 +1094,10 @@
       });
     });
 
-    // Cmd/Ctrl + Enter runs the code.
+    // Cmd/Ctrl + Enter runs the code when focus is outside the editor. If the editor
+    // already handled the key it is marked defaultPrevented, so it never runs twice.
     document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         onRunCode();
