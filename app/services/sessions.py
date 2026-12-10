@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pymysql
 
+from app.models.code_snapshot import CodeSnapshot
 from app.models.exam_session import ExamSession
 from app.services import clock
 
@@ -127,11 +128,13 @@ def require_active_session(session_id, student_id):
 def question_status(session, question):
     """Where the student is with this question, for the exam sidebar (US-13).
 
-    A submission in this session means "submitted"; saved code without a submission is
-    US-16's "in_progress" (not built yet).
+    A submission in this session means "submitted" (US-18). Saved code without a
+    submission is US-16's "in_progress".
     """
     from app.models.submission import Submission
 
     if Submission.exists_for(session.id, question.id):
         return "submitted"
+    if CodeSnapshot.exists_for(session.id, question.id):
+        return "in_progress"
     return "not_started"

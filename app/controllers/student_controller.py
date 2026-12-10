@@ -28,7 +28,9 @@ class StudentController(BaseController):
         """The exam workspace page (US-13), the student's landing page after login.
 
         With a running session it opens that session's exam; without one it still renders
-        the workspace, so the page is reachable at this URL every time.
+        the workspace, so the page is reachable at this URL every time. Auto-save (US-16)
+        only runs when the page is opened for a real session, so a session-less visit
+        never edits anything.
         """
         from app.models.exam_session import ExamSession
         from app.services import clock

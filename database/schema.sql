@@ -136,3 +136,16 @@ CREATE TABLE submissions (
     CONSTRAINT ck_submissions_status CHECK (status IN ('queued', 'running', 'graded')),
     INDEX idx_submissions_session_question (session_id, question_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Append-only auto-save history (US-16). Every save is a new row, never an update, so a
+-- student's earlier work can be recovered. saved_at comes from the server clock.
+CREATE TABLE code_snapshots (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    session_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    code        MEDIUMTEXT NOT NULL,
+    saved_at    DATETIME NOT NULL,
+    CONSTRAINT fk_cs_session FOREIGN KEY (session_id) REFERENCES exam_sessions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cs_question FOREIGN KEY (question_id) REFERENCES questions (id) ON DELETE CASCADE,
+    INDEX idx_cs_lookup (session_id, question_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
