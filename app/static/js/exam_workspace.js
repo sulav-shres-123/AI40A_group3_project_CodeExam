@@ -953,21 +953,125 @@
   }
 
   // ── Event: Submit solution ────────────────────────────────────────────────
-  function onSubmitSolution() {
+  async function onSubmitSolution() {
     const source = editor.getValue();
     if (!source.trim()) {
       showToast("Write some code before submitting.", "error");
       return;
     }
-    const state = currentState();
-    state.code = source;
-    state.attempts += 1;
-    state.status = "submitted";
+    const question = currentQuestionData();
+    if (!SESSION_ID || !question.id) {
+      showToast("Open your exam from the dashboard so this answer can be saved.", "error");
+      return;
+    }
+    saveCurrentQuestion();
+
+    const button = $("submitSolution");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/sessions/" + SESSION_ID + "/answers", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ question_id: question.id, code: source })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "That answer could not be saved.");
+
+      const state = currentState();
+      state.attempts += 1;
+      state.status = "submitted";
+      renderQuestionSidebar();
+      renderSubmissionFacts();
+      // Full grading is queued and handled by the background worker (US-20).
+      const submittedNumber = currentQuestion;
+      const remaining = unansweredQuestions();
+      if (remaining.length) {
+        showToast("Q" + submittedNumber + " submitted. " + remaining.length
+          + " still open — opening Q" + remaining[0].number + ".", "success");
+        selectQuestion(remaining[0].number);
+      } else {
+        showToast("Q" + submittedNumber
+          + " submitted. Every question is done — use Submit Exam to finish.", "success");
+      }
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  // ── Event: Submit exam (US-18) ────────────────────────────────────────────
+  function unansweredQuestions() {
+    return QUESTIONS.filter((question) => stateFor(question.number).status !== "submitted");
+  }
+
+  function lockWorkspace() {
+    editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
+    ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
+      const button = $(id);
+      if (button) button.disabled = true;
+    });
+    QUESTIONS.forEach((question) => {
+      questionState[question.number].status = "submitted";
+    });
     renderQuestionSidebar();
     renderSubmissionFacts();
-    // Full grading is queued and handled by the background worker (US-20).
-    showToast("Submission saved for Q" + currentQuestion + ". It will be graded when you submit the exam.",
-      "success");
+  }
+
+  async function onSubmitExam() {
+    if (!SESSION_ID) {
+      showToast("Open your exam from the dashboard so it can be submitted.", "error");
+      return;
+    }
+    if (!QUESTIONS.some((question) => question.id)) {
+      showToast("This exam has no questions to submit.", "error");
+      return;
+    }
+    saveCurrentQuestion();
+
+    // US-18: every question must be submitted on its own before the exam can be ended.
+    const pending = unansweredQuestions();
+    if (pending.length) {
+      const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
+        + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
+      showToast("Submit each question before ending the exam. Still open: " + listed
+        + ".", "error");
+      selectQuestion(pending[0].number);
+      return;
+    }
+    if (!window.confirm("Submit the exam now? You cannot reopen it after submitting.")) return;
+
+    const button = $("submitExam");
+    if (button) button.disabled = true;
+    try {
+      const answers = QUESTIONS
+        .filter((question) => question.id)
+        .map((question) => ({ question_id: question.id, code: stateFor(question.number).code }));
+      const response = await fetch("/api/sessions/" + SESSION_ID + "/submit", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ answers: answers })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "The exam could not be submitted.");
+
+      lockWorkspace();
+      showToast("Exam submitted. Your answers were saved.", "success");
+      setTimeout(() => { location.href = "/student/dashboard"; }, 1500);
+    } catch (error) {
+      if (button) button.disabled = false;
+      showToast(error.message, "error");
+    }
   }
 
   // ── Wire up events ────────────────────────────────────────────────────────
@@ -1040,6 +1144,7 @@
     const runTestsBtn = $("runTests");
     const resetBtn = $("resetCode");
     const submitBtn = $("submitSolution");
+    const submitExamBtn = $("submitExam");
     const resultsTab = $("resultsTab");
     const consoleTab = $("consoleTab");
 
@@ -1047,6 +1152,7 @@
     if (runTestsBtn) runTestsBtn.addEventListener("click", onRunCode);
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
     if (submitBtn) submitBtn.addEventListener("click", onSubmitSolution);
+    if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
 
     if (resultsTab) resultsTab.addEventListener("click", () => activateTab("results"));
     if (consoleTab) {

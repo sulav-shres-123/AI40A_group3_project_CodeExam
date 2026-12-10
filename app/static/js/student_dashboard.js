@@ -16,8 +16,14 @@ const $ = (id) => document.getElementById(id);
 // Exam workspace navigation button
 const examWorkspaceBtn = document.getElementById("exam-workspace-btn");
 if (examWorkspaceBtn) {
-  examWorkspaceBtn.addEventListener("click", () => {
+  const openWorkspace = () => {
     window.location.href = "/student/exam-workspace";
+  };
+  examWorkspaceBtn.addEventListener("click", openWorkspace);
+  examWorkspaceBtn.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    openWorkspace();
   });
 }
 
@@ -60,13 +66,13 @@ const EXAM_STATE_LABELS = {
 
 function examTime(iso) {
   if (!iso) return "";
-  // The API sends naive UTC timestamps.
+  // The API sends naive UTC timestamps; show them in Nepal time (NPT, UTC+5:45).
   const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
   if (Number.isNaN(date.getTime())) return iso;
-  const text = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC"
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+    timeZone: "Asia/Kathmandu"
   }).format(date);
-  return text + " UTC";
 }
 
 function examWindow(exam) {
