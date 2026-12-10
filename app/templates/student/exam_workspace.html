@@ -215,13 +215,15 @@
 
       <div class="lockdown">
         {{ icon("lock") }}
-        <span>Cheat protections active: autocomplete, IntelliSense and paste are restricted.</span>
+        <span>Exam editor: syntax colours only. Autocomplete, hints and error underlines are off.</span>
       </div>
 
       <div class="editor-body">
-        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <!-- US-14: Monaco mounts here. The textarea is only shown if Monaco fails to load. -->
+        <div id="editor" class="monaco-host" role="presentation"></div>
         <textarea id="code" class="code-input" spellcheck="false" autocomplete="off"
-                  autocapitalize="off" wrap="off" aria-label="Solution code"></textarea>
+                  autocorrect="off" autocapitalize="off" wrap="off"
+                  aria-label="Solution code" hidden></textarea>
       </div>
 
       <div class="console" id="console">
@@ -341,5 +343,10 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  window.MONACO_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min";
+</script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/exam_workspace.js') }}"></script>
 {% endblock %}

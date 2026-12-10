@@ -333,3 +333,43 @@ def test_workspace_page_visitors_are_sent_to_login(client, world):
     response = client.get(workspace_url(world))
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
+
+
+
+
+# ---------- US-14: locked-down editor (server side) ----------
+
+def test_starter_code_is_returned_exactly(app, client, login, world, monkeypatch):
+    """The editor must show exactly what the teacher typed: indentation, blank lines and
+    trailing newlines all survive the trip through the database and the API."""
+    starter = "class Solution:\n    def f(self, x):\n        # your code here\n        pass\n\n"
+    with app.app_context():
+        question = Question.create(world["exam"], world["teacher"], "Q", "S", starter,
+                                   position=1)
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    response = client.get(detail_url(world, question.id))
+    assert response.status_code == 200
+    assert response.get_json()["starter_code"] == starter
+
+
+def test_workspace_page_has_no_ai_assistant(client, login, world, questions, monkeypatch):
+    """The exam page must not include the AI hint panel or call the AI API (US-14 / US-36)."""
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    response = client.get(workspace_url(world))
+    assert response.status_code == 200
+    html = response.get_data(as_text=True).lower()
+    assert "ai_assistant" not in html
+    assert "/api/ai/" not in html
+
+
+
+
+def test_workspace_page_has_the_editor_container_and_loader(client, login, world, questions, monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    html = client.get(workspace_url(world)).get_data(as_text=True)
+    assert 'id="editor"' in html                 # Monaco mounts here
+    assert "monaco-editor@" in html              # pinned version, not "latest"
+    assert "js/editor.js" in html
