@@ -15,6 +15,7 @@ DUPLICATE_KEY = 1062   # MySQL error code for a UNIQUE key clash
 NOT_OPEN_YET = "This exam hasn't opened yet."
 CLOSED = "This exam has closed."
 ALREADY_STARTED = "You've already started this exam. Open it from your dashboard to resume."
+ALREADY_IN_EXAM = "You already have an exam in progress. Finish it before starting another."
 ALREADY_SUBMITTED = "You've already submitted this exam."
 TIME_OVER = "Your time for this exam has ended."
 SESSION_NOT_FOUND = "Session not found."
@@ -79,8 +80,9 @@ def start_session(exam, student_id):
     """Start the student's session. Returns (session, created=True).
 
     The caller must already have run check_student_access. Raises SessionRefused (409)
-    before the open time, at or after the close time, if the student has submitted, or
-    if a session already exists (US-12: one session per exam; resume from the dashboard).
+    before the open time, at or after the close time, if the student has submitted, if a
+    session already exists for this exam (US-12: resume from the dashboard), or if another
+    exam is still in progress: one student sits one exam at a time.
     """
     existing = ExamSession.find_for(exam.id, student_id)
     if existing is not None:
@@ -91,6 +93,11 @@ def start_session(exam, student_id):
         raise SessionRefused(NOT_OPEN_YET)
     if exam.closes_at is not None and now >= exam.closes_at:
         raise SessionRefused(CLOSED)
+
+    busy = [session for session in ExamSession.active_for_student(student_id, now)
+            if session.exam_id != exam.id]
+    if busy:
+        raise SessionRefused(ALREADY_IN_EXAM)
 
     deadline = compute_deadline(now, exam.duration_minutes, 1, 0, exam.closes_at)
     try:

@@ -271,6 +271,71 @@ def test_start_after_submitting_is_409(app, client, login, world, monkeypatch):
     response = client.post(f"/api/exams/{world['exam']}/start")
     assert response.status_code == 409
     assert response.get_json()["message"] == "You've already submitted this exam."
+
+
+# ---------- one exam at a time ----------
+
+def add_second_exam(app, world, title="Quiz"):
+    """Another published exam, open at the same time, assigned to both classes."""
+    with app.app_context():
+        db = get_db()
+        class_ids = [row["id"] for row in db.fetch_all("SELECT id FROM classes")]
+        exam = Exam.create(world["teacher"], title, 30, opens_at=OPENS, closes_at=CLOSES,
+                           status="published")
+        with db.transaction():
+            for class_id in class_ids:
+                db.execute("INSERT INTO exam_classes (exam_id, class_id) VALUES (%s, %s)",
+                           (exam.id, class_id))
+    return exam.id
+
+
+def test_a_second_exam_is_refused_while_another_is_in_progress(app, client, login, world,
+                                                               monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=10))
+    login(STUDENT)
+    assert client.post(f"/api/exams/{world['exam']}/start").status_code == 201
+    second = add_second_exam(app, world)
+
+    response = client.post(f"/api/exams/{second}/start")
+    assert response.status_code == 409
+    assert response.get_json()["message"] == \
+        "You already have an exam in progress. Finish it before starting another."
+    assert count_sessions(app, second) == 0
+
+
+def test_a_second_exam_is_allowed_after_the_first_is_submitted(app, client, login, world,
+                                                               monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=10))
+    login(STUDENT)
+    session_id = client.post(f"/api/exams/{world['exam']}/start").get_json()["session_id"]
+    run_sql(app, "UPDATE exam_sessions SET status = 'submitted' WHERE id = %s", (session_id,))
+    second = add_second_exam(app, world)
+
+    assert client.post(f"/api/exams/{second}/start").status_code == 201
+    assert count_sessions(app, second) == 1
+
+
+def test_a_second_exam_is_allowed_after_the_first_deadline(app, client, login, world,
+                                                           monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=10))
+    login(STUDENT)
+    assert client.post(f"/api/exams/{world['exam']}/start").status_code == 201
+    second = add_second_exam(app, world)
+
+    set_now(monkeypatch, OPENS + timedelta(minutes=10 + DURATION, seconds=1))
+    assert client.post(f"/api/exams/{second}/start").status_code == 201
+
+
+def test_another_student_is_not_blocked_by_someone_elses_session(app, client, login, world,
+                                                                 monkeypatch):
+    set_now(monkeypatch, OPENS + timedelta(minutes=10))
+    login(STUDENT)
+    assert client.post(f"/api/exams/{world['exam']}/start").status_code == 201
+    second = add_second_exam(app, world)
+
+    login_outsider(client, app, world)
+    assert client.post(f"/api/exams/{second}/start").status_code == 201
+
     assert count_sessions(app, world["exam"]) == 1
 
 
