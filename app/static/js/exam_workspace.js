@@ -26,7 +26,7 @@
   const passCount = $("passCount");
   const runtimeMeta = $("runtimeMeta");
   const CONSOLE_EMPTY =
-    "Console is empty. Press Run code to see the program output and errors here.";
+    "Console is empty. Press Run code or Run tests to see the output and errors here.";
 
   // Lines typed into the console are collected here and sent to Judge0 as stdin.
   // They are not echoed into the output: the console only shows what the program prints.
@@ -434,7 +434,9 @@
     return meta ? meta.content : "";
   }
 
-  async function runOnServer(source, stdin) {
+  async function runOnServer(source, stdin, expectedOutput) {
+    const payload = { code: source, stdin: stdin };
+    if (expectedOutput) payload.expected_output = expectedOutput;
     const response = await fetch("/api/student/run", {
       method: "POST",
       credentials: "same-origin",
@@ -443,7 +445,7 @@
         "Content-Type": "application/json",
         "X-CSRFToken": csrfToken()
       },
-      body: JSON.stringify({ code: source, stdin: stdin })
+      body: JSON.stringify(payload)
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401) {
@@ -588,6 +590,9 @@
       title: "Sample " + (index + 1),
       input: test.stdin || "(no input)",
       output: test.expected_output || "(no output)",
+      // Run tests sends the raw values to Judge0; the labels above are only for display.
+      rawInput: test.stdin || "",
+      rawOutput: test.expected_output || "",
       note: ""
     }));
     const memoryKb = Number(detail.memory_limit) || 0;
@@ -684,8 +689,58 @@
     left.append(el("span", "result-time", "(" + numberOrDash(result.time_ms) + " ms)"));
     card.append(left);
 
-    card.append(el("span", "pill " + (ok ? "pill-green" : "pill-red"), ok ? "Pass" : "Fail"));
+    card.append(el("span", "pill " + (ok ? "pill-green" : "pill-red"), ok ? "PASS" : "FAIL"));
     return card;
+  }
+
+  // Run tests: one console block per sample, with the same stdout/stderr detail.
+  function consoleTestReport(sample, result) {
+    const lines = [
+      "$ python3 solution.py < " + sample.title,
+      "Status:  " + result.status,
+      "Time:    " + numberOrDash(result.time_ms) + " ms",
+      "Memory:  " + numberOrDash(result.memory_kb) + " KB",
+      "",
+      "--- stdout ---",
+      result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"
+    ];
+    if (result.stderr) {
+      lines.push("", "--- stderr ---", result.stderr.replace(/\n$/, ""));
+    }
+    return lines.join("\n");
+  }
+
+  // Run tests: one banner that states the overall PASS/FAIL before the per-sample cards.
+  function runSummary(passed, count, totalTime) {
+    const ok = passed === count;
+    const banner = el("div", "run-summary " + (ok ? "is-pass" : "is-fail"));
+    banner.append(el("span", "run-summary-verdict", ok ? "PASS" : "FAIL"));
+    banner.append(el("span", "run-summary-text",
+      passed + " of " + count + " sample test" + (count === 1 ? "" : "s") + " passed" +
+      (ok ? "" : " · " + (count - passed) + " failed")));
+    banner.append(el("span", "run-summary-time", totalTime + " ms"));
+    return banner;
+  }
+
+  // Run tests: the sample's title, PASS/FAIL badge and its input/expected/actual values.
+  function sampleResultCard(sample, result) {
+    const ok = result.status === "Accepted";
+    const wrap = el("div", "sample-result " + (ok ? "is-pass" : "is-fail"));
+    const head = el("div", "sample-result-head");
+    head.append(el("h3", null, sample.title));
+    head.append(el("span", "verdict " + (ok ? "verdict-pass" : "verdict-fail"), ok ? "PASS" : "FAIL"));
+    wrap.append(head);
+    wrap.append(resultCard(result));
+    const list = el("dl");
+    [["Input", sample.input],
+     ["Expected", sample.output],
+     ["Your output", result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"]
+    ].forEach(([label, value]) => {
+      list.append(el("dt", null, label));
+      list.append(el("dd", null, value));
+    });
+    wrap.append(list);
+    return wrap;
   }
 
   // The console shows what a terminal would print: status, stdout and stderr.
@@ -772,7 +827,7 @@
     }
     if (passCount) {
       passCount.textContent = "–";
-      passCount.classList.remove("all-pass");
+      passCount.classList.remove("all-pass", "has-fail");
     }
     if (runtimeMeta) runtimeMeta.textContent = "Runtime: –";
   }
@@ -823,7 +878,7 @@
 
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Switch tabs or press Run code to run Q" + number + ".");
+    resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -998,7 +1053,7 @@
     consoleLog.push("\n$ python3 solution.py\nRunning in the Judge0 sandbox…");
     renderConsole();
     passCount.textContent = "…";
-    passCount.classList.remove("all-pass");
+    passCount.classList.remove("all-pass", "has-fail");
     runtimeMeta.textContent = "Runtime: running…";
     activateTab("console");
 
@@ -1016,12 +1071,82 @@
       resultsPanel.replaceChildren(el("p", "notice", error.message));
       finishRun("$ python3 solution.py\nError: " + error.message);
       passCount.textContent = "–";
-      passCount.classList.remove("all-pass");
+      passCount.classList.remove("all-pass", "has-fail");
       runtimeMeta.textContent = "Runtime: –";
       showToast(error.message, "error");
     } finally {
       running = false;
       if (runBtn) runBtn.disabled = false;
+    }
+  }
+
+  // ── Event: Run tests (the visible sample tests only) ───────────────────────
+  async function onRunTests() {
+    const source = editor.getValue();
+    if (!source.trim()) {
+      showToast("Write some code first.", "error");
+      return;
+    }
+    const question = currentQuestionData();
+    const samples = (question && question.samples) || [];
+    if (!samples.length) {
+      showToast("This question has no sample tests.", "error");
+      return;
+    }
+    if (running) return;
+    running = true;
+
+    currentState().code = source;
+    markInProgress();
+
+    const runBtn = $("runCode");
+    const runTestsBtn = $("runTests");
+    if (runBtn) runBtn.disabled = true;
+    if (runTestsBtn) runTestsBtn.disabled = true;
+
+    const count = samples.length;
+    resultsPanel.replaceChildren(
+      el("p", "notice", "Running " + count + " sample test" + (count === 1 ? "" : "s") + "…"));
+    consoleLog.push("\n$ python3 solution.py < " + count + " sample test" +
+      (count === 1 ? "" : "s") + "\nRunning in the Judge0 sandbox…");
+    renderConsole();
+    passCount.textContent = "…";
+    passCount.classList.remove("all-pass", "has-fail");
+    runtimeMeta.textContent = "Runtime: running…";
+    activateTab("results");
+
+    let passed = 0;
+    let totalTime = 0;
+    const cards = [];
+    const reports = [];
+    try {
+      for (let i = 0; i < samples.length; i += 1) {
+        const sample = samples[i];
+        const stdin = sample.rawInput !== undefined ? sample.rawInput : sample.input;
+        const expected = sample.rawOutput !== undefined ? sample.rawOutput : sample.output;
+        const result = await runOnServer(source, stdin, expected);
+        if (result.status === "Accepted") passed += 1;
+        totalTime += Number(result.time_ms) || 0;
+        cards.push(sampleResultCard(sample, result));
+        reports.push(consoleTestReport(sample, result));
+      }
+      resultsPanel.replaceChildren(runSummary(passed, count, totalTime), ...cards);
+      passCount.textContent = passed + "/" + count;
+      passCount.classList.toggle("all-pass", passed === count);
+      passCount.classList.toggle("has-fail", passed < count);
+      runtimeMeta.textContent = "Runtime: " + totalTime + " ms · " + passed + "/" + count + " passed";
+      finishRun(reports.join("\n\n"));
+    } catch (error) {
+      resultsPanel.replaceChildren(el("p", "notice", error.message));
+      finishRun("$ python3 solution.py\nError: " + error.message);
+      passCount.textContent = "–";
+      passCount.classList.remove("all-pass", "has-fail");
+      runtimeMeta.textContent = "Runtime: –";
+      showToast(error.message, "error");
+    } finally {
+      running = false;
+      if (runBtn) runBtn.disabled = false;
+      if (runTestsBtn) runTestsBtn.disabled = false;
     }
   }
 
@@ -1044,7 +1169,7 @@
     consoleLog = [];
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Code reset. Write your solution and press Run code.");
+    resetResultsPanel("Code reset. Write your solution and press Run tests.");
     renderQuestionSidebar();
     renderSubmissionFacts();
     if (sessionReady) saveCode(currentQuestion);
@@ -1219,7 +1344,7 @@
     editor.open(currentQuestion, currentState().code);
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Write your solution and press Run code to run Q1.");
+    resetResultsPanel("Write your solution, then press Run tests.");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -1273,7 +1398,7 @@
     const consoleTab = $("consoleTab");
 
     if (runBtn) runBtn.addEventListener("click", onRunCode);
-    if (runTestsBtn) runTestsBtn.addEventListener("click", onRunCode);
+    if (runTestsBtn) runTestsBtn.addEventListener("click", onRunTests);
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
     if (submitBtn) submitBtn.addEventListener("click", onSubmitSolution);
     if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
@@ -1310,7 +1435,7 @@
       }
     });
     // Inside Monaco, Ctrl/Cmd+Enter would insert a line, so the editor handles it itself.
-    editor.addShortcut("run", onRunCode);
+    editor.addShortcut("run", onRunTests);
 
     const questionList = $("questionList");
     if (questionList) {
@@ -1327,13 +1452,13 @@
       });
     });
 
-    // Cmd/Ctrl + Enter runs the code when focus is outside the editor. If the editor
-    // already handled the key it is marked defaultPrevented, so it never runs twice.
+    // Cmd/Ctrl + Enter runs the sample tests when focus is outside the editor. If the
+    // editor already handled the key it is marked defaultPrevented, so it never runs twice.
     document.addEventListener("keydown", (event) => {
       if (event.defaultPrevented) return;
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
-        onRunCode();
+        onRunTests();
       }
     });
 

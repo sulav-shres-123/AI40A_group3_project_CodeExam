@@ -300,6 +300,7 @@ kbd {
   background: var(--amber-soft); border: 1px solid #f2d9a6; border-radius: 3px; padding: 0 4px;
 }
 .console-tab .count.all-pass { color: var(--green); background: var(--green-soft); border-color: #b7e4c7; }
+.console-tab .count.has-fail { color: var(--red); background: var(--red-soft); border-color: #f3b4ae; }
 .console-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 500 9.5px var(--mono); white-space: nowrap; }
 .console-body { max-height: 190px; overflow-y: auto; padding: 8px; background: #fbfcfe; }
 .console.is-collapsed .console-body { display: none; }
@@ -317,6 +318,35 @@ kbd {
 .result-card.is-running { border-color: var(--blue-line); background: #f6f9ff; }
 .result-card.is-running .result-name { color: var(--blue); }
 .result-card .pill { flex: 0 0 auto; }
+/* Run tests: overall verdict banner above the per-sample cards. */
+.run-summary {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border: 1px solid; border-radius: 6px;
+  font: 500 11px var(--mono);
+}
+.run-summary.is-pass { color: var(--green); background: var(--green-soft); border-color: #b7e4c7; }
+.run-summary.is-fail { color: var(--red); background: var(--red-soft); border-color: #f3b4ae; }
+.run-summary-verdict { font: 700 12px var(--mono); letter-spacing: .08em; }
+.run-summary-time { margin-left: auto; font-weight: 400; opacity: .75; }
+/* Run tests: one card per sample test, spanning the results grid. */
+.sample-result {
+  grid-column: 1 / -1; padding: 8px 10px; background: #fff;
+  border: 1px solid var(--line-soft); border-left: 3px solid var(--line-soft); border-radius: 6px;
+}
+.sample-result.is-pass { border-left-color: var(--green); }
+.sample-result.is-fail { border-left-color: var(--red); background: #fffafa; }
+.sample-result-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.sample-result h3 { margin: 0; font: 600 10.5px var(--mono); color: var(--text); }
+.verdict {
+  margin-left: auto; padding: 1px 8px; border: 1px solid; border-radius: 999px;
+  font: 700 9.5px var(--mono); letter-spacing: .08em;
+}
+.verdict-pass { color: var(--green); background: var(--green-soft); border-color: #b7e4c7; }
+.verdict-fail { color: var(--red); background: var(--red-soft); border-color: #f3b4ae; }
+.sample-result .result-card { margin-bottom: 6px; }
+.sample-result dl { display: grid; grid-template-columns: 86px 1fr; gap: 2px 10px; margin: 0; }
+.sample-result dt { color: var(--muted); font: 500 9.5px var(--mono); text-transform: uppercase; }
+.sample-result dd { margin: 0; font: 400 10px var(--mono); white-space: pre-wrap; word-break: break-word; }
 .notice {
   grid-column: 1 / -1; margin: 0; padding: 6px 8px;
   font: 500 10.5px var(--mono); color: var(--muted);

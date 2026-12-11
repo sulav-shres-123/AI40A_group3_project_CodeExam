@@ -105,7 +105,7 @@ label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
 .code { border-radius: 8px; overflow: hidden; background: #0f172a; }
 .code .bar { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; background: #1e293b; color: #94a3b8; font-family: ui-monospace, Consolas, monospace; font-size: .75rem; }
 .code textarea { display: block; border: 0; border-radius: 0; background: #0f172a; color: #e2e8f0; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; line-height: 1.6; min-height: 200px; tab-size: 4; white-space: pre; overflow: auto; resize: vertical; }
-.tests { display: grid; gap: 8px; }
+.tests { display: grid; gap: 8px; margin-top: 8px; }
 .test { display: grid; grid-template-columns: 1fr 1fr 110px auto; gap: 8px; align-items: start; }
 .test textarea { font-family: ui-monospace, Consolas, monospace; font-size: .82rem; }
 .editor-foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
