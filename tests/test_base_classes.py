@@ -423,6 +423,10 @@ EXPECTED_URLS = {
     "session_question_api.list_questions": ("/api/sessions/<int:session_id>/questions", {"GET"}),
     "session_question_api.get_question": (
         "/api/sessions/<int:session_id>/questions/<int:question_id>", {"GET"}),
+    "session_question_api.save_code": (
+        "/api/sessions/<int:session_id>/questions/<int:question_id>/code", {"PUT"}),
+    "session_submission_api.save_answer": ("/api/sessions/<int:session_id>/answers", {"POST"}),
+    "session_submission_api.submit_exam": ("/api/sessions/<int:session_id>/submit", {"POST"}),
 }
 
 

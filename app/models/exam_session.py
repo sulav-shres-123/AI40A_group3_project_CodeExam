@@ -39,6 +39,26 @@ class ExamSession(BaseModel):
         return cls.find_one_where(exam_id=exam_id, student_id=student_id)
 
     @classmethod
+    def active_for_student(cls, student_id, now):
+        """The student's sessions that are still active and before their deadline.
+
+        A session left 'active' past its deadline is ignored, so it never blocks a new
+        exam before US-19 auto-expires it.
+        """
+        return cls.from_rows(cls.db().fetch_all(
+            "SELECT * FROM exam_sessions WHERE student_id = %s AND status = 'active'"
+            " AND deadline_at > %s ORDER BY deadline_at, id", (student_id, now)))
+
+    @classmethod
+    def find_active_for_student(cls, student_id, now):
+        """The student's running session, if any, so /student/exam-workspace can resume it."""
+        return cls.from_row(cls.db().fetch_one(
+            """SELECT * FROM exam_sessions
+               WHERE student_id = %s AND status = 'active' AND deadline_at > %s
+               ORDER BY started_at DESC LIMIT 1""",
+            (student_id, now)))
+
+    @classmethod
     def create(cls, exam_id, student_id, started_at, deadline_at):
         """Insert a new active session. Raises pymysql IntegrityError (1062) if the student
         already has one for this exam; app/services/sessions.py handles that."""

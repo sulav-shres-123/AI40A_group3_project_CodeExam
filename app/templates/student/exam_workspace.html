@@ -197,7 +197,7 @@
               <option value="python">Python 3</option>
             </select>
           </label>
-          <span class="autosave" id="autosave">Auto-save active</span>
+          <span class="autosave" id="autosave" role="status" aria-live="polite">Auto-save on</span>
         </div>
 
         <div class="editor-actions">
@@ -215,13 +215,15 @@
 
       <div class="lockdown">
         {{ icon("lock") }}
-        <span>Cheat protections active: autocomplete, IntelliSense and paste are restricted.</span>
+        <span>Exam editor: syntax colours only. Autocomplete, hints and error underlines are off.</span>
       </div>
 
       <div class="editor-body">
-        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <!-- US-14: Monaco mounts here. The textarea is only shown if Monaco fails to load. -->
+        <div id="editor" class="monaco-host" role="presentation"></div>
         <textarea id="code" class="code-input" spellcheck="false" autocomplete="off"
-                  autocapitalize="off" wrap="off" aria-label="Solution code"></textarea>
+                  autocorrect="off" autocapitalize="off" wrap="off"
+                  aria-label="Solution code" hidden></textarea>
       </div>
 
       <div class="console" id="console">
@@ -248,12 +250,12 @@
 
         <div class="console-body" id="consoleBody">
           <div class="results" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab">
-            <p class="notice">Write your solution and press Run code to run it in the sandbox.</p>
+            <p class="notice">Write your solution, then press Run code or Run tests.</p>
           </div>
 
           <div class="console-panel" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
             <div class="console-terminal">
-              <pre class="console-output" id="consoleOutput">Console is empty. Press Run code to see the program output and errors here.</pre>
+              <pre class="console-output" id="consoleOutput">Console is empty. Press Run code or Run tests to see the output and errors here.</pre>
               <div class="console-input-row">
                 <span class="console-prompt" aria-hidden="true">&gt;</span>
                 <label class="sr-only" for="stdinLine">Program input</label>
@@ -341,5 +343,10 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  window.MONACO_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min";
+</script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/exam_workspace.js') }}"></script>
 {% endblock %}

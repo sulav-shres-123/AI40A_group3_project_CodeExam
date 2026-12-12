@@ -39,8 +39,8 @@ def test_expired_session_is_closed_and_its_latest_code_queued(app, user_id):
     session_id, (question_id,) = make_session(app, user_id)
 
     with app.app_context():
-        CodeSnapshot.create(session_id, question_id, "old attempt")
-        CodeSnapshot.create(session_id, question_id, "newest attempt")
+        CodeSnapshot.create(session_id, question_id, "old attempt", clock.now())
+        CodeSnapshot.create(session_id, question_id, "newest attempt", clock.now())
 
         assert finalise_expired() == 1
 
@@ -59,7 +59,7 @@ def test_a_session_before_its_deadline_is_untouched(app, user_id):
     session_id, (question_id,) = make_session(app, user_id, minutes=60)
 
     with app.app_context():
-        CodeSnapshot.create(session_id, question_id, "still typing")
+        CodeSnapshot.create(session_id, question_id, "still typing", clock.now())
 
         assert finalise_expired() == 0
         assert ExamSession.find_by_id(session_id).status == "active"
@@ -79,8 +79,8 @@ def test_two_questions_get_one_row_each(app, user_id):
     session_id, (first, second) = make_session(app, user_id, questions=2)
 
     with app.app_context():
-        CodeSnapshot.create(session_id, first, "code-a")
-        CodeSnapshot.create(session_id, second, "code-b")
+        CodeSnapshot.create(session_id, first, "code-a", clock.now())
+        CodeSnapshot.create(session_id, second, "code-b", clock.now())
 
         finalise_expired()
 
@@ -99,7 +99,7 @@ def test_a_real_submission_is_not_replaced(app, user_id):
                 "INSERT INTO submissions (session_id, question_id, code, submitted_at, status)"
                 " VALUES (%s, %s, %s, %s, 'graded')",
                 (session_id, question_id, "real submission", clock.now()))
-        CodeSnapshot.create(session_id, question_id, "later autosave")
+        CodeSnapshot.create(session_id, question_id, "later autosave", clock.now())
 
         finalise_expired()
 
@@ -121,7 +121,7 @@ def test_a_second_sweep_changes_nothing(app, user_id):
     session_id, (question_id,) = make_session(app, user_id)
 
     with app.app_context():
-        CodeSnapshot.create(session_id, question_id, "code")
+        CodeSnapshot.create(session_id, question_id, "code", clock.now())
         assert finalise_expired() == 1
 
         assert finalise_expired() == 0

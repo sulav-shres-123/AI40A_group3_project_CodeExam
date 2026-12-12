@@ -116,14 +116,17 @@ CREATE TABLE exam_sessions (
     CONSTRAINT ck_es_status CHECK (status IN ('active', 'submitted', 'expired'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- US-20: the submission queue. The API only inserts here; the worker claims, grades and updates
--- (also in database/patches/2026-12-08_submissions.sql)
+-- US-18/US-20: every submission keeps its code. The latest row per session/question is the
+-- final answer (is_final = 1); earlier rows stay for the audit trail (is_final = 0).
+-- US-20 adds the grading queue: the API only inserts a 'queued' row; a worker claims, grades
+-- and updates it. A system fault ends as 'error' with no score (never 0).
 CREATE TABLE submissions (
     id             INT AUTO_INCREMENT PRIMARY KEY,
     session_id     INT NOT NULL,
     question_id    INT NOT NULL,
     code           MEDIUMTEXT NOT NULL,
     submitted_at   DATETIME NOT NULL,
+    is_final       TINYINT(1) NOT NULL DEFAULT 1,
     auto_submitted TINYINT(1) NOT NULL DEFAULT 0,
     status         VARCHAR(20) NOT NULL DEFAULT 'queued',
     auto_score     DECIMAL(8, 2) NULL,
@@ -138,12 +141,12 @@ CREATE TABLE submissions (
     CONSTRAINT fk_submissions_session FOREIGN KEY (session_id)
         REFERENCES exam_sessions (id) ON DELETE CASCADE,
     CONSTRAINT fk_submissions_question FOREIGN KEY (question_id)
-        REFERENCES questions (id) ON DELETE RESTRICT,
+        REFERENCES questions (id) ON DELETE CASCADE,
     CONSTRAINT ck_submissions_status
         CHECK (status IN ('queued', 'running', 'graded', 'error'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per test a submission was graded against. Student-facing code may only read
+-- One row per test a submission was graded against (US-20). Student-facing code may only read
 -- position, is_hidden and status from here.
 CREATE TABLE submission_results (
     id            INT AUTO_INCREMENT PRIMARY KEY,
@@ -164,17 +167,15 @@ CREATE TABLE submission_results (
         REFERENCES test_cases (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Saved code during an exam (US-19). Every save is a new row; the newest one per question is
--- what the expiry sweep auto-submits. Append-only: no update, no unique key.
+-- Append-only auto-save history (US-16). Every save is a new row, never an update, so a
+-- student's earlier work can be recovered. saved_at comes from the server clock.
 CREATE TABLE code_snapshots (
     id          INT AUTO_INCREMENT PRIMARY KEY,
     session_id  INT NOT NULL,
     question_id INT NOT NULL,
     code        MEDIUMTEXT NOT NULL,
     saved_at    DATETIME NOT NULL,
-    KEY idx_code_snapshots_lookup (session_id, question_id, id),
-    CONSTRAINT fk_snapshots_session FOREIGN KEY (session_id)
-        REFERENCES exam_sessions (id) ON DELETE CASCADE,
-    CONSTRAINT fk_snapshots_question FOREIGN KEY (question_id)
-        REFERENCES questions (id) ON DELETE CASCADE
+    CONSTRAINT fk_cs_session FOREIGN KEY (session_id) REFERENCES exam_sessions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cs_question FOREIGN KEY (question_id) REFERENCES questions (id) ON DELETE CASCADE,
+    INDEX idx_cs_lookup (session_id, question_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
