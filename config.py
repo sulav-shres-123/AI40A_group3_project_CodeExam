@@ -28,6 +28,10 @@ JUDGE0_MAX_FILE_SIZE_KB = int(os.getenv("JUDGE0_MAX_FILE_SIZE_KB", "1024"))
 JUDGE0_HTTP_TIMEOUT = float(os.getenv("JUDGE0_HTTP_TIMEOUT", "10"))             # seconds per HTTP call
 JUDGE0_MAX_WAIT_SECONDS = float(os.getenv("JUDGE0_MAX_WAIT_SECONDS", "60"))     # give up waiting for results
 
+# Grading worker (US-20). A separate process, started with:  python -m worker.run
+WORKER_POLL_SECONDS = float(os.getenv("WORKER_POLL_SECONDS", "2"))     # idle wait between claims
+WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up after this many tries
+
 # Environment
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = APP_ENV != "production"

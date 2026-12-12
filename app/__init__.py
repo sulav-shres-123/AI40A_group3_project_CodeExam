@@ -40,6 +40,7 @@ def _register_routes(app):
     from app.routes.api.session_question_api_routes import SessionQuestionApiRoutes
     from app.routes.api.session_submission_api_routes import SessionSubmissionApiRoutes
     from app.routes.api.student_exam_api_routes import StudentExamApiRoutes
+    from app.routes.api.submissions_api_routes import SubmissionsApiRoutes
     from app.routes.api.test_case_api_routes import TestCaseApiRoutes
     from app.routes.auth_routes import AuthRoutes
     from app.routes.main_routes import MainRoutes
@@ -51,7 +52,7 @@ def _register_routes(app):
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
                    AdminApiRoutes(), ClassApiRoutes(), RunApiRoutes(),
                    StudentExamApiRoutes(), SessionQuestionApiRoutes(),
-                   SessionSubmissionApiRoutes()):
+                   SessionSubmissionApiRoutes(), SubmissionsApiRoutes()):
         app.register_blueprint(routes.register())
 
 
