@@ -163,3 +163,18 @@ CREATE TABLE submission_results (
     CONSTRAINT fk_results_test_case FOREIGN KEY (test_case_id)
         REFERENCES test_cases (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Saved code during an exam (US-19). Every save is a new row; the newest one per question is
+-- what the expiry sweep auto-submits. Append-only: no update, no unique key.
+CREATE TABLE code_snapshots (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    session_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    code        MEDIUMTEXT NOT NULL,
+    saved_at    DATETIME NOT NULL,
+    KEY idx_code_snapshots_lookup (session_id, question_id, id),
+    CONSTRAINT fk_snapshots_session FOREIGN KEY (session_id)
+        REFERENCES exam_sessions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_snapshots_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
