@@ -1,15 +1,20 @@
 """Grade one claimed submission (US-20): run its code against every test, keep one result
 row per test, then score it. This module, run by the worker, is the only caller of the sandbox.
 """
+from flask import current_app
+
 from app.models.question import Question
 from app.models.submission import Submission
 from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase
 from app.services import clock
+from app.services.judge0_client import Judge0Unavailable
 from app.services.sandbox import ACCEPTED, INTERNAL_ERROR, TestCase as SandboxCase, run_tests
+from worker.queue import fail, requeue
 
 NO_TESTS = "This question has no tests."
 GRADER_FAULT = "The grader hit a problem; this submission was not scored."
+TOO_MANY_ATTEMPTS = "The grader was unavailable too many times."
 
 
 def _close(submission_id, *, status, auto_score, tests_passed, tests_total, message):
@@ -37,9 +42,17 @@ def grade(submission_id):
         return _close(submission.id, status="error", auto_score=None, tests_passed=None,
                       tests_total=None, message=NO_TESTS)
 
-    results = run_tests(submission.code, [
-        SandboxCase(id=test.id, stdin=test.stdin, expected_output=test.expected_stdout)
-        for test in tests])
+    try:
+        results = run_tests(submission.code, [
+            SandboxCase(id=test.id, stdin=test.stdin, expected_output=test.expected_stdout)
+            for test in tests])
+    except Judge0Unavailable:
+        # A Judge0 outage is not the student's fault: try again until the attempts run out.
+        if submission.attempts >= current_app.config["WORKER_MAX_ATTEMPTS"]:
+            fail(submission.id, TOO_MANY_ATTEMPTS)
+        else:
+            requeue(submission.id)
+        return Submission.find_by_id(submission.id)
 
     if any(result.status == INTERNAL_ERROR for result in results):
         return _close(submission.id, status="error", auto_score=None, tests_passed=None,
