@@ -207,6 +207,29 @@ def test_detail_has_sample_tests_and_only_a_hidden_count(client, login, world, q
     assert HIDDEN_STDIN not in response.get_data(as_text=True)
 
 
+def test_detail_includes_the_latest_submission_progress(app, client, login, world, questions,
+                                                        monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    submission_id = run_sql(
+        app,
+        "INSERT INTO submissions (session_id, question_id, code, submitted_at, status)"
+        " VALUES (%s, %s, %s, %s, 'queued')",
+        (world["session"], questions["first"], "print(1)", STARTED + timedelta(minutes=1)))
+    login(STUDENT)
+
+    body = client.get(detail_url(world, questions["first"])).get_json()
+    assert body["submission"] == {
+        "id": submission_id, "status": "queued", "auto_score": None,
+        "tests_passed": None, "tests_total": None}
+
+
+def test_detail_without_a_submission_has_no_progress(client, login, world, questions,
+                                                     monkeypatch):
+    set_now(monkeypatch, STARTED + timedelta(minutes=5))
+    login(STUDENT)
+    assert "submission" not in client.get(detail_url(world, questions["first"])).get_json()
+
+
 def test_question_from_another_exam_is_404(app, client, login, world, questions, monkeypatch):
     with app.app_context():
         other_exam = Exam.create(world["teacher"], "Other", 30, opens_at=OPENS,

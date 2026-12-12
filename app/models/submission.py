@@ -142,6 +142,16 @@ class Submission(BaseModel):
             "graded_at": self.iso(self.graded_at),
         }
 
+    def to_progress_dict(self):
+        """Where the queued submission is in grading, safe to show a student."""
+        return {
+            "id": self.id,
+            "status": self.status,
+            "auto_score": float(self.auto_score) if self.auto_score is not None else None,
+            "tests_passed": self.tests_passed,
+            "tests_total": self.tests_total,
+        }
+
     def to_student_dict(self):
         """The only view a student receives: no code, no internal error text."""
         return {
