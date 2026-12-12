@@ -1,7 +1,8 @@
 <header class="nav">
-  <a class="nav-brand" href="{{ url_for('main.home') }}">CodeExam</a>
-  <nav class="nav-links" aria-label="Main">
+  <div class="nav-left">
+    <a class="nav-brand" href="{{ url_for('main.home') }}">CodeExam</a>
     {% if current_user %}
+    <nav class="nav-links" aria-label="Main">
       {% if current_user.role == "teacher" %}
         <a href="{{ url_for('teacher.dashboard') }}">Dashboard</a>
       {% elif current_user.role == "student" %}
@@ -12,6 +13,11 @@
         <a href="{{ url_for('admin.classes') }}">Classes</a>
         <a href="{{ url_for('admin.roster') }}">Roster</a>
       {% endif %}
+    </nav>
+    {% endif %}
+  </div>
+  <nav class="nav-links" aria-label="Account">
+    {% if current_user %}
       <span class="nav-user">{{ current_user.name }} ({{ current_user.role }})</span>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
