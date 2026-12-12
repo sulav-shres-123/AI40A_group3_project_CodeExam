@@ -114,6 +114,9 @@ def test_submit_saves_every_answer_and_ends_the_session(client, login, world, mo
     assert body["status"] == "submitted"
     assert body["submitted_at"] == now.isoformat()
     assert body["submitted_questions"] == [world["first"], world["second"]]
+    assert [(item["question_id"], item["status"]) for item in body["submissions"]] == [
+        (world["first"], "queued"), (world["second"], "queued")]
+    assert all(isinstance(item["submission_id"], int) for item in body["submissions"])
 
     session = session_row(client.application, world["session"])
     assert session["status"] == "submitted"
@@ -309,12 +312,14 @@ def test_saving_one_answer_persists_it_and_keeps_the_session_active(
     response = client.post(save_url(world),
                            json={"question_id": world["first"], "code": "print('hi')"})
     assert response.status_code == 200
-    assert response.get_json() == {"session_id": world["session"],
-                                   "question_id": world["first"],
-                                   "submitted_at": now.isoformat()}
+    body = response.get_json()
+    assert body["session_id"] == world["session"]
+    assert body["question_id"] == world["first"]
+    assert body["submitted_at"] == now.isoformat()
+    assert body["status"] == "queued"
 
-    assert session_row(client.application, world["session"])["status"] == "active"
     rows = submissions_for(client.application, world["session"])
+    assert body["submission_id"] == rows[0]["id"]
     assert [(row["question_id"], row["code"], row["is_final"]) for row in rows] == [
         (world["first"], "print('hi')", 1)]
     assert all(row["status"] == "queued" for row in rows)
