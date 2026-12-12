@@ -1,6 +1,6 @@
 // US-12: the instructions page. Reading it never starts the exam; only the ticked
-// Start button POSTs to /api/exams/<id>/start. The server sets the deadline; this page
-// only displays what the server returns (the live countdown is US-19).
+// Start button POSTs to /api/exams/<id>/start. The server creates the session and the
+// student is sent straight to its workspace.
 (function () {
   "use strict";
 
@@ -11,20 +11,6 @@
   var result = document.getElementById("start-result");
   var deadlineLine = document.getElementById("start-deadline");
   var timeLeftLine = document.getElementById("time-left");
-
-  // The API sends UTC ISO strings without "Z"; new Date() would read them as local time.
-  function fromServer(value) {
-    return value ? new Date(value + "Z") : null;
-  }
-
-  function localTime(iso) {
-    var date = fromServer(iso);
-    if (!date || Number.isNaN(date.getTime())) return "";
-    return date.toLocaleString([], {
-      weekday: "short", day: "numeric", month: "short",
-      hour: "2-digit", minute: "2-digit"
-    });
-  }
 
   function showError(text) {
     result.hidden = false;
@@ -63,15 +49,12 @@
         location.href = "/login?next=" + encodeURIComponent(location.pathname);
         return;
       }
-      // 201 = new session, 200 = the same session (no extra time). Stay on this page;
-      // the exam screen is US-14 and the live countdown is US-19.
-      if (response.ok && body.deadline_at) {
+      // 201 = new session, 200 = the same session (no extra time). The server owns the
+      // session id; the workspace opens it and runs the timer (US-13).
+      if (response.ok && body.deadline_at && body.session_id) {
         deadlineLine.classList.remove("muted");
-        deadlineLine.textContent = "Exam started. Deadline: " + localTime(body.deadline_at);
-        var minutes = Math.ceil(Number(body.seconds_left || 0) / 60);
-        timeLeftLine.textContent = "Time left: " + minutes +
-          (minutes === 1 ? " minute" : " minutes");
-        confirmBox.disabled = true;   // one session only: the server refuses a second start
+        deadlineLine.textContent = "Exam started. Opening your workspace…";
+        location.href = "/student/sessions/" + body.session_id + "/workspace";
         return;
       }
       showError(body.message || "Could not start the exam. Try again.");

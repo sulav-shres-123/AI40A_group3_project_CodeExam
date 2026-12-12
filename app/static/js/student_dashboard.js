@@ -13,20 +13,6 @@ async function fetchOverview() {
 
 const $ = (id) => document.getElementById(id);
 
-// Exam workspace navigation button
-const examWorkspaceBtn = document.getElementById("exam-workspace-btn");
-if (examWorkspaceBtn) {
-  const openWorkspace = () => {
-    window.location.href = "/student/exam-workspace";
-  };
-  examWorkspaceBtn.addEventListener("click", openWorkspace);
-  examWorkspaceBtn.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    openWorkspace();
-  });
-}
-
 function renderOverview(d) {
   const courses = d.courses || [];
   const p = d.practice || { solved: 0, total: 0 };
