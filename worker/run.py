@@ -10,13 +10,11 @@ import time
 from app import create_app
 from worker.grading import grade
 from worker.queue import claim_one, reclaim_stale
-from worker.sweep import finalise_expired
 
 
 def tick():
-    """One pass: close expired sessions, rescue abandoned claims, then claim and grade the
-    oldest queued row. True if a row was claimed."""
-    finalise_expired()
+    """One pass: rescue abandoned claims, then claim and grade the oldest queued row.
+    True if a row was claimed."""
     reclaim_stale()
     submission_id = claim_one()
     if submission_id is None:

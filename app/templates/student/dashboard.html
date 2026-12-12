@@ -4,17 +4,52 @@
 
 {% block content %}
 <div class="page">
+  <div class="dash-layout" id="dashLayout">
+    <aside class="side-nav" id="sideNav" aria-label="Navigation">
+      <div class="side-nav-head">
+        <span class="side-nav-kicker">Navigation</span>
+        <button type="button" class="side-nav-toggle" id="navToggle"
+                aria-label="Collapse navigation" aria-expanded="true" aria-controls="sideNav"
+                title="Collapse navigation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+      </div>
+      <nav class="side-nav-links">
+        <a class="side-nav-link is-active" href="{{ url_for('student.dashboard') }}" aria-current="page">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>
+          <span class="side-nav-label">Dashboard</span>
+          <span class="side-nav-dot" aria-hidden="true"></span>
+        </a>
+        <a class="side-nav-link" href="{{ url_for('student.exams') }}">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6M9 19h4"/></svg></span>
+          <span class="side-nav-label">My Exams</span>
+          <span class="side-nav-badge">4 active</span>
+        </a>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4"/><path d="M12 16.8v.1"/></svg></span>
+          <span class="side-nav-label">Question Bank</span>
+          <span class="side-nav-badge">3 pending</span>
+        </a>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg></span>
+          <span class="side-nav-label">Live Monitor</span>
+          <span class="side-nav-badge is-live"><span class="live-dot" aria-hidden="true"></span>1 Live</span>
+        </a>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 11h7M4 16h7"/><path d="M15 14l4 4m0-4l-4 4"/></svg></span>
+          <span class="side-nav-label">Grading &amp; Overrides</span>
+          <span class="side-nav-badge">7</span>
+        </a>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.7 14.7A4.5 4.5 0 0 1 20.5 19"/></svg></span>
+          <span class="side-nav-label">Classes &amp; Roster</span>
+        </a>
+      </nav>
+    </aside>
+
+    <div class="dash-main">
   <h1>Overview</h1>
   <p class="muted" id="subtitle"></p>
-
-  <div class="card exam-workspace-btn" style="margin: 16px 0;">
-    <div class="top">
-      <h3><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l12-7.5z"/></svg></span> Exam Workspace</h3>
-    </div>
-    <div class="bottom">
-      <p>Reverse a Singly Linked List &amp; other problems in an isolated sandbox</p>
-    </div>
-  </div>
 
   <section class="exams" aria-labelledby="examsTitle">
     <div class="exams-head">
@@ -68,7 +103,22 @@
       <div class="bar" role="progressbar" aria-label="Practice problems solved" aria-valuemin="0" aria-valuemax="100" id="barWrap"><span id="barFill"></span></div>
     </article>
   </div>
+    </div>
+  </div>
 </div>
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/student_dashboard.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/student_dashboard.js') }}"></script>
+<script>
+  (function () {
+    var layout = document.getElementById('dashLayout');
+    var toggle = document.getElementById('navToggle');
+    if (!layout || !toggle) return;
+    toggle.addEventListener('click', function () {
+      var collapsed = layout.classList.toggle('nav-collapsed');
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+      toggle.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
+    });
+  })();
+</script>{% endblock %}

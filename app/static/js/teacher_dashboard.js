@@ -278,8 +278,8 @@ $("qRows").addEventListener("click", async (e) => {
 /* ================= PAGE 2: question editor ================= */
 function testRow(t, i) {
   return `<div class="test" data-t="${i}">
-    <textarea rows="2" data-tf="input" placeholder="Input" aria-label="Test input">${esc(t.input)}</textarea>
-    <textarea rows="2" data-tf="output" placeholder="Expected output" aria-label="Expected output">${esc(t.output)}</textarea>
+    <textarea rows="2" data-tf="input" placeholder="2 3" aria-label="Test input">${esc(t.input)}</textarea>
+    <textarea rows="2" data-tf="output" placeholder="5" aria-label="Expected output">${esc(t.output)}</textarea>
     <select data-tf="hidden" aria-label="Visibility"><option value="0" ${t.hidden ? "" : "selected"}>Visible</option><option value="1" ${t.hidden ? "selected" : ""}>Hidden</option></select>
     <button type="button" class="btn small danger" data-act="delTest" aria-label="Remove test case">✕</button>
   </div>`;
@@ -322,8 +322,8 @@ function renderEditor() {
 
     <div>
       <div class="block-head"><span>Test cases <span class="hint">(visible ones are shown to students; hidden ones are only for grading)</span></span></div>
-      <div class="tests">${q.tests.map(testRow).join("")}</div>
       <button type="button" class="btn small" data-act="addTest" style="margin-top:8px">+ Add test case</button>
+      <div class="tests">${q.tests.map(testRow).join("")}</div>
     </div>
 
     <p class="error" id="editorErr" role="alert"></p>
