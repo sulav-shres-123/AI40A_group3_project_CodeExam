@@ -22,14 +22,14 @@ def test_teacher_lands_on_teacher_dashboard(client, login):
     assert b"Instructor Portal" in page.data
 
 
-def test_student_lands_on_the_exam_workspace(client, login):
+def test_student_lands_on_the_student_dashboard(client, login):
     login(STUDENT)
     response = client.get("/")
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/student/exam-workspace")
-    page = client.get("/student/exam-workspace")
+    assert response.headers["Location"].endswith("/student/dashboard")
+    page = client.get("/student/dashboard")
     assert page.status_code == 200
-    assert b"Exam Workspace" in page.data
+    assert b"Overview" in page.data
 
 
 def test_student_dashboard_has_the_available_exams_section(client, login):

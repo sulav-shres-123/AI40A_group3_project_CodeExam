@@ -25,7 +25,7 @@ class StudentController(BaseController):
         return self.render("student/exams.html")
 
     def exam_workspace(self):
-        """The exam workspace page (US-13), the student's landing page after login.
+        """The exam workspace page (US-13), opened after starting an exam.
 
         With a running session it opens that session's exam; without one it still renders
         the workspace, so the page is reachable at this URL every time.

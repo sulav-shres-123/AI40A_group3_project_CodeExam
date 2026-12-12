@@ -1,10 +1,11 @@
 """Home page: the public landing page for visitors, or the right dashboard for a logged-in user."""
 from app.controllers.base_controller import BaseController
 
-# Which page each role lands on after login. Students land in the exam workspace.
+# Which page each role lands on after login. Students start at their dashboard and reach
+# the exam workspace through My exams.
 DASHBOARDS = {
     "teacher": "teacher.dashboard",
-    "student": "student.exam_workspace",
+    "student": "student.dashboard",
 }
 
 
