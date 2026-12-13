@@ -427,6 +427,8 @@ EXPECTED_URLS = {
         "/api/sessions/<int:session_id>/questions/<int:question_id>/code", {"PUT"}),
     "session_submission_api.save_answer": ("/api/sessions/<int:session_id>/answers", {"POST"}),
     "session_submission_api.submit_exam": ("/api/sessions/<int:session_id>/submit", {"POST"}),
+    "submissions_api.create": ("/api/submissions", {"POST"}),
+    "submissions_api.get": ("/api/submissions/<int:submission_id>", {"GET"}),
 }
 
 

@@ -48,6 +48,7 @@ class SessionQuestionApiController(BaseController):
         if submission is not None:
             body["saved_code"] = submission.code
             body["saved_at"] = Submission.iso(submission.submitted_at)
+            body["submission"] = submission.to_progress_dict()
             return self.ok(body)
 
         latest = CodeSnapshot.latest_for(session.id, question.id)
