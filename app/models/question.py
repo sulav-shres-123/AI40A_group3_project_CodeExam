@@ -9,18 +9,22 @@ from app.models.test_case import TestCase
 
 class Question(BaseModel):
     TABLE = "questions"
-    COLUMNS = ("id", "exam_id", "position", "title", "statement", "starter_code", "points",
-               "cpu_limit", "memory_limit", "author_id", "source", "approved_at")
-    EDITABLE = ("position", "title", "statement", "starter_code", "points",
-                "cpu_limit", "memory_limit")  # update() is inherited and uses this
+    COLUMNS = ("id", "exam_id", "position", "title", "topic", "difficulty", "statement",
+               "starter_code", "points", "cpu_limit", "memory_limit", "author_id", "source",
+               "approved_at")
+    EDITABLE = ("position", "title", "topic", "difficulty", "statement", "starter_code",
+                "points", "cpu_limit", "memory_limit")  # update() is inherited and uses this
     SOURCES = ("teacher", "student")
+    DIFFICULTIES = ("Easy", "Medium", "Hard")
 
-    def __init__(self, id, exam_id, position, title, statement, starter_code, points,
-                 cpu_limit, memory_limit, author_id, source, approved_at):
+    def __init__(self, id, exam_id, position, title, topic, difficulty, statement,
+                 starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at):
         self.id = id
         self.exam_id = exam_id
         self.position = position
         self.title = title
+        self.topic = topic
+        self.difficulty = difficulty
         self.statement = statement
         self.starter_code = starter_code
         self.points = points
@@ -43,15 +47,17 @@ class Question(BaseModel):
     @classmethod
     def create(cls, exam_id, author_id, title, statement, starter_code="",
                points=10, cpu_limit=1.0, memory_limit=262144, position=None,
-               source="teacher"):
+               source="teacher", topic="General", difficulty="Medium"):
         if source not in cls.SOURCES:
             raise ValueError(f"Unknown question source: {source}")
+        if difficulty not in cls.DIFFICULTIES:
+            raise ValueError(f"Unknown question difficulty: {difficulty}")
         if position is None:
             position = cls.next_position(exam_id)
-        return cls.insert(exam_id=exam_id, position=position, title=title, statement=statement,
-                          starter_code=starter_code, points=points, cpu_limit=cpu_limit,
-                          memory_limit=memory_limit, author_id=author_id, source=source,
-                          approved_at=None)
+        return cls.insert(exam_id=exam_id, position=position, title=title, topic=topic,
+                          difficulty=difficulty, statement=statement, starter_code=starter_code,
+                          points=points, cpu_limit=cpu_limit, memory_limit=memory_limit,
+                          author_id=author_id, source=source, approved_at=None)
 
     def to_dict(self):
         return {
@@ -59,6 +65,8 @@ class Question(BaseModel):
             "exam_id": self.exam_id,
             "position": self.position,
             "title": self.title,
+            "topic": self.topic,
+            "difficulty": self.difficulty,
             "statement": self.statement,
             "starter_code": self.starter_code,
             "points": float(self.points),
@@ -74,6 +82,8 @@ class Question(BaseModel):
         return {
             "id": self.id,
             "title": self.title,
+            "topic": self.topic,
+            "difficulty": self.difficulty,
             "statement": self.statement,
             "starter_code": self.starter_code,
             "points": float(self.points),
