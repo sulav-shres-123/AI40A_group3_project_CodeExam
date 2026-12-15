@@ -45,6 +45,35 @@ class Question(BaseModel):
         return cls._next_position(exam_id=exam_id)
 
     @classmethod
+    def list_practice(cls, topic=None, difficulty=None):
+        """Practice-bank questions (exam_id IS NULL), optionally filtered."""
+        conditions = ["exam_id IS NULL"]
+        params = []
+        if topic:
+            conditions.append("topic = %s")
+            params.append(topic)
+        if difficulty:
+            if difficulty not in cls.DIFFICULTIES:
+                raise ValueError(f"Unknown question difficulty: {difficulty}")
+            conditions.append("difficulty = %s")
+            params.append(difficulty)
+        rows = cls.db().fetch_all(
+            "SELECT * FROM questions WHERE " + " AND ".join(conditions)
+            + " ORDER BY topic, title, id", tuple(params))
+        return cls.from_rows(rows)
+
+    @classmethod
+    def practice_topics(cls):
+        rows = cls.db().fetch_all(
+            "SELECT DISTINCT topic FROM questions WHERE exam_id IS NULL ORDER BY topic")
+        return [row["topic"] for row in rows]
+
+    @classmethod
+    def count_practice(cls):
+        row = cls.db().fetch_one("SELECT COUNT(*) AS n FROM questions WHERE exam_id IS NULL")
+        return int(row["n"])
+
+    @classmethod
     def create(cls, exam_id, author_id, title, statement, starter_code="",
                points=10, cpu_limit=1.0, memory_limit=262144, position=None,
                source="teacher", topic="General", difficulty="Medium"):
