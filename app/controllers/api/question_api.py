@@ -9,6 +9,9 @@ from app.controllers.api.helpers import parse_number
 from app.models.question import Question
 
 MAX_TITLE = 255
+MAX_TOPIC = 120
+DEFAULT_TOPIC = "General"
+DEFAULT_DIFFICULTY = "Medium"
 DEFAULT_POINTS = 10
 DEFAULT_CPU_LIMIT = 1.0          # seconds
 DEFAULT_MEMORY_LIMIT = 262144    # KiB (256 MiB)
@@ -41,6 +44,22 @@ def _read_question_fields(data, *, partial=False):
             errors[field] = f"Must be {MAX_TITLE} characters or fewer."
         else:
             values[field] = value.strip() if field != "starter_code" else value
+
+    if "topic" in data or not partial:
+        topic = data.get("topic", DEFAULT_TOPIC)
+        if not isinstance(topic, str):
+            errors["topic"] = "Must be text."
+        elif len(topic.strip()) > MAX_TOPIC:
+            errors["topic"] = f"Must be {MAX_TOPIC} characters or fewer."
+        else:
+            values["topic"] = topic.strip() or DEFAULT_TOPIC
+
+    if "difficulty" in data or not partial:
+        difficulty = data.get("difficulty", DEFAULT_DIFFICULTY)
+        if not isinstance(difficulty, str) or difficulty.strip() not in Question.DIFFICULTIES:
+            errors["difficulty"] = "Must be one of: Easy, Medium, Hard."
+        else:
+            values["difficulty"] = difficulty.strip()
 
     if "points" in data or not partial:
         points, message = _positive(data.get("points", DEFAULT_POINTS), "points", maximum=1000)
@@ -98,6 +117,8 @@ class QuestionApiController(ExamContentController):
             cpu_limit=values["cpu_limit"],
             memory_limit=values["memory_limit"],
             position=values.get("position"),
+            topic=values["topic"],
+            difficulty=values["difficulty"],
         )
         return self.created(question.to_dict())
 

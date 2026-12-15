@@ -44,6 +44,8 @@ function showApiError(err) {
 function questionBody(q) {
   return {
     title: q.title,
+    topic: (q.topic || "").trim() || "General",
+    difficulty: q.difficulty || "Medium",
     statement: q.body,
     starter_code: q.starter,
     points: Number(q.points),
@@ -55,6 +57,8 @@ function applyServerQuestion(q, data) {
   q.id = data.id;
   q.server = true;
   q.title = data.title;
+  q.topic = data.topic || "General";
+  q.difficulty = data.difficulty || "Medium";
   q.body = data.statement;
   q.starter = data.starter_code;
   q.points = Number(data.points);
@@ -162,7 +166,7 @@ let nextId = 0;
 
 const blankTest = () => ({ input: "", output: "", hidden: false });
 function newQuestion() {
-  return { id: ++nextId, title: "", topic: "", points: 10, body: "", cpu: 1000, mem: 256, lang: "Python",
+  return { id: ++nextId, title: "", topic: "", difficulty: "Medium", points: 10, body: "", cpu: 1000, mem: 256, lang: "Python",
     starter: LANGS.Python.tpl, tests: [blankTest()], split: false };
 }
 const goodTests = (q) => q.tests.filter((t) => t.input.trim() && t.output.trim());
@@ -291,6 +295,9 @@ function renderEditor() {
       <div>
         <input class="titlein" data-f="title" value="${esc(q.title)}" placeholder="Question title" aria-label="Question title" maxlength="100">
         <input class="topicin" data-f="topic" value="${esc(q.topic)}" placeholder="Topic, e.g. Data Structures &amp; Space-Time Tradeoffs" aria-label="Topic">
+        <select class="topicin" data-f="difficulty" aria-label="Difficulty">
+          ${["Easy", "Medium", "Hard"].map((level) => `<option value="${level}" ${q.difficulty === level ? "selected" : ""}>${level}</option>`).join("")}
+        </select>
       </div>
       <label class="pointsbox">Points: <input type="number" data-f="points" min="1" max="100" value="${q.points}"></label>
     </div>
