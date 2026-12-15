@@ -52,7 +52,18 @@ check_linux() {
   [ "$(uname -s)" = "Linux" ] || die "This script is for Linux. On Windows/Mac Judge0 1.13.1 can't sandbox (see judge0/README.md)."
   ok "$( (lsb_release -ds 2>/dev/null || grep -m1 PRETTY_NAME /etc/os-release | cut -d'"' -f2) ), kernel $(uname -r)"
   command -v python3 >/dev/null || die "python3 is missing: sudo apt install -y python3 python3-venv python3-pip"
-  ok "$(python3 --version)"
+  # requirements.txt needs Python 3.11+ (WTForms 3.3.2). Ubuntu 22.04's python3 is 3.10, so look for a newer one.
+  PY="$(pick_python)" || die "Python 3.11 or newer is needed (requirements.txt). On Ubuntu 22.04: sudo apt install -y python3.11 python3.11-venv"
+  ok "$("$PY" --version) (used for the venv)"
+}
+
+# Print the first Python that is 3.11 or newer.
+pick_python() {
+  local p
+  for p in python3 python3.13 python3.12 python3.11; do
+    command -v "$p" >/dev/null && "$p" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null && { echo "$p"; return 0; }
+  done
+  return 1
 }
 
 # ---------- 2. cgroup v1 (what Judge0 1.13.1 needs) -------------------------------------------------
@@ -125,9 +136,11 @@ check_docker() {
 setup_python() {
   step "4. Python environment"
   if [ ! -x "$VENV/bin/python" ]; then
-    python3 -m venv "$VENV" || die "Couldn't create the venv: sudo apt install -y python3-venv"
+    "$PY" -m venv "$VENV" || die "Couldn't create the venv: sudo apt install -y ${PY}-venv"
     ok "Created venv/"
   fi
+  "$VENV/bin/python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
+    || die "venv/ uses $("$VENV/bin/python" --version 2>&1), but 3.11+ is needed. Delete it (rm -rf venv) and run this script again."
   "$VENV/bin/pip" install -q -r "$ROOT/requirements.txt" -r "$ROOT/requirements-dev.txt" || die "pip install failed"
   ok "Packages installed ($("$VENV/bin/python" --version))"
 }
