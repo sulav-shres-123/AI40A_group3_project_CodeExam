@@ -33,6 +33,8 @@ CREATE TABLE questions (
     exam_id       INT NULL,
     position      INT NOT NULL,
     title         VARCHAR(255) NOT NULL,
+    topic         VARCHAR(120) NOT NULL DEFAULT 'General',
+    difficulty    VARCHAR(10) NOT NULL DEFAULT 'Medium',
     statement     TEXT NOT NULL,
     starter_code  TEXT NOT NULL,
     points        DECIMAL(8, 2) NOT NULL,
@@ -43,7 +45,8 @@ CREATE TABLE questions (
     approved_at   DATETIME NULL,
     CONSTRAINT fk_questions_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
     CONSTRAINT fk_questions_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE SET NULL,
-    CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student'))
+    CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student')),
+    CONSTRAINT ck_questions_difficulty CHECK (difficulty IN ('Easy', 'Medium', 'Hard'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE test_cases (
