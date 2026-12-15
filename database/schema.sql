@@ -170,6 +170,25 @@ CREATE TABLE submission_results (
         REFERENCES test_cases (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Ungraded practice history (US-30), kept separate from exam submissions on purpose.
+CREATE TABLE practice_attempts (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    student_id   INT NOT NULL,
+    question_id  INT NOT NULL,
+    code         MEDIUMTEXT NOT NULL,
+    status       VARCHAR(20) NOT NULL,
+    tests_passed INT NULL,
+    tests_total  INT NULL,
+    attempted_at DATETIME NOT NULL,
+    KEY idx_practice_attempts_student (student_id, attempted_at, id),
+    KEY idx_practice_attempts_question (question_id),
+    CONSTRAINT fk_practice_attempts_student FOREIGN KEY (student_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_practice_attempts_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE,
+    CONSTRAINT ck_practice_attempts_status CHECK (status IN ('completed', 'error'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Append-only auto-save history (US-16). Every save is a new row, never an update, so a
 -- student's earlier work can be recovered. saved_at comes from the server clock.
 CREATE TABLE code_snapshots (
