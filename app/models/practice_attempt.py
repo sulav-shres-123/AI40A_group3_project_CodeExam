@@ -47,6 +47,40 @@ class PracticeAttempt(BaseModel):
             " ORDER BY attempted_at DESC, id DESC", (student_id,))
         return cls.from_rows(rows)
 
+    @staticmethod
+    def is_full_pass(status, tests_passed, tests_total):
+        return (status == "completed" and tests_total is not None and tests_total > 0
+                and tests_passed == tests_total)
+
+    def passed(self):
+        return self.is_full_pass(self.status, self.tests_passed, self.tests_total)
+
+    @classmethod
+    def history_for_student(cls, student_id):
+        """The student's attempts, newest first, with the question's bank details."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT pa.id, pa.question_id, pa.status, pa.tests_passed, pa.tests_total,
+                   pa.attempted_at, q.title, q.topic, q.difficulty
+            FROM practice_attempts pa
+            JOIN questions q ON q.id = pa.question_id
+            WHERE pa.student_id = %s
+            ORDER BY pa.attempted_at DESC, pa.id DESC
+            """, (student_id,))
+        return [{
+            "id": row["id"],
+            "question_id": row["question_id"],
+            "question_title": row["title"],
+            "topic": row["topic"],
+            "difficulty": row["difficulty"],
+            "status": row["status"],
+            "tests_passed": row["tests_passed"],
+            "tests_total": row["tests_total"],
+            "passed": cls.is_full_pass(row["status"], row["tests_passed"],
+                                       row["tests_total"]),
+            "attempted_at": cls.iso(row["attempted_at"]),
+        } for row in rows]
+
     def to_dict(self):
         """Browser-safe history view: never sends the stored code back."""
         return {

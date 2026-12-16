@@ -48,6 +48,16 @@ class PracticeApiController(BaseController):
             return self.error("Question not found.", status=404)
         return self.ok(question.to_student_dict())
 
+    def history(self):
+        attempts = PracticeAttempt.history_for_student(self.current_user.id)
+        passed = sum(1 for attempt in attempts if attempt["passed"])
+        total = len(attempts)
+        pass_rate = round(passed * 100.0 / total, 1) if total else 0.0
+        return self.ok({
+            "attempts": attempts,
+            "summary": {"attempts": total, "passed": passed, "pass_rate": pass_rate},
+        })
+
     @staticmethod
     def _result_body(position, test, result):
         body = {

@@ -417,6 +417,7 @@ EXPECTED_URLS = {
     "test_case_api.delete_test": ("/api/tests/<int:test_id>", {"DELETE"}),
     "run_api.run_code": ("/api/student/run", {"POST"}),
     "practice_api.list_questions": ("/api/practice/questions", {"GET"}),
+    "practice_api.history": ("/api/practice/history", {"GET"}),
     "practice_api.get_question": ("/api/practice/questions/<int:question_id>", {"GET"}),
     "practice_api.create_attempt": ("/api/practice/questions/<int:question_id>/attempts",
                                      {"POST"}),

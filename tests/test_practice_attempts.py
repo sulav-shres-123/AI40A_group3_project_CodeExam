@@ -50,6 +50,38 @@ def test_attempt_belongs_only_to_its_student(app, user_id):
         assert not attempt.is_owned_by(admin)
 
 
+def test_full_pass_requires_every_test_and_completed_status():
+    assert PracticeAttempt.is_full_pass("completed", 2, 2)
+    assert not PracticeAttempt.is_full_pass("completed", 1, 2)
+    assert not PracticeAttempt.is_full_pass("completed", 0, 0)
+    assert not PracticeAttempt.is_full_pass("error", None, 2)
+    assert not PracticeAttempt.is_full_pass("error", 2, 2)
+
+
+def test_history_includes_question_details_and_excludes_other_students(app, user_id):
+    with app.app_context():
+        question = _question(user_id)
+        attempt = PracticeAttempt.create(
+            user_id(STUDENT), question.id, "pass", "completed", 1, 1,
+            attempted_at=datetime(2026, 12, 15, 9, 0))
+        PracticeAttempt.create(
+            user_id(TEACHER), question.id, "other", "completed", 1, 1,
+            attempted_at=datetime(2026, 12, 15, 10, 0))
+        history = PracticeAttempt.history_for_student(user_id(STUDENT))
+        assert history == [{
+            "id": attempt.id,
+            "question_id": question.id,
+            "question_title": "Two Sum",
+            "topic": "General",
+            "difficulty": "Medium",
+            "status": "completed",
+            "tests_passed": 1,
+            "tests_total": 1,
+            "passed": True,
+            "attempted_at": "2026-12-15T09:00:00",
+        }]
+
+
 def test_list_for_student_is_newest_first(app, user_id):
     with app.app_context():
         question = _question(user_id)

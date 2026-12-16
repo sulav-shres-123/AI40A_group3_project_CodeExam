@@ -1,4 +1,6 @@
 """Practice attempt API tests (US-30). Judge0 is faked, so no Docker is needed."""
+from datetime import datetime
+
 from app.controllers.api import practice_api
 from app.models.exam import Exam
 from app.models.practice_attempt import PracticeAttempt
@@ -31,12 +33,51 @@ def _results(tests, statuses):
 def test_attempt_requires_a_student(client):
     assert client.post("/api/practice/questions/1/attempts",
                        json={"code": "print(1)"}).status_code == 401
+    assert client.get("/api/practice/history").status_code == 401
 
 
 def test_teachers_cannot_submit_practice_attempts(client, login):
     login(TEACHER)
     assert client.post("/api/practice/questions/1/attempts",
                        json={"code": "print(1)"}).status_code == 403
+    assert client.get("/api/practice/history").status_code == 403
+
+
+def test_history_is_empty_for_a_new_student(client, login):
+    login(STUDENT)
+    response = client.get("/api/practice/history")
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "attempts": [],
+        "summary": {"attempts": 0, "passed": 0, "pass_rate": 0.0},
+    }
+
+
+def test_history_lists_own_attempts_and_pass_rate(app, client, login, user_id, make_user):
+    with app.app_context():
+        question = Question.create(exam_id=None, author_id=None, title="Climbing Stairs",
+                                   statement="Count the ways.", position=1, topic="DP",
+                                   difficulty="Easy")
+        student_id = user_id(STUDENT)
+        other_id = make_user("student")
+        PracticeAttempt.create(student_id, question.id, "pass", "completed", 2, 2,
+                               attempted_at=datetime(2026, 12, 15, 9, 0))
+        PracticeAttempt.create(student_id, question.id, "part", "completed", 1, 2,
+                               attempted_at=datetime(2026, 12, 15, 10, 0))
+        PracticeAttempt.create(student_id, question.id, "err", "error", None, 2,
+                               attempted_at=datetime(2026, 12, 15, 11, 0))
+        PracticeAttempt.create(other_id, question.id, "other", "completed", 2, 2,
+                               attempted_at=datetime(2026, 12, 15, 12, 0))
+
+    login(STUDENT)
+    body = client.get("/api/practice/history").get_json()
+    assert [attempt["status"] for attempt in body["attempts"]] == [
+        "error", "completed", "completed"]
+    assert [attempt["passed"] for attempt in body["attempts"]] == [False, False, True]
+    assert body["attempts"][2]["question_title"] == "Climbing Stairs"
+    assert body["attempts"][2]["topic"] == "DP"
+    assert body["attempts"][2]["difficulty"] == "Easy"
+    assert body["summary"] == {"attempts": 3, "passed": 1, "pass_rate": 33.3}
 
 
 def test_attempt_rejects_missing_or_exam_questions(app, client, login, user_id):
