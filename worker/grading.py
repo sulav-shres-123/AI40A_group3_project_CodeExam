@@ -10,6 +10,7 @@ from app.models.test_case import TestCase
 from app.services import clock
 from app.services.judge0_client import Judge0Unavailable
 from app.services.sandbox import ACCEPTED, INTERNAL_ERROR, TestCase as SandboxCase, run_tests
+from app.services.scoring import partial_score
 from worker.queue import fail, requeue
 
 NO_TESTS = "This question has no tests."
@@ -60,7 +61,7 @@ def grade(submission_id):
 
     passed = sum(1 for result in results if result.status == ACCEPTED)
     total = len(results)
-    score = round(float(question.points) * passed / total, 2)
+    score = partial_score(question.points, passed, total)
 
     db = Submission.db()
     with db.transaction():
