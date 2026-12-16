@@ -1,54 +1,130 @@
 {% extends "base.html" %}
 {% block title %}Instructor Portal · CodeExam{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_dashboard.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_dashboard.css') }}">{% endblock %}
 
-{% block body %}
-  <header class="topbar">
-    <button type="button" class="menu-btn" id="menuBtn" aria-label="Toggle menu">☰</button>
-    <a href="#dashboard" class="logo-link" aria-label="Go to dashboard"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam" class="logo"></a>
-    <span class="muted">Instructor Portal</span>
-    <span class="muted" style="margin-left:auto">{{ current_user.name }}</span>
-    <form method="post" action="{{ url_for('auth.logout') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="btn small">Log out</button>
-    </form>
-  </header>
+{% block content %}
+<div class="page">
+  <div class="dash-layout" id="dashLayout">
+    <aside class="side-nav" id="sideNav" aria-label="Navigation">
+      <div class="side-nav-head">
+        <span class="side-nav-kicker">Instructor</span>
+        <button type="button" class="side-nav-toggle" id="navToggle"
+                aria-label="Collapse navigation" aria-expanded="true" aria-controls="sideNav"
+                title="Collapse navigation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+      </div>
+      <nav class="side-nav-links">
+        <a class="side-nav-link is-active" id="navDashboard" href="#dashboard" aria-current="page">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>
+          <span class="side-nav-label">Dashboard</span>
+          <span class="side-nav-dot" aria-hidden="true"></span>
+        </a>
+        <button type="button" class="side-nav-link" id="sideCreate">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span>
+          <span class="side-nav-label">Create New Exam</span>
+          <span class="side-nav-badge">New</span>
+        </button>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4"/><path d="M12 16.8v.1"/></svg></span>
+          <span class="side-nav-label">Question Bank</span>
+          <span class="side-nav-badge">Soon</span>
+        </a>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg></span>
+          <span class="side-nav-label">Live Monitor</span>
+          <span class="side-nav-badge is-live" id="navLive" hidden><span class="live-dot" aria-hidden="true"></span><span id="navLiveCount">0 Live</span></span>
+        </a>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 11h7M4 16h7"/><path d="M15 14l4 4m0-4l-4 4"/></svg></span>
+          <span class="side-nav-label">Grading &amp; Overrides</span>
+          <span class="side-nav-badge">Soon</span>
+        </a>
+        <a class="side-nav-link" href="#">
+          <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.7 14.7A4.5 4.5 0 0 1 20.5 19"/></svg></span>
+          <span class="side-nav-label">Classes &amp; Roster</span>
+        </a>
+      </nav>
+    </aside>
 
-  <div class="layout">
-    <nav class="sidebar" id="sidebar" aria-label="Main navigation">
-      <button type="button" class="btn primary side-create" id="sideCreate">+ Create New Exam</button>
-    </nav>
-
-    <main class="content">
+    <div class="dash-main">
 
       <!-- ============ DASHBOARD ============ -->
       <section id="dashView">
         <div class="dash-head">
           <div>
-            <h1>Welcome back, {{ current_user.name }}</h1>
-            <p class="muted" id="today"></p>
+            <h1>Overview</h1>
+            <p class="muted" id="subtitle">{{ current_user.name }} · <span id="today"></span></p>
           </div>
           <button type="button" class="btn primary" id="newExamBtn">+ Create New Exam</button>
         </div>
 
         <div class="stats">
-          <article class="card stat"><h3>Total exams</h3><p class="big" id="stTotal">0</p></article>
-          <article class="card stat"><h3>Upcoming</h3><p class="big" id="stUpcoming">0</p></article>
-          <article class="card stat"><h3>Live now</h3><p class="big" id="stLive">0</p></article>
-          <article class="card stat"><h3>Drafts</h3><p class="big" id="stDraft">0</p></article>
+          <article class="card" aria-label="Total exams">
+            <div class="top">
+              <h3>Total exams</h3>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/></svg>
+            </div>
+            <div class="big-row">
+              <p class="big" id="stTotal">0</p>
+              <span class="tag plain">All time</span>
+            </div>
+            <div class="foot"><span>Every non-archived exam</span></div>
+          </article>
+
+          <article class="card" aria-label="Scheduled exams">
+            <div class="top">
+              <h3>Upcoming</h3>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+            </div>
+            <div class="big-row">
+              <p class="big" id="stUpcoming">0</p>
+              <span class="tag">Scheduled</span>
+            </div>
+            <div class="foot"><span>Published, not open yet</span></div>
+          </article>
+
+          <article class="card" aria-label="Live exams">
+            <div class="top">
+              <h3>Live now</h3>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>
+            </div>
+            <div class="big-row">
+              <p class="big" id="stLive">0</p>
+              <span class="tag">Students can join</span>
+            </div>
+            <div class="foot"><span>Open right now</span></div>
+          </article>
+
+          <article class="card" aria-label="Draft exams">
+            <div class="top">
+              <h3>Drafts</h3>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+            </div>
+            <div class="big-row">
+              <p class="big" id="stDraft">0</p>
+              <span class="tag plain">Unpublished</span>
+            </div>
+            <div class="foot"><span>Waiting to publish</span></div>
+          </article>
         </div>
 
-        <article class="card">
-          <h2>Your exams</h2>
-          <div class="filters" id="examFilters" role="group" aria-label="Filter exams by status">
-            <button type="button" class="btn small" data-filter="" aria-pressed="true">All</button>
-            <button type="button" class="btn small" data-filter="draft" aria-pressed="false">Drafts</button>
-            <button type="button" class="btn small" data-filter="published" aria-pressed="false">Published</button>
-            <button type="button" class="btn small" data-filter="closed" aria-pressed="false">Closed</button>
+        <section class="exams" aria-labelledby="examsTitle">
+          <div class="exams-head">
+            <h2 id="examsTitle">Your exams</h2>
+            <p class="muted">Create, schedule and publish exams for your classes. Drafts stay hidden from students until you publish them.</p>
+          </div>
+          <div class="exams-toolbar">
+            <div class="filters" id="examFilters" role="group" aria-label="Filter exams by status">
+              <button type="button" class="btn small" data-filter="" aria-pressed="true">All</button>
+              <button type="button" class="btn small" data-filter="draft" aria-pressed="false">Drafts</button>
+              <button type="button" class="btn small" data-filter="published" aria-pressed="false">Published</button>
+              <button type="button" class="btn small" data-filter="closed" aria-pressed="false">Closed</button>
+            </div>
             <label class="arch-toggle" for="showArchived"><input type="checkbox" id="showArchived"> Show archived</label>
           </div>
           <div id="examList"></div>
-        </article>
+        </section>
       </section>
 
       <!-- ============ PAGE 1: CREATE EXAM ============ -->
@@ -151,11 +227,25 @@
         <form id="qForm" class="card editor-card" novalidate></form>
       </section>
 
-    </main>
+    </div>
   </div>
+</div>
 
-  <footer class="footer">CodeExam · Softwarica College of IT &amp; E-Commerce</footer>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<footer class="footer">CodeExam · Softwarica College of IT &amp; E-Commerce</footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/teacher_dashboard.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/teacher_dashboard.js') }}"></script>
+<script>
+  (function () {
+    var layout = document.getElementById('dashLayout');
+    var toggle = document.getElementById('navToggle');
+    if (!layout || !toggle) return;
+    toggle.addEventListener('click', function () {
+      var collapsed = layout.classList.toggle('nav-collapsed');
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+      toggle.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
+    });
+  })();
+</script>{% endblock %}
