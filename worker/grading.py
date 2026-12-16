@@ -56,8 +56,12 @@ def grade(submission_id):
         return Submission.find_by_id(submission.id)
 
     if any(result.status == INTERNAL_ERROR for result in results):
-        return _close(submission.id, status="error", auto_score=None, tests_passed=None,
-                      tests_total=None, message=GRADER_FAULT)
+        # A grader fault is not the student's fault: retry like a Judge0 outage.
+        if submission.attempts >= current_app.config["WORKER_MAX_ATTEMPTS"]:
+            fail(submission.id, GRADER_FAULT)
+        else:
+            requeue(submission.id)
+        return Submission.find_by_id(submission.id)
 
     passed = sum(1 for result in results if result.status == ACCEPTED)
     total = len(results)
