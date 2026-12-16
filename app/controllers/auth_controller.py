@@ -66,3 +66,4 @@ class AuthController(BaseController):
             self.audit("user.password_changed", "user", user.id)
         self.flash_message("Your new password is saved.")
         return self.redirect_to("main.home")
+
