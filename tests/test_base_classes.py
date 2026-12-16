@@ -416,6 +416,8 @@ EXPECTED_URLS = {
     "test_case_api.update_test": ("/api/tests/<int:test_id>", {"PATCH", "PUT"}),
     "test_case_api.delete_test": ("/api/tests/<int:test_id>", {"DELETE"}),
     "run_api.run_code": ("/api/student/run", {"POST"}),
+    "practice_api.list_questions": ("/api/practice/questions", {"GET"}),
+    "practice_api.get_question": ("/api/practice/questions/<int:question_id>", {"GET"}),
     "student_exam_api.list_exams": ("/api/student/exams", {"GET"}),
     "student_exam_api.instructions": ("/api/exams/<int:exam_id>/instructions", {"GET"}),
     "student_exam_api.start_exam": ("/api/exams/<int:exam_id>/start", {"POST"}),
