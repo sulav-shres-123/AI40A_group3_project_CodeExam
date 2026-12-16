@@ -4,6 +4,8 @@ Only the teacher who owns the question may author its tests. Student-facing
 responses must use TestCase.visible_for_question() so hidden rows never leak.
 The ownership checks (owned_question, owned_test) come from ExamContentController;
 replies come from BaseController.
+
+Once a student has started the exam, tests can't be added, changed or deleted (409).
 """
 from app.controllers.api.exam_content_controller import ExamContentController
 from app.controllers.api.helpers import parse_number
@@ -62,9 +64,24 @@ def _read_fields(data, *, partial=False):
     return values, errors
 
 
+def _changes(test, values):
+    """The fields in values that differ from what the test already has."""
+    def differs(field, new):
+        old = getattr(test, field)
+        if field == "is_hidden":
+            return bool(new) != bool(old)
+        if field in ("weight", "position"):
+            return float(new) != float(old)
+        return new != old
+    return [field for field, new in values.items() if differs(field, new)]
+
+
 class TestCaseApiController(ExamContentController):
     def create(self, question_id):
         question, failure = self.owned_question(question_id)
+        if failure:
+            return failure
+        failure = self.refuse_if_started(question.exam_id, "test")
         if failure:
             return failure
 
@@ -107,10 +124,20 @@ class TestCaseApiController(ExamContentController):
         if not stdin.strip() and not expected.strip():
             return self.error(NEEDS_INPUT_OR_OUTPUT, fields={"stdin": NEEDS_INPUT_OR_OUTPUT})
 
+        # The dashboard re-sends every test when a question is saved: an unchanged test
+        # is not an edit, so it is fine even after students have started.
+        if not _changes(test, values):
+            return self.ok(test.to_dict())
+        failure = self.refuse_if_question_started(test.question_id, "test")
+        if failure:
+            return failure
         return self.ok(test.update(**values).to_dict())
 
     def delete(self, test_id):
         test, failure = self.owned_test(test_id)
+        if failure:
+            return failure
+        failure = self.refuse_if_question_started(test.question_id, "test")
         if failure:
             return failure
         TestCase.delete(test.id)
