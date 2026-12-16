@@ -508,10 +508,13 @@ function renderFilterButtons() {
 }
 function renderDashboard() {
   const st = allExams.map(examStatus);
+  const live = st.filter((s) => s === "Live").length;
   $("stTotal").textContent = allExams.length;
   $("stUpcoming").textContent = st.filter((s) => s === "Scheduled").length;
-  $("stLive").textContent = st.filter((s) => s === "Live").length;
+  $("stLive").textContent = live;
   $("stDraft").textContent = st.filter((s) => s === "Draft").length;
+  $("navLiveCount").textContent = live + " Live";
+  $("navLive").hidden = live === 0;
   renderFilterButtons();
   $("examList").innerHTML = exams.length
     ? examTable(exams)
@@ -645,7 +648,6 @@ $("showArchived").addEventListener("change", (e) => {
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
 $("newExamBtn").addEventListener("click", startNewExam);
 $("sideCreate").addEventListener("click", startNewExam);
-$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
 $("toDash").addEventListener("click", () => {
   if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
   location.hash = "dashboard";
@@ -658,9 +660,11 @@ function route() {
   if (view === "question" && !draft) { location.replace("#create"); return; }
   if (!VIEWS[view]) view = "dashboard";
   ["dashView", "examView", "questionView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
-  document.querySelectorAll(".sidebar a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
-  $("sideCreate").classList.toggle("active", view === "create" || view === "question");
-  $("sidebar").classList.remove("open");
+  const onDashboard = view === "dashboard";
+  $("navDashboard").classList.toggle("is-active", onDashboard);
+  if (onDashboard) $("navDashboard").setAttribute("aria-current", "page");
+  else $("navDashboard").removeAttribute("aria-current");
+  $("sideCreate").classList.toggle("is-active", view === "create" || view === "question");
   if (view === "dashboard") loadExams();
   if (view === "create") {
     renderRows();
