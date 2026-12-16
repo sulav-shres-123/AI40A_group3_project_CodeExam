@@ -37,9 +37,17 @@ class StudentController(BaseController):
 
         session = ExamSession.find_active_for_student(self.current_user.id, clock.now())
         if session is None:
-            return self.render("student/exam_workspace.html", session_id=None,
-                               seconds_left=None, exam_title="")
+            return self._workspace_page(session_id=None, seconds_left=None, exam_title="")
         return self.exam_workspace_session(session.id)
+
+    def _workspace_page(self, **context):
+        """The workspace HTML, cross-origin isolated so the live Python console can pause
+        at input() (US-15, see app/services/isolation.py)."""
+        from flask import make_response
+
+        from app.services.isolation import isolate
+
+        return isolate(make_response(self.render("student/exam_workspace.html", **context)))
 
     def exam_workspace_session(self, session_id):
         """The workspace for one active session (US-13). The session API supplies the
@@ -55,8 +63,7 @@ class StudentController(BaseController):
             return self.redirect_to("student.dashboard")
 
         exam = Exam.find_by_id(session.exam_id)
-        return self.render(
-            "student/exam_workspace.html",
+        return self._workspace_page(
             session_id=session.id,
             seconds_left=seconds_left(session, clock.now()),
             exam_title=exam.title if exam else "Exam",
