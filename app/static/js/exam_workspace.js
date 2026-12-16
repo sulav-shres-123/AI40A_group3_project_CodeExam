@@ -457,9 +457,10 @@
     return meta ? meta.content : "";
   }
 
-  async function runOnServer(source, stdin, expectedOutput) {
-    const payload = { code: source, stdin: stdin };
-    if (expectedOutput) payload.expected_output = expectedOutput;
+  // US-15: every run names the exam session, so the server refuses runs after the deadline
+  // (409) and counts them against the per-minute limit (429).
+  async function postRun(payload) {
+    if (SESSION_ID) payload.session_id = Number(SESSION_ID);
     const response = await fetch("/api/student/run", {
       method: "POST",
       credentials: "same-origin",
@@ -476,9 +477,24 @@
       throw new Error("Please log in again.");
     }
     if (!response.ok) {
-      throw new Error(data.message || "The code could not be run.");
+      const error = new Error(data.message || "The code could not be run.");
+      error.status = response.status;
+      throw error;
     }
     return data;
+  }
+
+  // Run code: one run with the input the student typed in the console.
+  function runOnServer(source, stdin, expectedOutput) {
+    const payload = { code: source, stdin: stdin };
+    if (expectedOutput) payload.expected_output = expectedOutput;
+    return postRun(payload);
+  }
+
+  // Run tests: the server loads this question's sample tests itself (never hidden ones)
+  // and runs them all at once: {results: [...], passed, total}.
+  function runSamplesOnServer(source, questionId) {
+    return postRun({ code: source, samples: true, question_id: questionId });
   }
 
   // ── US-13 backend: load the exam session's questions ───────────────────────
@@ -787,21 +803,32 @@
     return card;
   }
 
-  // Run tests: one console block per sample, with the same stdout/stderr detail.
+  // US-15 console, like LeetCode/HackerRank: the program runs once with its input, then the
+  // console shows exactly what happened. Output is the real stdout; Error is the real
+  // Python error (traceback) from the sandbox, unchanged apart from the file name.
+  function consoleSection(label, text, emptyText) {
+    const body = text ? String(text).replace(/\n$/, "") : emptyText;
+    return label + ":\n" + body;
+  }
+
+  function statusLine(result) {
+    return "── " + result.status + " · " + numberOrDash(result.time_ms) + " ms · " +
+      numberOrDash(result.memory_kb) + " KB";
+  }
+
+  // Run tests: one console block per sample, with its input, expected and real output.
   function consoleTestReport(sample, result) {
-    const lines = [
-      "$ python3 solution.py < " + sample.title,
-      "Status:  " + result.status,
-      "Time:    " + numberOrDash(result.time_ms) + " ms",
-      "Memory:  " + numberOrDash(result.memory_kb) + " KB",
-      "",
-      "--- stdout ---",
-      result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"
+    const input = result.stdin !== undefined ? result.stdin : sample.rawInput;
+    const expected = result.expected_output !== undefined ? result.expected_output : sample.rawOutput;
+    const parts = [
+      "$ python3 solution.py   # " + sample.title,
+      consoleSection("Input", input, "(none)"),
+      consoleSection("Expected output", expected, "(empty)"),
+      consoleSection("Your output", result.stdout, "(no output)")
     ];
-    if (result.stderr) {
-      lines.push("", "--- stderr ---", result.stderr.replace(/\n$/, ""));
-    }
-    return lines.join("\n");
+    if (result.stderr) parts.push(consoleSection("Error", result.stderr));
+    parts.push(statusLine(result));
+    return parts.join("\n");
   }
 
   // Run tests: one banner that states the overall PASS/FAIL before the per-sample cards.
@@ -826,10 +853,11 @@
     wrap.append(head);
     wrap.append(resultCard(result));
     const list = el("dl");
-    [["Input", sample.input],
+    const rows = [["Input", sample.input],
      ["Expected", sample.output],
-     ["Your output", result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"]
-    ].forEach(([label, value]) => {
+     ["Your output", result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"]];
+    if (result.stderr) rows.push(["Error", result.stderr.replace(/\n$/, "")]);
+    rows.forEach(([label, value]) => {
       list.append(el("dt", null, label));
       list.append(el("dd", null, value));
     });
@@ -837,21 +865,21 @@
     return wrap;
   }
 
-  // The console shows what a terminal would print: status, stdout and stderr.
-  function consoleReport(result) {
-    const lines = [
+  // Run code: the input the student typed, the real output, the real error, then the status.
+  function consoleReport(result, stdin) {
+    const parts = [
       "$ python3 solution.py",
-      "Status:  " + result.status,
-      "Time:    " + numberOrDash(result.time_ms) + " ms",
-      "Memory:  " + numberOrDash(result.memory_kb) + " KB",
-      "",
-      "--- stdout ---",
-      result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"
+      consoleSection("Input", stdin, "(none)"),
+      consoleSection("Output", result.stdout, "(no output)")
     ];
-    if (result.stderr) {
-      lines.push("", "--- stderr ---", result.stderr.replace(/\n$/, ""));
-    }
-    return lines.join("\n");
+    if (result.stderr) parts.push(consoleSection("Error", result.stderr));
+    parts.push(statusLine(result));
+    return parts.join("\n");
+  }
+
+  // A refused run (deadline passed, session ended) locks the editor like the timer does.
+  function handleRunRefusal(error) {
+    if (error.status === 409 && SESSION_ID) lockWorkspace();
   }
 
   // The console is a small transcript: typed input lines ("> ") and the last run's output.
@@ -1171,7 +1199,7 @@
       const stdin = stdinLines.join("\n") + (stdinLines.length ? "\n" : "");
       const result = await runOnServer(source, stdin);
       resultsPanel.replaceChildren(resultCard(result));
-      finishRun(consoleReport(result));
+      finishRun(consoleReport(result, stdin));
       const ok = result.status === "Accepted";
       passCount.textContent = ok ? "1/1" : "0/1";
       passCount.classList.toggle("all-pass", ok);
@@ -1184,9 +1212,10 @@
       passCount.classList.remove("all-pass", "has-fail");
       runtimeMeta.textContent = "Runtime: –";
       showToast(error.message, "error");
+      handleRunRefusal(error);
     } finally {
       running = false;
-      if (runBtn) runBtn.disabled = false;
+      if (runBtn && !workspaceLocked()) runBtn.disabled = false;
     }
   }
 
@@ -1230,16 +1259,29 @@
     const cards = [];
     const reports = [];
     try {
-      for (let i = 0; i < samples.length; i += 1) {
-        const sample = samples[i];
-        const stdin = sample.rawInput !== undefined ? sample.rawInput : sample.input;
-        const expected = sample.rawOutput !== undefined ? sample.rawOutput : sample.output;
-        const result = await runOnServer(source, stdin, expected);
+      let pairs;
+      if (SESSION_ID && question.id) {
+        // In an exam the server runs the question's own sample tests in one request.
+        const data = await runSamplesOnServer(source, question.id);
+        pairs = data.results.map((result, i) => [samples[i] || {
+          title: "Sample " + result.number, input: result.stdin, output: result.expected_output
+        }, result]);
+      } else {
+        // Demo page (no session): run each sample the page holds, one at a time.
+        pairs = [];
+        for (let i = 0; i < samples.length; i += 1) {
+          const sample = samples[i];
+          const stdin = sample.rawInput !== undefined ? sample.rawInput : sample.input;
+          const expected = sample.rawOutput !== undefined ? sample.rawOutput : sample.output;
+          pairs.push([sample, await runOnServer(source, stdin, expected)]);
+        }
+      }
+      pairs.forEach(([sample, result]) => {
         if (result.status === "Accepted") passed += 1;
         totalTime += Number(result.time_ms) || 0;
         cards.push(sampleResultCard(sample, result));
         reports.push(consoleTestReport(sample, result));
-      }
+      });
       resultsPanel.replaceChildren(runSummary(passed, count, totalTime), ...cards);
       passCount.textContent = passed + "/" + count;
       passCount.classList.toggle("all-pass", passed === count);
@@ -1253,10 +1295,13 @@
       passCount.classList.remove("all-pass", "has-fail");
       runtimeMeta.textContent = "Runtime: –";
       showToast(error.message, "error");
+      handleRunRefusal(error);
     } finally {
       running = false;
-      if (runBtn) runBtn.disabled = false;
-      if (runTestsBtn) runTestsBtn.disabled = false;
+      if (!workspaceLocked()) {
+        if (runBtn) runBtn.disabled = false;
+        if (runTestsBtn) runTestsBtn.disabled = false;
+      }
     }
   }
 
@@ -1375,7 +1420,14 @@
     return QUESTIONS.filter((question) => stateFor(question.number).status !== "submitted");
   }
 
+  let workspaceIsLocked = false;
+
+  function workspaceLocked() {
+    return workspaceIsLocked;
+  }
+
   function lockWorkspace() {
+    workspaceIsLocked = true;
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
     ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
       const button = $(id);
