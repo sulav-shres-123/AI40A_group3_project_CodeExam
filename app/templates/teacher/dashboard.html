@@ -15,7 +15,7 @@
         </button>
       </div>
       <nav class="side-nav-links">
-        <a class="side-nav-link is-active" id="navDashboard" href="#dashboard" aria-current="page">
+        <a class="side-nav-link is-active" id="navDashboard" href="{{ url_for('teacher.dashboard') if extension_page else '#dashboard' }}" aria-current="page">
           <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>
           <span class="side-nav-label">Dashboard</span>
           <span class="side-nav-dot" aria-hidden="true"></span>
@@ -50,7 +50,7 @@
     <div class="dash-main">
 
       <!-- ============ DASHBOARD ============ -->
-      <section id="dashView">
+      <section id="dashView"{% if extension_page %} hidden{% endif %}>
         <div class="dash-head">
           <div>
             <h1>Overview</h1>
@@ -225,6 +225,30 @@
           <p class="muted">Write the problem, set the limits, add starter code and test cases.</p>
         </div>
         <form id="qForm" class="card editor-card" novalidate></form>
+      </section>
+
+      <!-- ============ PAGE 3: TIME EXTENSIONS (US-09) ============ -->
+      <section id="extensionsView"{% if not extension_page %} hidden{% endif %}>
+        <div class="page-head">
+          <button type="button" class="back" id="extBack">← Back to dashboard</button>
+          <h1 id="extTitle">Time extensions</h1>
+          <p class="muted">Grant extra time to a student with an accessibility need. The deadline is recalculated on the server, including mid-exam, and every extension is recorded in the audit log.</p>
+        </div>
+        <div class="card ext-card">
+          <div class="ext-toolbar">
+            <div>
+              <h2 id="extExamName">Exam</h2>
+              <p class="muted" id="extExamMeta"></p>
+            </div>
+            <div class="ext-actions">
+              <select id="extExamSelect" hidden aria-label="Choose exam"></select>
+              <button type="button" class="btn small" id="extRefresh">Refresh</button>
+            </div>
+          </div>
+          <p class="hint" id="extLoading">Loading students…</p>
+          <p class="error" id="extError" role="alert"></p>
+          <div id="extList" class="ext-list"></div>
+        </div>
       </section>
 
     </div>
