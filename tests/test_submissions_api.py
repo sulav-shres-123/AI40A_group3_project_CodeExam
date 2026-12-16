@@ -291,3 +291,34 @@ def test_poll_still_works_after_the_deadline_and_when_submitted(app, client, log
     response = client.get(f"/api/submissions/{submission_id}")
     assert response.status_code == 200
     assert response.get_json()["status"] == "queued"
+
+
+GRADER_MESSAGE = "The grader hit a problem; this submission was not scored."
+
+
+def test_poll_an_unscored_submission_is_never_zero(app, client, login, world, monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    run_sql(app, "UPDATE submissions SET status = 'error', auto_score = NULL,"
+                 " tests_passed = NULL, tests_total = NULL, error_message = %s WHERE id = %s",
+            (GRADER_MESSAGE, submission_id))
+
+    response = client.get(f"/api/submissions/{submission_id}")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["status"] == "error"
+    assert body["auto_score"] is None
+    assert (body["tests_passed"], body["tests_total"]) == (None, None)
+    assert body["results"] == []
+    assert GRADER_MESSAGE not in response.get_data(as_text=True)   # internals stay server-side
+
+
+def test_poll_a_real_zero_is_returned_as_zero(app, client, login, world, monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    run_sql(app, "UPDATE submissions SET status = 'graded', auto_score = 0.00, tests_passed = 0,"
+                 " tests_total = 3, graded_at = %s WHERE id = %s",
+            (STARTED + timedelta(minutes=30), submission_id))
+
+    body = client.get(f"/api/submissions/{submission_id}").get_json()
+    assert body["status"] == "graded"
+    assert body["auto_score"] == 0.0
+    assert (body["tests_passed"], body["tests_total"]) == (0, 3)
