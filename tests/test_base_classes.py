@@ -418,6 +418,8 @@ EXPECTED_URLS = {
     "run_api.run_code": ("/api/student/run", {"POST"}),
     "practice_api.list_questions": ("/api/practice/questions", {"GET"}),
     "practice_api.get_question": ("/api/practice/questions/<int:question_id>", {"GET"}),
+    "practice_api.create_attempt": ("/api/practice/questions/<int:question_id>/attempts",
+                                     {"POST"}),
     "student_exam_api.list_exams": ("/api/student/exams", {"GET"}),
     "student_exam_api.instructions": ("/api/exams/<int:exam_id>/instructions", {"GET"}),
     "student_exam_api.start_exam": ("/api/exams/<int:exam_id>/start", {"POST"}),

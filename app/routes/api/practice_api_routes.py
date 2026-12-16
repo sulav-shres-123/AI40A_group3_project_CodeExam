@@ -15,4 +15,6 @@ class PracticeApiRoutes(BaseRoutes):
         self.add("/practice/questions", "list_questions", c.list_questions, roles=STUDENTS)
         self.add("/practice/questions/<int:question_id>", "get_question", c.get_question,
                  roles=STUDENTS)
+        self.add("/practice/questions/<int:question_id>/attempts", "create_attempt",
+                 c.create_attempt, roles=STUDENTS, methods=["POST"])
         return self.bp

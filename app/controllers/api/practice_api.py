@@ -2,9 +2,14 @@
 from flask import request
 
 from app.controllers.base_controller import BaseController
+from app.models.practice_attempt import PracticeAttempt
 from app.models.question import Question
+from app.services import practice
+from app.services.judge0_client import Judge0Error, Judge0Unavailable
+from app.services.sandbox import ACCEPTED, INTERNAL_ERROR
 
 MAX_TOPIC = 120
+MAX_CODE = 20000
 
 
 class PracticeApiController(BaseController):
@@ -42,3 +47,61 @@ class PracticeApiController(BaseController):
         if question is None or question.exam_id is not None:
             return self.error("Question not found.", status=404)
         return self.ok(question.to_student_dict())
+
+    @staticmethod
+    def _result_body(position, test, result):
+        body = {
+            "position": position,
+            "is_hidden": bool(test.is_hidden),
+            "status": result.status,
+        }
+        if not test.is_hidden:
+            body.update({
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+                "time_ms": result.time_ms,
+                "memory_kb": result.memory_kb,
+            })
+        return body
+
+    def create_attempt(self, question_id):
+        question = Question.find_by_id(question_id)
+        if question is None or question.exam_id is not None:
+            return self.error("Question not found.", status=404)
+
+        data, failure = self.json_body()
+        if failure:
+            return failure
+        code = data.get("code")
+        if not isinstance(code, str) or not code.strip():
+            return self.invalid({"code": "Write some code first."})
+        if len(code) > MAX_CODE:
+            return self.invalid({"code": f"Code must be {MAX_CODE} characters or fewer."})
+
+        try:
+            tests, results = practice.grade(question, code)
+        except Judge0Unavailable:
+            return self.error("Could not run the code: the sandbox is not available right now.",
+                              status=503)
+        except Judge0Error as exc:
+            return self.error(str(exc), status=502)
+
+        if tests is None:
+            return self.error("This question has no tests yet.")
+
+        if any(result.status == INTERNAL_ERROR for result in results):
+            PracticeAttempt.create(self.current_user.id, question.id, code, "error", None,
+                                   len(tests))
+            return self.error("The sandbox could not finish this attempt. Please try again.",
+                              status=502)
+
+        passed = sum(1 for result in results if result.status == ACCEPTED)
+        attempt = PracticeAttempt.create(self.current_user.id, question.id, code, "completed",
+                                         passed, len(results))
+        return self.created({
+            "attempt": attempt.to_dict(),
+            "results": [
+                self._result_body(position, test, result)
+                for position, (test, result) in enumerate(zip(tests, results), start=1)
+            ],
+        })
