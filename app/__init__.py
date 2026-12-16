@@ -27,6 +27,9 @@ def create_app(test_config=None):
 
     _register_routes(app)
     _register_error_pages(app)
+
+    from app.services.isolation import register_isolation
+    register_isolation(app)                 # US-15: headers for the live console worker
     return app
 
 
