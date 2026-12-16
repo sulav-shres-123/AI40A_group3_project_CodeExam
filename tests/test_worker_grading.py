@@ -7,7 +7,7 @@ from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase as CaseRow
 from app.services import clock, sandbox
 from tests.conftest import STUDENT, TEACHER
-from worker.grading import NO_TESTS, grade
+from worker.grading import GRADER_FAULT, NO_TESTS, grade
 from worker.queue import claim_one
 
 
@@ -96,7 +96,7 @@ def test_all_wrong_stores_a_real_zero(app, user_id, monkeypatch):
         assert (graded.tests_passed, graded.tests_total) == (0, 3)
 
 
-def test_one_internal_error_is_not_scored(app, user_id, monkeypatch):
+def test_one_internal_error_is_not_scored(app, user_id, monkeypatch, audit_rows):
     submission_id = seed(app, user_id)
     monkeypatch.setattr("worker.grading.run_tests",
                         fake_run([sandbox.ACCEPTED, sandbox.INTERNAL_ERROR, sandbox.ACCEPTED]))
@@ -112,6 +112,38 @@ def test_one_internal_error_is_not_scored(app, user_id, monkeypatch):
         assert (after.tests_passed, after.tests_total) == (None, None)
         assert after.error_message is None
         assert SubmissionResult.for_submission(submission_id) == []
+
+    # A retry is not a fault worth reporting yet.
+    assert [row for row in audit_rows() if row["action"] == "grading_internal_error"] == []
+
+
+def test_internal_error_after_retries_is_flagged_and_unscored(app, user_id, monkeypatch,
+                                                             audit_rows):
+    submission_id = seed(app, user_id)
+    app.config["WORKER_MAX_ATTEMPTS"] = 2
+    monkeypatch.setattr("worker.grading.run_tests",
+                        fake_run([sandbox.ACCEPTED, sandbox.INTERNAL_ERROR, sandbox.ACCEPTED]))
+
+    with app.app_context():
+        claim_one()
+        assert grade(submission_id).status == "queued"
+
+        assert claim_one() == submission_id      # last allowed try
+        after = grade(submission_id)
+
+        assert after.status == "error"
+        assert after.auto_score is None          # a system fault is never stored as 0
+        assert (after.tests_passed, after.tests_total) == (None, None)
+        assert after.error_message == GRADER_FAULT
+        assert after.attempts == 2
+        assert SubmissionResult.for_submission(submission_id) == []
+        assert claim_one() is None               # nothing left to retry
+
+    flags = [row for row in audit_rows() if row["action"] == "grading_internal_error"]
+    assert len(flags) == 1
+    assert flags[0]["actor_id"] is None          # the worker, not a user
+    assert (flags[0]["target_type"], flags[0]["target_id"]) == ("submission", submission_id)
+    assert flags[0]["details"] == {"attempts": 2}
 
 
 def test_internal_error_then_success_grades_normally(app, user_id, monkeypatch):

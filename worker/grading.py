@@ -3,6 +3,7 @@ row per test, then score it. This module, run by the worker, is the only caller 
 """
 from flask import current_app
 
+from app.models.audit_log import AuditLog
 from app.models.question import Question
 from app.models.submission import Submission
 from app.models.submission_result import SubmissionResult
@@ -59,6 +60,9 @@ def grade(submission_id):
         # A grader fault is not the student's fault: retry like a Judge0 outage.
         if submission.attempts >= current_app.config["WORKER_MAX_ATTEMPTS"]:
             fail(submission.id, GRADER_FAULT)
+            # Flag it for the teachers; the score stays NULL, never 0.
+            AuditLog.write(None, "grading_internal_error", "submission", submission.id,
+                           {"attempts": submission.attempts})
         else:
             requeue(submission.id)
         return Submission.find_by_id(submission.id)
