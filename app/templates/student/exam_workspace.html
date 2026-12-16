@@ -37,7 +37,10 @@
 <div class="workspace" id="workspaceRoot"
      data-session-id="{{ session_id or '' }}"
      data-seconds-left="{{ seconds_left if seconds_left is not none else '' }}"
-     data-exam-title="{{ exam_title or '' }}">
+     data-exam-title="{{ exam_title or '' }}"
+     data-pyodide-url="{{ config.PYODIDE_INDEX_URL }}"
+     data-python-worker="{{ url_for('static', filename='js/python_worker.js') }}"
+     data-run-time-limit="{{ config.JUDGE0_CPU_TIME_LIMIT }}">
 
   <header class="ws-topbar">
     <div class="ws-brand">
@@ -227,6 +230,11 @@
       </div>
 
       <div class="console" id="console">
+        <!-- Drag to resize the console; double-click or Enter to collapse/expand. -->
+        <div class="console-resizer" id="consoleResizer" role="separator" tabindex="0"
+             aria-orientation="horizontal" aria-controls="consoleBody"
+             aria-label="Resize the console (drag, or use the arrow keys)"
+             title="Drag to resize · double-click to collapse"></div>
         <div class="console-tabs">
           <div class="console-tablist" role="tablist" aria-label="Test output">
             <button type="button" class="console-tab is-active" id="resultsTab" role="tab"
@@ -348,5 +356,6 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
 <script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/python_console.js') }}"></script>
 <script src="{{ url_for('static', filename='js/exam_workspace.js') }}"></script>
 {% endblock %}

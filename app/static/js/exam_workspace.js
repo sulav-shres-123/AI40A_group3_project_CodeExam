@@ -1,6 +1,9 @@
-// US-21 code box: students write Python in the browser and it runs in the Judge0 sandbox.
-// The "Run code" button POSTs to /api/student/run, which calls Judge0 and returns one result.
-// Nothing runs in the browser here; all execution happens server-side in Judge0.
+// US-15 live console: "Run code" runs the student's Python in this browser with Pyodide
+// (python_console.js + python_worker.js), like a terminal in VS Code: output appears as it
+// is printed and input() waits for the student to type in the console. If the browser
+// cannot run it (no cross-origin isolation, or Pyodide fails to load), Run code falls back
+// to the server: /api/student/run in the Judge0 sandbox, with input typed up front.
+// Run tests and Submit always use Judge0 on the server, which is what grades the exam.
 // US-14: code is typed in the locked-down editor from editor.js. Use the `editor` API
 // (open, getValue, setValue, onChange, setReadOnly, focus) instead of `code.value`.
 (function () {
@@ -29,10 +32,17 @@
   const CONSOLE_EMPTY =
     "Console is empty. Press Run code or Run tests to see the output and errors here.";
 
-  // Lines typed into the console are collected here and sent to Judge0 as stdin.
-  // They are not echoed into the output: the console only shows what the program prints.
+  // Server fallback only: lines typed into the console are collected here and sent to
+  // Judge0 as stdin. In the live console the program asks for each line itself.
   let stdinLines = [];
   let consoleLog = [];
+
+  // US-15 live console settings, from the page.
+  const PYTHON_WORKER_URL = workspaceRoot ? workspaceRoot.dataset.pythonWorker || "" : "";
+  const PYODIDE_URL = workspaceRoot ? workspaceRoot.dataset.pyodideUrl || "" : "";
+  const RUN_TIME_LIMIT_S = workspaceRoot ? Number(workspaceRoot.dataset.runTimeLimit) || null : null;
+  let python = null;      // CodeExamPython runner, or null when Run code uses the server
+  let liveRun = null;     // the live run in progress: { number, block, pendingInput }
 
   // US-13: the sidebar is demo data here and is replaced by the session API
   // (/api/sessions/<id>/questions) when the page is opened for a real session.
@@ -773,6 +783,9 @@
     setInterval(() => {
       remaining = Math.max(0, remaining - 1);
       paint();
+      // The live console runs in the browser, so the page itself must stop it at the
+      // deadline. The server still refuses saves after it and auto-submits saved code.
+      if (remaining === 0 && SESSION_ID) onTimeUp();
     }, 1000);
     if (!SESSION_ID) return;
     // US-09: re-read the server's deadline on every sync so a mid-exam extension
@@ -999,6 +1012,8 @@
 
   function selectQuestion(number) {
     if (!questionState[number] || number === currentQuestion) return;
+    // A live program belongs to the question it was started on: stop it before leaving.
+    if (python && python.running) python.stop();
 
     const leaving = currentQuestion;
     saveCurrentQuestion();
@@ -1195,6 +1210,10 @@
   let running = false;
 
   async function onRunCode() {
+    if (python && python.running) {     // the Run button is a Stop button while a run is live
+      python.stop();
+      return;
+    }
     const source = editor.getValue();
     if (!source.trim()) {
       showToast("Write some code first.", "error");
@@ -1206,6 +1225,271 @@
     currentState().code = source;
     markInProgress();
 
+    if (python) {
+      try {
+        await runLive(source);
+        return;
+      } catch (error) {
+        // Pyodide could not load: use the server for this run and the ones after it.
+        useServerRun("The live console could not start (" + error.message
+          + "). Run code uses the server instead: type input in the box first.");
+        running = true;
+      }
+    }
+    await runOnJudge0(source);
+  }
+
+  // ── US-15 live console (Pyodide in this browser) ──────────────────────────
+  function setupLiveConsole() {
+    if (!window.CodeExamPython || !PYTHON_WORKER_URL || !PYODIDE_URL) return;
+    if (!CodeExamPython.supported()) return;          // stays on the server fallback
+    python = CodeExamPython.create({ workerUrl: PYTHON_WORKER_URL, indexURL: PYODIDE_URL });
+    if (consolePanel) consolePanel.classList.add("is-live");
+    // Download Python in the background, so the first Run is quick.
+    python.preload().catch((error) => {
+      useServerRun("The live console could not load (" + error.message
+        + "). Run code uses the server instead: type input in the box first.");
+    });
+  }
+
+  function useServerRun(message) {
+    if (!python) return;
+    python = null;
+    if (consolePanel) consolePanel.classList.remove("is-live");
+    showToast(message, "error");
+  }
+
+  function scrollConsoleToEnd() {
+    if (consoleBody) consoleBody.scrollTop = consoleBody.scrollHeight;
+  }
+
+  function liveAppend(text, cls) {
+    if (!liveRun || !text) return;
+    liveRun.block.append(cls ? el("span", cls, text) : document.createTextNode(text));
+    scrollConsoleToEnd();
+  }
+
+  // input() was called: put a text box right after the prompt, like a terminal cursor.
+  function liveAskInput() {
+    return new Promise((resolve) => {
+      if (!liveRun) { resolve(null); return; }
+      const field = document.createElement("input");
+      field.type = "text";
+      field.className = "console-inline-input";
+      field.autocomplete = "off";
+      field.spellcheck = false;
+      field.setAttribute("aria-label", "Program input: type and press Enter");
+      const run = liveRun;
+      const answer = (shown, value) => {
+        field.replaceWith(el("span", "console-typed", shown));
+        run.pendingInput = null;
+        scrollConsoleToEnd();
+        resolve(value);
+      };
+      field.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          answer(field.value + "\n", field.value + "\n");
+        } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+          event.preventDefault();
+          answer("^D\n", null);                       // end of input, as in a terminal
+        }
+      });
+      run.pendingInput = field;
+      run.block.append(field);
+      activateTab("console");
+      field.focus();
+      scrollConsoleToEnd();
+    });
+  }
+
+  function setRunButtonStop(stop) {
+    const runBtn = $("runCode");
+    if (!runBtn) return;
+    if (runBtn.dataset.runLabel === undefined) runBtn.dataset.runLabel = runBtn.innerHTML;
+    if (stop) {
+      runBtn.replaceChildren(el("span", "stop-square", "■"), document.createTextNode(" Stop"));
+      runBtn.title = "Stop the running program";
+    } else {
+      runBtn.innerHTML = runBtn.dataset.runLabel;    // the page's own markup, restored
+      runBtn.title = "";
+    }
+    runBtn.classList.toggle("is-stop", stop);
+    runBtn.disabled = !stop && workspaceLocked();
+  }
+
+  function liveStatusLine(result) {
+    if (result.status === "Stopped") return "^C\n── Stopped";
+    const time = result.ms === null || result.ms === undefined ? "" : " · " + result.ms + " ms";
+    return "── " + result.status + time;
+  }
+
+  async function runLive(source) {
+    const number = currentQuestion;
+    const runTestsBtn = $("runTests");
+    if (runTestsBtn) runTestsBtn.disabled = true;
+    setRunButtonStop(true);
+
+    renderConsole();
+    if (!consoleLog.length && consoleOutput) consoleOutput.textContent = "";
+    if (consoleLog.length) consoleOutput.append(document.createTextNode("\n"));
+    const block = el("span", "live-run");
+    block.append(document.createTextNode("\n$ python3 solution.py\n"));
+    consoleOutput.append(block);
+    liveRun = { number, block, pendingInput: null };
+    activateTab("console");
+    passCount.textContent = "…";
+    passCount.classList.remove("all-pass", "has-fail");
+    runtimeMeta.textContent = "Runtime: running…";
+    resultsPanel.replaceChildren(el("p", "notice",
+      "Run code shows its output in the Console tab. Run tests checks the sample tests."));
+
+    const loadingNote = el("span", "console-note", "Starting Python…\n");
+    block.append(loadingNote);
+    let result;
+    try {
+      await python.preload();
+      loadingNote.remove();
+      result = await python.run(source, {
+        onOutput: (stream, text) => liveAppend(text, stream === "stderr" ? "console-err" : null),
+        onInput: liveAskInput
+      });
+    } catch (error) {
+      block.remove();
+      liveRun = null;
+      setRunButtonStop(false);
+      if (runTestsBtn && !workspaceLocked()) runTestsBtn.disabled = false;
+      running = false;
+      renderConsole();
+      throw error;
+    }
+
+    if (liveRun.pendingInput) liveRun.pendingInput.replaceWith(el("span", "console-typed", "\n"));
+    if (!block.textContent.endsWith("\n")) block.append(document.createTextNode("\n"));
+    const failed = result.status === "Runtime Error" || result.status === "Compile Error";
+    block.append(el("span", "console-status" + (failed ? " is-fail" : ""), liveStatusLine(result)));
+    const tooSlow = result.status !== "Stopped" && RUN_TIME_LIMIT_S && result.ms
+      && result.ms > RUN_TIME_LIMIT_S * 1000;
+    if (tooSlow) {
+      block.append(el("span", "console-warn", "\nThis took longer than the " + RUN_TIME_LIMIT_S
+        + " s limit used for grading, so it may get Time Limit when graded."));
+    }
+    liveRun = null;
+
+    const transcript = block.textContent;
+    if (number === currentQuestion) {
+      consoleLog.push(transcript);
+      scrollConsoleToEnd();
+      passCount.textContent = "–";
+      runtimeMeta.textContent = result.ms === null || result.ms === undefined
+        ? "Runtime: –" : "Runtime: " + result.ms + " ms · in your browser";
+    } else {
+      stateFor(number).consoleLog.push(transcript);   // the student moved to another question
+    }
+    running = false;
+    setRunButtonStop(false);
+    if (runTestsBtn && !workspaceLocked()) runTestsBtn.disabled = false;
+  }
+
+  // ── Console size: drag to resize, collapse/expand, remembered on this browser ──
+  const CONSOLE_HEIGHT_KEY = "codeexam.consoleHeight";
+  const CONSOLE_COLLAPSED_KEY = "codeexam.consoleCollapsed";
+  const CONSOLE_MIN_PX = 80;
+  const EDITOR_MIN_PX = 140;     // the code editor never shrinks below this
+
+  function readSetting(key) {
+    try { return window.localStorage.getItem(key); } catch (err) { return null; }
+  }
+
+  function writeSetting(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (err) { /* private mode */ }
+  }
+
+  function setupConsoleSize() {
+    const consoleEl = $("console");
+    const resizer = $("consoleResizer");
+    const collapseBtn = $("collapseConsole");
+    const pane = consoleEl ? consoleEl.closest(".ws-editor") : null;
+    if (!consoleEl || !consoleBody || !pane) return;
+
+    function maxHeight() {
+      // Everything in the editor pane except the editor and the console body itself.
+      const fixed = pane.clientHeight - consoleBody.offsetHeight - $("editor").parentElement.offsetHeight;
+      return Math.max(CONSOLE_MIN_PX, pane.clientHeight - fixed - EDITOR_MIN_PX);
+    }
+
+    function setHeight(px, remember) {
+      const height = Math.round(Math.min(maxHeight(), Math.max(CONSOLE_MIN_PX, px)));
+      consoleEl.style.setProperty("--console-height", height + "px");
+      if (resizer) resizer.setAttribute("aria-valuenow", String(height));
+      if (remember) writeSetting(CONSOLE_HEIGHT_KEY, String(height));
+      return height;
+    }
+
+    function setCollapsed(collapsed) {
+      consoleEl.classList.toggle("is-collapsed", collapsed);
+      if (collapseBtn) {
+        collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+        const label = collapseBtn.querySelector("span");
+        if (label) label.textContent = collapsed ? "Expand" : "Collapse";
+      }
+      writeSetting(CONSOLE_COLLAPSED_KEY, collapsed ? "1" : "0");
+    }
+
+    const saved = Number(readSetting(CONSOLE_HEIGHT_KEY));
+    if (saved) setHeight(saved, false);
+    if (readSetting(CONSOLE_COLLAPSED_KEY) === "1") setCollapsed(true);
+
+    if (collapseBtn) {
+      collapseBtn.addEventListener("click", () => {
+        setCollapsed(!consoleEl.classList.contains("is-collapsed"));
+      });
+    }
+    if (!resizer) return;
+
+    resizer.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      if (consoleEl.classList.contains("is-collapsed")) setCollapsed(false);
+      const startY = event.clientY;
+      const startHeight = consoleBody.getBoundingClientRect().height;
+      resizer.setPointerCapture(event.pointerId);
+      document.body.classList.add("is-resizing-console");
+      const move = (e) => setHeight(startHeight + (startY - e.clientY), false);
+      const end = () => {
+        resizer.removeEventListener("pointermove", move);
+        resizer.removeEventListener("pointerup", end);
+        resizer.removeEventListener("pointercancel", end);
+        document.body.classList.remove("is-resizing-console");
+        setHeight(consoleBody.getBoundingClientRect().height, true);
+      };
+      resizer.addEventListener("pointermove", move);
+      resizer.addEventListener("pointerup", end);
+      resizer.addEventListener("pointercancel", end);
+    });
+    resizer.addEventListener("dblclick", () => {
+      setCollapsed(!consoleEl.classList.contains("is-collapsed"));
+    });
+    resizer.addEventListener("keydown", (event) => {
+      const step = event.shiftKey ? 60 : 20;
+      const now = consoleBody.getBoundingClientRect().height;
+      if (event.key === "ArrowUp") setHeight(now + step, true);
+      else if (event.key === "ArrowDown") setHeight(now - step, true);
+      else if (event.key === "Enter" || event.key === " ") {
+        setCollapsed(!consoleEl.classList.contains("is-collapsed"));
+      } else return;
+      event.preventDefault();
+    });
+    // Keep the editor usable when the window gets smaller.
+    window.addEventListener("resize", () => {
+      if (consoleEl.style.getPropertyValue("--console-height")) {
+        setHeight(consoleBody.getBoundingClientRect().height, false);
+      }
+    });
+  }
+
+  // ── Run code on the server (fallback: Judge0, input typed up front) ───────
+  async function runOnJudge0(source) {
     const runBtn = $("runCode");
     if (runBtn) runBtn.disabled = true;
     resultsPanel.replaceChildren(el("p", "notice", "Running in the Judge0 sandbox…"));
@@ -1328,6 +1612,7 @@
 
   // ── Event: Reset code ─────────────────────────────────────────────────────
   function onResetCode() {
+    if (python && python.running) python.stop();
     const state = currentState();
     state.code = currentQuestionData().starter;
     state.stdinLines = [];
@@ -1447,18 +1732,31 @@
     return workspaceIsLocked;
   }
 
-  function lockWorkspace() {
+  function lockWorkspace(options) {
+    const markSubmitted = !options || options.markSubmitted !== false;
     workspaceIsLocked = true;
+    if (python && python.running) python.stop();   // US-15: a live run ends with the exam
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
     ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
       const button = $(id);
       if (button) button.disabled = true;
     });
-    QUESTIONS.forEach((question) => {
-      questionState[question.number].status = "submitted";
-    });
+    if (markSubmitted) {
+      QUESTIONS.forEach((question) => {
+        questionState[question.number].status = "submitted";
+      });
+    }
     renderQuestionSidebar();
     renderSubmissionFacts();
+  }
+
+  // The countdown reached zero: stop working here. The server auto-submits the saved code.
+  function onTimeUp() {
+    if (workspaceIsLocked) return;
+    saveCurrentQuestion();
+    lockWorkspace({ markSubmitted: false });
+    stopAutosave();
+    showToast("Time is up. Your saved code is submitted automatically.", "error");
   }
 
   async function onSubmitExam() {
@@ -1608,7 +1906,8 @@
     if (consoleTab) {
       consoleTab.addEventListener("click", () => {
         activateTab("console");
-        if (stdinLine) stdinLine.focus();
+        if (liveRun && liveRun.pendingInput) liveRun.pendingInput.focus();
+        else if (!python && stdinLine) stdinLine.focus();
       });
     }
 
@@ -1616,16 +1915,8 @@
     if (stdinLine) stdinLine.addEventListener("keydown", onStdinKey);
     if (clearInputBtn) clearInputBtn.addEventListener("click", onClearInput);
 
-    const collapseBtn = $("collapseConsole");
-    const consoleEl = $("console");
-    if (collapseBtn && consoleEl) {
-      collapseBtn.addEventListener("click", () => {
-        const collapsed = consoleEl.classList.toggle("is-collapsed");
-        collapseBtn.setAttribute("aria-expanded", String(!collapsed));
-        const label = collapseBtn.querySelector("span");
-        if (label) label.textContent = collapsed ? "Expand" : "Collapse";
-      });
-    }
+    setupConsoleSize();
+    setupLiveConsole();
 
     editor.onChange((text) => {
       if (applyingProgrammaticChange) return;
