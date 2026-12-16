@@ -28,6 +28,10 @@ JUDGE0_MAX_FILE_SIZE_KB = int(os.getenv("JUDGE0_MAX_FILE_SIZE_KB", "1024"))
 JUDGE0_HTTP_TIMEOUT = float(os.getenv("JUDGE0_HTTP_TIMEOUT", "10"))             # seconds per HTTP call
 JUDGE0_MAX_WAIT_SECONDS = float(os.getenv("JUDGE0_MAX_WAIT_SECONDS", "60"))     # give up waiting for results
 
+# "Run" button in the exam editor (US-15): each student may press Run (or Run tests) this
+# many times per rolling minute; more gets 429 so one student can't flood the sandbox.
+RUN_LIMIT_PER_MINUTE = int(os.getenv("RUN_LIMIT_PER_MINUTE", "10"))
+
 # Grading worker (US-20). A separate process, started with:  python -m worker.run
 WORKER_POLL_SECONDS = float(os.getenv("WORKER_POLL_SECONDS", "2"))     # idle wait between claims
 WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up after this many tries
