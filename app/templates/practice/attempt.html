@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Practice question · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_attempt.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="practice-attempt" id="practiceAttempt" data-question-id="{{ question_id }}">
+  <header class="attempt-head">
+    <a class="attempt-back" href="{{ url_for('student.practice_bank') }}">← Practice bank</a>
+    <h1 id="questionTitle">Loading practice question…</h1>
+    <p class="attempt-meta" id="questionMeta"></p>
+  </header>
+
+  <p class="form-error" id="attemptError" role="alert" hidden></p>
+
+  <div class="attempt-grid">
+    <div class="attempt-main">
+      <article class="attempt-card">
+        <h2>Problem statement</h2>
+        <div class="attempt-statement" id="questionStatement"></div>
+        <h2>Sample tests</h2>
+        <div id="sampleTests"></div>
+      </article>
+
+      <article class="attempt-card">
+        <div class="attempt-editor-head">
+          <h2>Your solution</h2>
+          <button type="button" class="btn btn-secondary" id="resetCode">Reset to starter</button>
+        </div>
+        <div id="editor" class="monaco-host" role="presentation"></div>
+        <textarea id="code" class="code-input" spellcheck="false" autocomplete="off"
+                  autocorrect="off" autocapitalize="off" wrap="off"
+                  aria-label="Practice solution code" hidden></textarea>
+      </article>
+    </div>
+
+    <aside class="attempt-side">
+      <article class="attempt-card">
+        <h2>Run or submit</h2>
+        <label for="stdinInput">Input for Run code</label>
+        <textarea id="stdinInput" rows="2" placeholder="Program input for Run code"></textarea>
+        <div class="attempt-actions">
+          <button type="button" class="btn btn-secondary" id="runCode">Run code</button>
+          <button type="button" class="btn btn-primary" id="submitAttempt">Submit attempt</button>
+        </div>
+        <p class="muted">No timer and no exam rules. Submitting saves an attempt to your
+          practice history, not to exam marks.</p>
+      </article>
+
+      <article class="attempt-card" aria-live="polite">
+        <h2>Result</h2>
+        <div id="outputBody">
+          <p class="muted">Run code or submit an attempt to see the result.</p>
+        </div>
+      </article>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.MONACO_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min";
+</script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/practice_attempt.js') }}"></script>
+{% endblock %}

@@ -28,6 +28,16 @@ class StudentController(BaseController):
         """The filterable practice bank (US-30). The page is untimed and creates no session."""
         return self.render("practice/bank.html")
 
+    def practice_attempt(self, question_id):
+        """The untimed practice editor (US-30). It never starts an exam session or timer."""
+        from flask import abort
+        from app.models.question import Question
+
+        question = Question.find_by_id(question_id)
+        if question is None or question.exam_id is not None:
+            abort(404)
+        return self.render("practice/attempt.html", question_id=question.id)
+
     def exam_workspace(self):
         """The exam workspace page (US-13), opened after starting an exam.
 
