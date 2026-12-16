@@ -12,6 +12,7 @@
   const SESSION_SECONDS = workspaceRoot && workspaceRoot.dataset.secondsLeft !== ""
     ? Number(workspaceRoot.dataset.secondsLeft)
     : null;
+  const SESSION_SYNC_INTERVAL_MS = 30000;   // US-09: pick up a teacher's time extension
   const code = $("code");       // fallback textarea, only shown if Monaco fails to load
   let editor = null;            // US-14: set in DOMContentLoaded by CodeExamEditor.create
   // True while the page itself changes the editor text (e.g. Reset), so that change
@@ -773,6 +774,26 @@
       remaining = Math.max(0, remaining - 1);
       paint();
     }, 1000);
+    if (!SESSION_ID) return;
+    // US-09: re-read the server's deadline on every sync so a mid-exam extension
+    // reaches the countdown without a page reload.
+    async function syncDeadline() {
+      try {
+        const response = await fetch("/api/sessions/" + SESSION_ID, {
+          headers: { "Accept": "application/json" },
+          credentials: "same-origin"
+        });
+        if (!response.ok) return;
+        const session = await response.json();
+        if (typeof session.seconds_left === "number") {
+          remaining = Math.max(0, session.seconds_left);
+          paint();
+        }
+      } catch (err) {
+        // Network drop: keep counting locally; the next sync tries again.
+      }
+    }
+    setInterval(syncDeadline, SESSION_SYNC_INTERVAL_MS);
   }
 
   // ── Rendering helpers ──────────────────────────────────────────────────────
