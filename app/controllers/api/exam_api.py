@@ -8,7 +8,7 @@ transactions and the audit row come from BaseController.
 import pymysql
 from flask import request
 
-from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.exam_content_controller import STARTED_MESSAGE, ExamContentController
 from app.controllers.api.helpers import parse_datetime, parse_number
 from app.models.exam import Exam
 from app.models.question import Question
@@ -19,7 +19,6 @@ MAX_LANGUAGE = 50
 
 # Once a student has started the exam these can no longer change; only the title can.
 LOCKED_AFTER_START = ("duration_minutes", "opens_at", "closes_at")
-STARTED_MESSAGE = "Students have started this exam. Archive it instead."
 CLASSES_LOCKED_MESSAGE = "Students have started this exam; its classes can no longer change."
 
 
