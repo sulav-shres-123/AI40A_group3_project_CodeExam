@@ -24,6 +24,10 @@ class StudentController(BaseController):
         GET /api/student/exams; opening this page never starts a timer."""
         return self.render("student/exams.html")
 
+    def practice_bank(self):
+        """The filterable practice bank (US-30). The page is untimed and creates no session."""
+        return self.render("practice/bank.html")
+
     def exam_workspace(self):
         """The exam workspace page (US-13), opened after starting an exam.
 

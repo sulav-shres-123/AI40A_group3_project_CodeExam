@@ -13,6 +13,7 @@ class StudentRoutes(BaseRoutes):
         c = self.controller
         self.add("/student/dashboard", "dashboard", c.dashboard, roles=STUDENTS)
         self.add("/student/exams", "exams", c.exams, roles=STUDENTS)
+        self.add("/practice", "practice_bank", c.practice_bank, roles=STUDENTS)
         self.add("/student/exam-workspace", "exam_workspace", c.exam_workspace, roles=STUDENTS)
         self.add("/student/sessions/<int:session_id>/workspace", "exam_workspace_session",
                  c.exam_workspace_session, roles=STUDENTS)

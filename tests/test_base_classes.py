@@ -375,6 +375,7 @@ EXPECTED_URLS = {
     "teacher.dashboard": ("/teacher/dashboard", {"GET"}),
     "student.dashboard": ("/student/dashboard", {"GET"}),
     "student.exams": ("/student/exams", {"GET"}),
+    "student.practice_bank": ("/practice", {"GET"}),
     "student.exam_workspace": ("/student/exam-workspace", {"GET"}),
     "student.exam_workspace_session": ("/student/sessions/<int:session_id>/workspace", {"GET"}),
     "student.exam_instructions": ("/student/exams/<int:exam_id>/instructions", {"GET"}),
