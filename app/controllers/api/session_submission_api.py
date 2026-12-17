@@ -25,6 +25,8 @@ class SessionSubmissionApiController(BaseController):
         return self.ok({
             "session_id": session.id,
             "question_id": submission.question_id,
+            "submission_id": submission.id,
+            "status": submission.status,
             "submitted_at": submission.submitted_at.isoformat(),
         })
 
@@ -47,4 +49,9 @@ class SessionSubmissionApiController(BaseController):
             "status": "submitted",
             "submitted_at": submitted_at.isoformat(),
             "submitted_questions": [submission.question_id for submission in saved],
+            "submissions": [
+                {"question_id": submission.question_id, "submission_id": submission.id,
+                 "status": submission.status}
+                for submission in saved
+            ],
         })

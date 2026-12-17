@@ -9,6 +9,7 @@ from app.models.base_model import BaseModel
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.services import clock
+from app.services.auto_submit import finalise_expired
 from app.services.exam_access import check_student_access
 from app.services.sessions import SessionRefused, exam_state, seconds_left, start_session
 
@@ -46,8 +47,13 @@ def _session_body(session, now):
 
 class StudentExamApiController(BaseController):
     def list_exams(self):
-        """Published exams assigned to my classes. Viewing this list creates nothing."""
+        """Published exams assigned to my classes. Viewing this list never starts an exam.
+
+        A session of mine whose time ran out is finished first (US-19), so it shows as
+        submitted even if the worker hasn't swept it yet.
+        """
         student_id = self.current_user.id
+        finalise_expired(student_id)
         now = clock.now()
         items = []
         for exam in Exam.list_published_for_student(student_id):

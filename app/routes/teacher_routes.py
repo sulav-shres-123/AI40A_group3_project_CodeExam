@@ -10,4 +10,8 @@ class TeacherRoutes(BaseRoutes):
     def register(self):
         self.add("/teacher/dashboard", "dashboard", self.controller.dashboard,
                  roles=("teacher",))
+        self.add("/teacher/dashboard/extension", "dashboard_extension",
+                 self.controller.dashboard_extension, roles=("teacher",))
+        self.add("/teacher/exams/<int:exam_id>/monitor", "exam_monitor",
+                 self.controller.exam_monitor, roles=("teacher", "admin"))
         return self.bp

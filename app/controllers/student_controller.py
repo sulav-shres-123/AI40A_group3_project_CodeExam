@@ -37,9 +37,17 @@ class StudentController(BaseController):
 
         session = ExamSession.find_active_for_student(self.current_user.id, clock.now())
         if session is None:
-            return self.render("student/exam_workspace.html", session_id=None,
-                               seconds_left=None, exam_title="")
+            return self._workspace_page(session_id=None, seconds_left=None, exam_title="")
         return self.exam_workspace_session(session.id)
+
+    def _workspace_page(self, **context):
+        """The workspace HTML, cross-origin isolated so the live Python console can pause
+        at input() (US-15, see app/services/isolation.py)."""
+        from flask import make_response
+
+        from app.services.isolation import isolate
+
+        return isolate(make_response(self.render("student/exam_workspace.html", **context)))
 
     def exam_workspace_session(self, session_id):
         """The workspace for one active session (US-13). The session API supplies the
@@ -55,8 +63,7 @@ class StudentController(BaseController):
             return self.redirect_to("student.dashboard")
 
         exam = Exam.find_by_id(session.exam_id)
-        return self.render(
-            "student/exam_workspace.html",
+        return self._workspace_page(
             session_id=session.id,
             seconds_left=seconds_left(session, clock.now()),
             exam_title=exam.title if exam else "Exam",
@@ -79,13 +86,18 @@ class StudentController(BaseController):
 
     def overview(self):
         # Shape expected by static/js/student_dashboard.js. Exams come from
-        # /api/student/exams (US-12); practice progress is US-30.
+        # /api/student/exams (US-12); practice progress is US-30. "courses" are the classes
+        # the admin put me in, with their teacher, so the student can see who their exams
+        # come from.
         from app.models.exam import Exam
         from app.models.exam_session import ExamSession
+        from app.models.school_class import SchoolClass
         from app.services import clock
+        from app.services.auto_submit import finalise_expired
         from app.services.sessions import exam_state
 
         student = self.current_user
+        finalise_expired(student.id)
         now = clock.now()
         upcoming = []
         for exam in Exam.list_published_for_student(student.id):
@@ -94,9 +106,12 @@ class StudentController(BaseController):
             if state in ("upcoming", "open", "in_progress"):
                 upcoming.append({"code": exam.title,
                                  "label": _overview_label(exam.opens_at, state, now)})
+        courses = [{"code": f"{school_class.name} – {school_class.section}",
+                    "teacher": school_class.teacher_name}
+                   for school_class in SchoolClass.list_for_student(student.id)]
         return self.ok({
             "student": {"name": student.name},
-            "courses": [],
+            "courses": courses,
             "upcomingExams": upcoming,
             "practice": {"solved": 0, "total": 0},
         })

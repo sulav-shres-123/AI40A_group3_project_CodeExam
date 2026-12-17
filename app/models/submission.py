@@ -116,6 +116,19 @@ class Submission(BaseModel):
             (session_id, question_id)))
 
     @classmethod
+    def count_submitted_for_exam(cls, exam_id):
+        """{session_id: number of distinct questions answered} for an exam (US-27)."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT s.session_id, COUNT(DISTINCT s.question_id) AS submitted
+            FROM submissions s
+            JOIN exam_sessions es ON es.id = s.session_id
+            WHERE es.exam_id = %s
+            GROUP BY s.session_id
+            """, (exam_id,))
+        return {row["session_id"]: int(row["submitted"]) for row in rows}
+
+    @classmethod
     def find_latest(cls, session_id, question_id):
         return cls.from_row(cls.db().fetch_one(
             """
@@ -140,6 +153,16 @@ class Submission(BaseModel):
             "attempts": self.attempts,
             "claimed_at": self.iso(self.claimed_at),
             "graded_at": self.iso(self.graded_at),
+        }
+
+    def to_progress_dict(self):
+        """Where the queued submission is in grading, safe to show a student."""
+        return {
+            "id": self.id,
+            "status": self.status,
+            "auto_score": float(self.auto_score) if self.auto_score is not None else None,
+            "tests_passed": self.tests_passed,
+            "tests_total": self.tests_total,
         }
 
     def to_student_dict(self):

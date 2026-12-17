@@ -28,6 +28,15 @@ JUDGE0_MAX_FILE_SIZE_KB = int(os.getenv("JUDGE0_MAX_FILE_SIZE_KB", "1024"))
 JUDGE0_HTTP_TIMEOUT = float(os.getenv("JUDGE0_HTTP_TIMEOUT", "10"))             # seconds per HTTP call
 JUDGE0_MAX_WAIT_SECONDS = float(os.getenv("JUDGE0_MAX_WAIT_SECONDS", "60"))     # give up waiting for results
 
+# "Run" button in the exam editor (US-15): each student may press Run (or Run tests) this
+# many times per rolling minute; more gets 429 so one student can't flood the sandbox.
+RUN_LIMIT_PER_MINUTE = int(os.getenv("RUN_LIMIT_PER_MINUTE", "10"))
+
+# Live console (US-15): "Run code" runs Python in the student's browser with Pyodide, so
+# input() can wait for the student to type, like a terminal in VS Code. Grading still runs
+# on the server in Judge0. 0.27.7 = Python 3.12.7. Point this at a local copy to self-host.
+PYODIDE_INDEX_URL = os.getenv("PYODIDE_INDEX_URL", "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/")
+
 # Grading worker (US-20). A separate process, started with:  python -m worker.run
 WORKER_POLL_SECONDS = float(os.getenv("WORKER_POLL_SECONDS", "2"))     # idle wait between claims
 WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up after this many tries
@@ -35,6 +44,25 @@ WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up
 # Environment
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = APP_ENV != "production"
+
+# Account emails (US-07 / US-29, added 17 Dec): new accounts get their sign-in details by
+# email, and students/teachers get a notice when an admin adds them to a class.
+# See app/services/mailer.py. With no MAIL_SERVER, development writes each email to
+# MAIL_OUTBOX_DIR as a .eml file instead; production sends nothing ("off").
+APP_BASE_URL = os.getenv("APP_BASE_URL", "")           # e.g. https://codeexam.example.com
+MAIL_SERVER = os.getenv("MAIL_SERVER", "")              # e.g. smtp.gmail.com
+MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
+MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"      # STARTTLS (port 587)
+MAIL_USE_SSL = os.getenv("MAIL_USE_SSL", "false").lower() == "true"     # SSL from the start (port 465)
+MAIL_USERNAME = os.getenv("MAIL_USERNAME", "")
+MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")          # for Gmail: an app password, not your own
+MAIL_FROM = os.getenv("MAIL_FROM", "CodeExam <no-reply@codeexam.local>")
+MAIL_TIMEOUT = float(os.getenv("MAIL_TIMEOUT", "10"))   # seconds
+MAIL_BACKEND = os.getenv("MAIL_BACKEND",
+                         "smtp" if MAIL_SERVER else ("off" if APP_ENV == "production" else "file"))
+MAIL_OUTBOX_DIR = os.getenv("MAIL_OUTBOX_DIR",
+                            os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                         "instance", "mail_outbox"))
 
 # Uploads (US-07): a class roster is a small CSV, so anything over 1 MB is refused.
 MAX_CONTENT_LENGTH = 1024 * 1024
