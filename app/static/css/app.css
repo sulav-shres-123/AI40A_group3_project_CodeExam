@@ -24,8 +24,11 @@ body { margin: 0; font-family: var(--font); color: var(--color-text); background
 .nav { display: flex; align-items: center; justify-content: space-between;
        padding: var(--space) calc(var(--space) * 3); background: var(--color-surface);
        border-bottom: 1px solid var(--color-border); }
-.nav-brand { font-weight: 700; color: var(--color-primary); text-decoration: none; }
+.nav-brand { display: flex; align-items: center; font-weight: 700; color: var(--color-primary); text-decoration: none; }
+.nav-brand img { height: 36px; width: auto; display: block; }
 .nav-left, .nav-links { display: flex; align-items: center; gap: calc(var(--space) * 2); }
+.nav-user { font-weight: 700; color: var(--color-text); }
+.nav-user-student { margin-left: auto; }
 .inline-form { display: inline; }
 
 /* Cards */
