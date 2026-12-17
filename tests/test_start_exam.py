@@ -215,25 +215,63 @@ def test_start_creates_a_session_with_a_server_deadline(app, client, login, worl
     assert count_sessions(app, world["exam"]) == 1
 
 
-def test_starting_again_is_refused_and_creates_no_second_session(app, client, login, world,
-                                                                 monkeypatch):
+def test_starting_again_returns_the_same_session_without_new_time(app, client, login, world,
+                                                                  monkeypatch):
+    """US-17: reopening the exam resumes the active session instead of refusing it."""
     first_now = OPENS + timedelta(minutes=10)
     set_now(monkeypatch, first_now)
     login(STUDENT)
     first = client.post(f"/api/exams/{world['exam']}/start")
     assert first.status_code == 201
-    session_id = first.get_json()["session_id"]
+    started = first.get_json()
 
-    set_now(monkeypatch, first_now + timedelta(minutes=20))
+    later = first_now + timedelta(minutes=20)
+    set_now(monkeypatch, later)
     response = client.post(f"/api/exams/{world['exam']}/start")
-    assert response.status_code == 409
-    assert "already started" in response.get_json()["message"].lower()
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["session_id"] == started["session_id"]
+    assert body["started_at"] == started["started_at"]
+    assert body["deadline_at"] == started["deadline_at"]
+    assert body["server_now"] == iso(later)
+    assert body["seconds_left"] == started["seconds_left"] - 20 * 60
     assert count_sessions(app, world["exam"]) == 1
 
-    # The original session keeps its original deadline: a refused start adds no time.
+    # Resuming never moves the deadline.
+    with app.app_context():
+        row = get_db().fetch_one("SELECT * FROM exam_sessions WHERE id = %s",
+                                 (started["session_id"],))
+    assert row["deadline_at"] == first_now + timedelta(minutes=DURATION)
+
+
+def test_resuming_after_the_deadline_is_409_time_over(app, client, login, world, monkeypatch):
+    now = OPENS + timedelta(minutes=10)
+    set_now(monkeypatch, now)
+    login(STUDENT)
+    session_id = client.post(f"/api/exams/{world['exam']}/start").get_json()["session_id"]
+
+    set_now(monkeypatch, now + timedelta(minutes=DURATION))   # deadline reached, exam still open
+    response = client.post(f"/api/exams/{world['exam']}/start")
+    assert response.status_code == 409
+    assert response.get_json()["message"] == "Your time for this exam has ended."
+    assert count_sessions(app, world["exam"]) == 1
     with app.app_context():
         row = get_db().fetch_one("SELECT * FROM exam_sessions WHERE id = %s", (session_id,))
-    assert row["deadline_at"] == first_now + timedelta(minutes=DURATION)
+    assert row["deadline_at"] == now + timedelta(minutes=DURATION)
+
+
+def test_resuming_an_expired_session_is_409_time_over(app, client, login, world, monkeypatch):
+    now = OPENS + timedelta(minutes=10)
+    set_now(monkeypatch, now)
+    login(STUDENT)
+    session_id = client.post(f"/api/exams/{world['exam']}/start").get_json()["session_id"]
+    run_sql(app, "UPDATE exam_sessions SET status = 'expired' WHERE id = %s", (session_id,))
+
+    set_now(monkeypatch, now + timedelta(minutes=5))   # still before the deadline
+    response = client.post(f"/api/exams/{world['exam']}/start")
+    assert response.status_code == 409
+    assert response.get_json()["message"] == "Your time for this exam has ended."
+    assert count_sessions(app, world["exam"]) == 1
 
 
 def test_starting_30_minutes_before_close_is_capped_at_close(client, login, world, monkeypatch):
@@ -360,14 +398,20 @@ def test_times_in_the_request_body_are_ignored(app, client, login, world, monkey
     assert row["deadline_at"] == now + timedelta(minutes=DURATION)
 
 
-def test_two_tabs_starting_at_once_create_only_one_session(app, client, login, world, monkeypatch):
+def test_two_tabs_starting_at_once_resume_the_same_session(app, client, login, world,
+                                                           monkeypatch):
     """Simulate the race: the first lookup misses (the other tab hasn't inserted yet), then
-    the INSERT hits the unique key. The second start is refused and no second row appears."""
+    the INSERT hits the unique key. The second tab gets the winner's session back (US-17)
+    and no second row appears."""
     now = OPENS + timedelta(minutes=10)
     set_now(monkeypatch, now)
-    other_deadline = now + timedelta(minutes=DURATION)
+    winner_deadline = now + timedelta(minutes=DURATION)
     run_sql(app, "INSERT INTO exam_sessions (exam_id, student_id, started_at, deadline_at)"
-                 " VALUES (%s, %s, %s, %s)", (world["exam"], world["student"], now, other_deadline))
+                 " VALUES (%s, %s, %s, %s)", (world["exam"], world["student"], now, winner_deadline))
+    with app.app_context():
+        winner_id = get_db().fetch_one(
+            "SELECT id FROM exam_sessions WHERE exam_id = %s AND student_id = %s",
+            (world["exam"], world["student"]))["id"]
 
     real_find_for = ExamSession.find_for.__func__
     calls = {"n": 0}
@@ -378,9 +422,16 @@ def test_two_tabs_starting_at_once_create_only_one_session(app, client, login, w
 
     monkeypatch.setattr(ExamSession, "find_for", classmethod(first_call_misses))
     login(STUDENT)
+    later = now + timedelta(minutes=1)
+    set_now(monkeypatch, later)
     response = client.post(f"/api/exams/{world['exam']}/start")
-    assert response.status_code == 409
-    assert "already started" in response.get_json()["message"].lower()
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["session_id"] == winner_id
+    assert body["started_at"] == iso(now)
+    assert body["deadline_at"] == iso(winner_deadline)
+    assert body["seconds_left"] == DURATION * 60 - 60
+    assert calls["n"] == 2
     assert count_sessions(app, world["exam"]) == 1
 
 
