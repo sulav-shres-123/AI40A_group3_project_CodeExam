@@ -404,7 +404,9 @@
         consoleLog: [],
         status: question.status || (index === 0 ? "in_progress" : "not_started"),
         savedAt: question.savedAt || null,
-        attempts: 0
+        attempts: 0,
+        submissionId: null,
+        grade: null
       };
       if (question.savedAt) lastSaved[question.number] = questionState[question.number].code;
     });
@@ -1032,6 +1034,66 @@
     }
   }
 
+  // ── US-22: poll the grading queue for a submitted answer ──────────────────
+  // The worker grades the queued row (US-20). The page asks GET /api/submissions/<id>
+  // every 3 seconds until the submission is graded or has errored.
+  const POLL_MS = 3000;
+  const pollTimers = {};   // question number -> { submissionId, timer }
+
+  function stopPolling(questionNumber) {
+    const entry = pollTimers[questionNumber];
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    delete pollTimers[questionNumber];
+  }
+
+  function stopAllPolling() {
+    Object.keys(pollTimers).forEach((key) => stopPolling(Number(key)));
+  }
+
+  function startPolling(questionNumber, submissionId) {
+    const existing = pollTimers[questionNumber];
+    if (existing && existing.submissionId === submissionId) return;   // already polling it
+    if (existing) clearTimeout(existing.timer);
+
+    const entry = { submissionId: submissionId, timer: null };
+    pollTimers[questionNumber] = entry;
+
+    const poll = async () => {
+      if (pollTimers[questionNumber] !== entry) return;   // stopped meanwhile
+      let body = null;
+      try {
+        body = await getJson("/api/submissions/" + submissionId);
+      } catch (error) {
+        // A dropped connection is not a grading failure: keep trying quietly.
+        entry.timer = setTimeout(poll, POLL_MS);
+        return;
+      }
+      if (pollTimers[questionNumber] !== entry) return;
+
+      const state = stateFor(questionNumber);
+      if (state) state.grade = body;
+      if (questionNumber === currentQuestion) {
+        renderSubmissionFacts();
+        renderGradedResults();
+      }
+      if (body && (body.status === "graded" || body.status === "error")) {
+        delete pollTimers[questionNumber];
+        return;
+      }
+      entry.timer = setTimeout(poll, POLL_MS);
+    };
+
+    entry.timer = setTimeout(poll, POLL_MS);
+  }
+
+  // Placeholder for now: shows the raw grading status from the polled submission.
+  function renderGradedResults() {
+    const state = currentState();
+    if (!resultsPanel || !state || !state.grade) return;
+    resultsPanel.replaceChildren(el("p", "notice", "Grading: " + state.grade.status));
+  }
+
   // ── Event: Run code ────────────────────────────────────────────────────────
   let running = false;
 
@@ -1213,12 +1275,14 @@
       showToast("Open your exam from the dashboard so this answer can be saved.", "error");
       return;
     }
+    const submittedNumber = currentQuestion;
     saveCurrentQuestion();
 
     const button = $("submitSolution");
     if (button) button.disabled = true;
     try {
-      const response = await fetch("/api/sessions/" + SESSION_ID + "/answers", {
+      // US-20/US-22: queue the answer for the grading worker; nothing runs in Flask.
+      const response = await fetch("/api/submissions", {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -1226,18 +1290,24 @@
           "Content-Type": "application/json",
           "X-CSRFToken": csrfToken()
         },
-        body: JSON.stringify({ question_id: question.id, code: source })
+        body: JSON.stringify({
+          session_id: SESSION_ID,
+          question_id: question.id,
+          code: source
+        })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "That answer could not be saved.");
+      if (!response.ok) throw new Error(data.message || "That answer could not be submitted.");
 
-      const state = currentState();
+      const state = stateFor(submittedNumber);
       state.attempts += 1;
       state.status = "submitted";
+      state.submissionId = data.submission_id;
+      state.grade = null;
       renderQuestionSidebar();
       renderSubmissionFacts();
-      // Full grading is queued and handled by the background worker (US-20).
-      const submittedNumber = currentQuestion;
+      // The worker grades the queued row; poll GET /api/submissions/<id> until it is done.
+      startPolling(submittedNumber, data.submission_id);
       const remaining = unansweredQuestions();
       if (remaining.length) {
         showToast("Q" + submittedNumber + " submitted. " + remaining.length
@@ -1261,6 +1331,7 @@
 
   function lockWorkspace() {
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
+    stopAllPolling();
     ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
       const button = $(id);
       if (button) button.disabled = true;
@@ -1464,5 +1535,6 @@
 
     // US-16: a crash or reload should not lose the last few keystrokes.
     window.addEventListener("pagehide", saveBeforeLeaving);
+    window.addEventListener("beforeunload", stopAllPolling);
   });
 })();
