@@ -3,8 +3,11 @@
 Questions always belong to an exam, and only the teacher who owns that exam may
 change them. The ownership checks (owned_exam, owned_question) come from
 ExamContentController; replies come from BaseController.
+
+Once a student has started the exam, questions can't be added or deleted and their
+grading fields lock (409); the text stays editable. Deleting renumbers the rest.
 """
-from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.exam_content_controller import FIELD_LOCKED_MESSAGE, ExamContentController
 from app.controllers.api.helpers import parse_number
 from app.models.question import Question
 from app.models.test_case import TestCase
@@ -13,6 +16,9 @@ MAX_TITLE = 255
 MAX_TOPIC = 120
 DEFAULT_TOPIC = "General"
 DEFAULT_DIFFICULTY = "Medium"
+# Once a student has started the exam these would change grading, so they lock.
+# The text (title, statement, starter code) stays editable, e.g. to fix a typo.
+LOCKED_AFTER_START = ("points", "cpu_limit", "memory_limit", "position")
 DEFAULT_POINTS = 10
 DEFAULT_CPU_LIMIT = 1.0          # seconds
 DEFAULT_MEMORY_LIMIT = 262144    # KiB (256 MiB)
@@ -97,7 +103,8 @@ def _read_question_fields(data, *, partial=False):
             values["difficulty"] = difficulty.strip()
 
     if "points" in data or not partial:
-        points, message = _positive(data.get("points", DEFAULT_POINTS), "points", maximum=1000)
+        points, message = _positive(data.get("points", DEFAULT_POINTS), "points", integer=True,
+                                    maximum=1000)
         if message:
             errors["points"] = message
         else:
@@ -132,6 +139,9 @@ def _read_question_fields(data, *, partial=False):
 class QuestionApiController(ExamContentController):
     def create(self, exam_id):
         exam, failure = self.owned_exam(exam_id)
+        if failure:
+            return failure
+        failure = self.refuse_if_started(exam.id, "exam")
         if failure:
             return failure
 
@@ -215,11 +225,21 @@ class QuestionApiController(ExamContentController):
         if not values:
             return self.error("Send at least one field to change.")
 
+        # The dashboard sends every field on save, so only a real change is refused.
+        changed = [field for field in LOCKED_AFTER_START
+                   if field in values and float(values[field]) != float(getattr(question, field))]
+        if changed and self.refuse_if_started(question.exam_id, changed[0]):
+            return self.error(FIELD_LOCKED_MESSAGE, status=409,
+                              fields={field: FIELD_LOCKED_MESSAGE for field in changed})
+
         return self.ok(question.update(**values).to_dict())
 
     def delete(self, question_id):
         question, failure = self.owned_question(question_id)
         if failure:
             return failure
-        Question.delete(question.id)
+        failure = self.refuse_if_started(question.exam_id, "question")
+        if failure:
+            return failure
+        Question.delete_and_renumber(question.id, question.exam_id)
         return self.no_content()

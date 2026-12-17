@@ -3,6 +3,7 @@ row per test, then score it. This module, run by the worker, is the only caller 
 """
 from flask import current_app
 
+from app.models.audit_log import AuditLog
 from app.models.question import Question
 from app.models.submission import Submission
 from app.models.submission_result import SubmissionResult
@@ -10,6 +11,7 @@ from app.models.test_case import TestCase
 from app.services import clock
 from app.services.judge0_client import Judge0Unavailable
 from app.services.sandbox import ACCEPTED, INTERNAL_ERROR, TestCase as SandboxCase, run_tests
+from app.services.scoring import partial_score
 from worker.queue import fail, requeue
 
 NO_TESTS = "This question has no tests."
@@ -55,12 +57,19 @@ def grade(submission_id):
         return Submission.find_by_id(submission.id)
 
     if any(result.status == INTERNAL_ERROR for result in results):
-        return _close(submission.id, status="error", auto_score=None, tests_passed=None,
-                      tests_total=None, message=GRADER_FAULT)
+        # A grader fault is not the student's fault: retry like a Judge0 outage.
+        if submission.attempts >= current_app.config["WORKER_MAX_ATTEMPTS"]:
+            fail(submission.id, GRADER_FAULT)
+            # Flag it for the teachers; the score stays NULL, never 0.
+            AuditLog.write(None, "grading_internal_error", "submission", submission.id,
+                           {"attempts": submission.attempts})
+        else:
+            requeue(submission.id)
+        return Submission.find_by_id(submission.id)
 
     passed = sum(1 for result in results if result.status == ACCEPTED)
     total = len(results)
-    score = round(float(question.points) * passed / total, 2)
+    score = partial_score(question.points, passed, total)
 
     db = Submission.db()
     with db.transaction():

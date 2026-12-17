@@ -27,6 +27,9 @@ def create_app(test_config=None):
 
     _register_routes(app)
     _register_error_pages(app)
+
+    from app.services.isolation import register_isolation
+    register_isolation(app)                 # US-15: headers for the live console worker
     return app
 
 
@@ -35,9 +38,11 @@ def _register_routes(app):
     from app.routes.api.admin_api_routes import AdminApiRoutes
     from app.routes.api.class_api_routes import ClassApiRoutes
     from app.routes.api.exam_api_routes import ExamApiRoutes
+    from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
     from app.routes.api.practice_api_routes import PracticeApiRoutes
     from app.routes.api.question_api_routes import QuestionApiRoutes
     from app.routes.api.run_api_routes import RunApiRoutes
+    from app.routes.api.session_api_routes import SessionApiRoutes
     from app.routes.api.session_question_api_routes import SessionQuestionApiRoutes
     from app.routes.api.session_submission_api_routes import SessionSubmissionApiRoutes
     from app.routes.api.student_exam_api_routes import StudentExamApiRoutes
@@ -53,7 +58,8 @@ def _register_routes(app):
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
                    AdminApiRoutes(), ClassApiRoutes(), RunApiRoutes(), PracticeApiRoutes(),
                    StudentExamApiRoutes(), SessionQuestionApiRoutes(),
-                   SessionSubmissionApiRoutes(), SubmissionsApiRoutes()):
+                   SessionSubmissionApiRoutes(), SessionApiRoutes(),
+                   MonitoringApiRoutes(), SubmissionsApiRoutes()):
         app.register_blueprint(routes.register())
 
 

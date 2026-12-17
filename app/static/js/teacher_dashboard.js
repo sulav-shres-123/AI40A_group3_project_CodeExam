@@ -476,7 +476,7 @@ function examTable(list) {
       <td><span class="pill ${s}">${s}</span></td>
       <td>${e.status === "archived"
         ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
-        : `<button type="button" class="btn small" data-act="edit">Edit</button>${e.status === "published"
+        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published"
             ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" class="btn small" data-act="archive">Archive</button><button type="button" class="btn small danger" data-act="del">Delete</button>`}</td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
@@ -515,16 +515,26 @@ function renderFilterButtons() {
 }
 function renderDashboard() {
   const st = allExams.map(examStatus);
+  const live = st.filter((s) => s === "Live").length;
   $("stTotal").textContent = allExams.length;
   $("stUpcoming").textContent = st.filter((s) => s === "Scheduled").length;
-  $("stLive").textContent = st.filter((s) => s === "Live").length;
+  $("stLive").textContent = live;
   $("stDraft").textContent = st.filter((s) => s === "Draft").length;
+  $("navLiveCount").textContent = live + " Live";
+  $("navLive").hidden = live === 0;
+  const liveExam = exams.find((e) => examStatus(e) === "Live");
+  const navMonitor = $("navMonitor");
+  if (navMonitor) {
+    navMonitor.href = liveExam ? `/teacher/exams/${Number(liveExam.id)}/monitor` : "#dashboard";
+    navMonitor.title = liveExam ? `Open live monitor for ${liveExam.title}` : "No exam is live right now";
+  }
   renderFilterButtons();
   $("examList").innerHTML = exams.length
     ? examTable(exams)
     : (showArchived ? emptyArchived : (allExams.length ? emptyFiltered : emptyExams));
 }
 function startNewExam() {
+  if (onExtensionPage()) { location.href = "/teacher/dashboard#create"; return; }
   const inForm = !$("examView").hidden || !$("questionView").hidden;
   if (inForm && (form.title.value.trim() || questions.length) && !confirm("Start a new exam? What you typed so far will be cleared.")) return;
   draft = null; resetAll(); editingExamId = null; location.hash = "create";
@@ -584,6 +594,7 @@ async function onExamTableClick(ev) {
   if (b.dataset.act === "new") return startNewExam();
   const examId = Number(b.closest("tr").dataset.id);
   if (b.dataset.act === "edit") return openExam(examId);
+  if (b.dataset.act === "extensions") return openExtensions(examId);
   if (b.dataset.act === "archive") {
     if (!confirm("Archive this exam? You can unarchive it later.")) return;
     b.disabled = true;
@@ -651,32 +662,194 @@ $("showArchived").addEventListener("change", (e) => {
 });
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
 $("newExamBtn").addEventListener("click", startNewExam);
-$("sideCreate").addEventListener("click", startNewExam);
-$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+const sideCreate = $("sideCreate");
+if (sideCreate) sideCreate.addEventListener("click", startNewExam);
 $("toDash").addEventListener("click", () => {
   if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
   location.hash = "dashboard";
 });
 
+/* ================= time extensions (US-09) ================= */
+let extExamId = null;
+function extStatus(row) {
+  if (row.can_extend) return { label: "Active", cls: "active" };
+  if (row.status === "not_started") return { label: "Not started", cls: "" };
+  if (row.status === "submitted") return { label: "Submitted", cls: "submitted" };
+  if (row.status === "expired") return { label: "Expired", cls: "ended" };
+  return { label: "Ended", cls: "ended" };
+}
+function extSummary(row) {
+  const parts = [];
+  if (Number(row.time_multiplier) !== 1) parts.push(`${Number(row.time_multiplier)}× time`);
+  if (Number(row.extra_minutes)) parts.push(`+${Number(row.extra_minutes)} min`);
+  return parts.length ? parts.join(" and ") : "No extension yet";
+}
+function extensionUrl(examId) {
+  return `/teacher/dashboard/extension?exam=${encodeURIComponent(examId)}`;
+}
+function onExtensionPage() {
+  return location.pathname.replace(/\/+$/, "") === "/teacher/dashboard/extension";
+}
+function openExtensions(examId) {
+  location.href = extensionUrl(examId);
+}
+async function loadExtensions(examId) {
+  $("extError").textContent = "";
+  $("extList").innerHTML = "";
+  $("extLoading").hidden = false;
+  let data;
+  try {
+    data = await api(`/api/exams/${examId}/sessions`);
+  } catch (err) {
+    if (extExamId !== examId) return;
+    $("extLoading").hidden = true;
+    $("extError").textContent = err.message || "Could not load students for this exam.";
+    return;
+  }
+  if (extExamId !== examId) return;
+  $("extLoading").hidden = true;
+  const exam = data.exam || {};
+  $("extExamName").textContent = exam.title || "Exam";
+  $("extExamMeta").textContent = `${exam.duration_minutes || 0} min duration` +
+    (exam.closes_at ? ` · closes ${fmt(fromServer(exam.closes_at))}` : "");
+  renderExtensions(data.students || []);
+}
+function renderExtensions(students) {
+  if (!students.length) {
+    $("extList").innerHTML = `<div class="empty"><p>No students are in this exam's classes yet.</p></div>`;
+    return;
+  }
+  $("extList").innerHTML = students.map((row) => {
+    const st = extStatus(row);
+    const deadline = row.deadline_at ? fmt(fromServer(row.deadline_at)) : null;
+    const details = [];
+    if (deadline) details.push(`Deadline ${deadline}`);
+    details.push(extSummary(row));
+    if (row.can_extend) details.push(`${Math.floor(row.seconds_left / 60)} min left`);
+    const formHtml = row.can_extend
+      ? `<form class="ext-form" data-session-id="${Number(row.session_id)}" data-student-name="${esc(row.name)}">
+          <label>Time multiplier
+            <input type="number" name="time_multiplier" min="1" max="10" step="0.05" value="${Number(row.time_multiplier)}" required>
+          </label>
+          <label>Extra minutes
+            <input type="number" name="extra_minutes" min="0" max="1440" step="1" value="${Number(row.extra_minutes)}" required>
+          </label>
+          <button type="submit" class="btn small primary">Grant extension</button>
+          <span class="error ext-row-error" role="alert"></span>
+        </form>`
+      : `<p class="ext-note">${row.session_id === null
+          ? "Extra time can be granted once the student starts this exam."
+          : "This session has ended; extra time can no longer be granted."}</p>`;
+    return `<div class="ext-row" data-student-id="${Number(row.student_id)}">
+      <div class="ext-info">
+        <div class="ext-name"><strong>${esc(row.name)}</strong>
+          <span class="muted">${esc(row.email)}</span>
+          <span class="ext-status ${st.cls}">${st.label}</span>
+        </div>
+        <p class="ext-meta">${esc(details.join(" · "))}</p>
+      </div>
+      ${formHtml}
+    </div>`;
+  }).join("");
+}
+$("extList").addEventListener("submit", async (e) => {
+  const formEl = e.target.closest(".ext-form");
+  if (!formEl) return;
+  e.preventDefault();
+  const errorEl = formEl.querySelector(".ext-row-error");
+  errorEl.textContent = "";
+  const button = formEl.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+  try {
+    await api(`/api/sessions/${formEl.dataset.sessionId}/extension`, {
+      method: "POST",
+      body: JSON.stringify({
+        time_multiplier: Number(formEl.elements.time_multiplier.value),
+        extra_minutes: Number(formEl.elements.extra_minutes.value)
+      })
+    });
+    toast(`Extra time granted to ${formEl.dataset.studentName || "student"}`);
+    await loadExtensions(extExamId);
+  } catch (err) {
+    const fields = err.fields || {};
+    errorEl.textContent = fields.time_multiplier || fields.extra_minutes || err.message || "Could not grant extra time.";
+    if (button) button.disabled = false;
+  }
+});
+$("extExamSelect").addEventListener("change", (e) => {
+  const examId = Number(e.target.value);
+  if (!examId) return;
+  extExamId = examId;
+  history.replaceState(null, "", extensionUrl(examId));
+  loadExtensions(examId);
+});
+$("extRefresh").addEventListener("click", () => { if (extExamId) loadExtensions(extExamId); });
+$("extBack").addEventListener("click", () => { location.href = "/teacher/dashboard"; });
+async function initExtensionPage() {
+  const requested = Number(new URLSearchParams(location.search).get("exam")) || null;
+  let list;
+  try {
+    list = await api("/api/exams");
+  } catch (err) {
+    $("extLoading").hidden = true;
+    $("extError").textContent = err.message || "Could not load your exams.";
+    return;
+  }
+  if (!list.length) {
+    $("extLoading").hidden = true;
+    $("extError").textContent = "Create an exam first, then come back here to grant extra time.";
+    return;
+  }
+  const select = $("extExamSelect");
+  select.innerHTML = list.map((exam) => `<option value="${Number(exam.id)}">${esc(exam.title)}</option>`).join("");
+  select.hidden = false;
+  const chosen = list.some((exam) => exam.id === requested) ? requested : list[0].id;
+  select.value = String(chosen);
+  if (chosen !== requested) history.replaceState(null, "", extensionUrl(chosen));
+  extExamId = chosen;
+  loadExtensions(chosen);
+}
+
 /* ================= routing between the pages ================= */
-const VIEWS = { dashboard: "dashView", create: "examView", question: "questionView" };
+const VIEWS = { dashboard: "dashView", exams: "dashView", create: "examView", question: "questionView" };
 function route() {
+  if (onExtensionPage()) return;
   let view = location.hash.slice(1) || "dashboard";
   if (view === "question" && !draft) { location.replace("#create"); return; }
   if (!VIEWS[view]) view = "dashboard";
-  ["dashView", "examView", "questionView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
-  document.querySelectorAll(".sidebar a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
-  $("sideCreate").classList.toggle("active", view === "create" || view === "question");
-  $("sidebar").classList.remove("open");
-  if (view === "dashboard") loadExams();
+  ["dashView", "examView", "questionView", "extensionsView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
+  const onDashboard = view === "dashboard";
+  const onExams = view === "exams";
+  $("navDashboard").classList.toggle("is-active", onDashboard);
+  if (onDashboard) $("navDashboard").setAttribute("aria-current", "page");
+  else $("navDashboard").removeAttribute("aria-current");
+  const navExams = $("navExams");
+  if (navExams) {
+    navExams.classList.toggle("is-active", onExams);
+    if (onExams) navExams.setAttribute("aria-current", "page");
+    else navExams.removeAttribute("aria-current");
+  }
+  const sideCreate = $("sideCreate");
+  if (sideCreate) sideCreate.classList.toggle("is-active", view === "create" || view === "question");
+  if (view === "dashboard" || view === "exams") loadExams();
   if (view === "create") {
     renderRows();
     loadClasses();   // fresh list each time the form opens; the ticks are kept in selectedClassIds
     $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam";
   }
-  window.scrollTo(0, 0);
+  if (onExams) {
+    const title = $("examsTitle");
+    if (title) title.scrollIntoView();
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
-window.addEventListener("hashchange", route);
+if (onExtensionPage()) {
+  initExtensionPage();
+} else {
+  window.addEventListener("hashchange", route);
+  route();
+}
 
 /* ================= publish (US-08) ================= */
 function showProblems(list) {
@@ -919,5 +1092,3 @@ function resetAll() {
   renderRows();
 }
 $("cancelBtn").addEventListener("click", resetAll);
-
-route();

@@ -14,8 +14,10 @@ from app.controllers.api.admin_api import AdminApiController
 from app.controllers.api.class_api import ClassApiController
 from app.controllers.api.exam_api import ExamApiController
 from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.monitoring_api import MonitoringApiController
 from app.controllers.api.question_api import QuestionApiController
 from app.controllers.api.run_api import RunApiController
+from app.controllers.api.session_api import SessionApiController
 from app.controllers.api.session_question_api import SessionQuestionApiController
 from app.controllers.api.student_exam_api import StudentExamApiController
 from app.controllers.auth_controller import AuthController
@@ -34,8 +36,10 @@ from app.routes.admin_routes import AdminRoutes
 from app.routes.api.admin_api_routes import AdminApiRoutes
 from app.routes.api.class_api_routes import ClassApiRoutes
 from app.routes.api.exam_api_routes import ExamApiRoutes
+from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
 from app.routes.api.question_api_routes import QuestionApiRoutes
 from app.routes.api.run_api_routes import RunApiRoutes
+from app.routes.api.session_api_routes import SessionApiRoutes
 from app.routes.api.session_question_api_routes import SessionQuestionApiRoutes
 from app.routes.api.student_exam_api_routes import StudentExamApiRoutes
 from app.routes.auth_routes import AuthRoutes
@@ -315,8 +319,9 @@ def test_exam_content_controllers_are_three_levels_deep(controller):
         assert method not in vars(controller)          # used, not copied
 
 
-@pytest.mark.parametrize("controller", [RunApiController, SessionQuestionApiController,
-                                        StudentExamApiController])
+@pytest.mark.parametrize("controller", [RunApiController, SessionApiController,
+                                        SessionQuestionApiController,
+                                        StudentExamApiController, MonitoringApiController])
 def test_other_api_controllers_inherit_base_controller(controller):
     assert controller.__mro__[1] is BaseController
 
@@ -334,7 +339,8 @@ def test_copied_ownership_helpers_are_gone(module, name):
 
 ALL_ROUTES = [AuthRoutes, MainRoutes, TeacherRoutes, StudentRoutes, AdminRoutes,
               ExamApiRoutes, QuestionApiRoutes, CaseApiRoutes, AdminApiRoutes, ClassApiRoutes,
-              RunApiRoutes, StudentExamApiRoutes, SessionQuestionApiRoutes]
+              RunApiRoutes, StudentExamApiRoutes, SessionQuestionApiRoutes, SessionApiRoutes,
+              MonitoringApiRoutes]
 
 
 @pytest.mark.parametrize("routes", ALL_ROUTES)
@@ -373,16 +379,26 @@ EXPECTED_URLS = {
     "auth.change_password": ("/account/password", {"GET", "POST"}),
     "main.home": ("/", {"GET"}),
     "teacher.dashboard": ("/teacher/dashboard", {"GET"}),
+    "teacher.dashboard_extension": ("/teacher/dashboard/extension", {"GET"}),
+    "teacher.question_bank": ("/teacher/question-bank", {"GET"}),
+    "teacher.grading": ("/teacher/grading", {"GET"}),
+    "teacher.classes": ("/teacher/classes", {"GET"}),
+    "teacher.exam_monitor": ("/teacher/exams/<int:exam_id>/monitor", {"GET"}),
     "student.dashboard": ("/student/dashboard", {"GET"}),
     "student.exams": ("/student/exams", {"GET"}),
     "student.practice_bank": ("/practice", {"GET"}),
     "student.practice_history": ("/practice/history", {"GET"}),
     "student.practice_attempt": ("/practice/<int:question_id>", {"GET"}),
     "teacher.practice_bank": ("/teacher/practice", {"GET"}),
+    "student.classes": ("/student/classes", {"GET"}),
+    "student.practice": ("/student/practice", {"GET"}),
+    "student.submissions": ("/student/submissions", {"GET"}),
+    "student.discussion": ("/student/discussion", {"GET"}),
     "student.exam_workspace": ("/student/exam-workspace", {"GET"}),
     "student.exam_workspace_session": ("/student/sessions/<int:session_id>/workspace", {"GET"}),
     "student.exam_instructions": ("/student/exams/<int:exam_id>/instructions", {"GET"}),
     "student.overview": ("/api/student/overview", {"GET"}),
+    "admin.dashboard": ("/admin/dashboard", {"GET"}),
     "admin.users": ("/admin/users", {"GET"}),
     "admin.classes": ("/admin/classes", {"GET"}),
     "admin.roster": ("/admin/roster", {"GET"}),
@@ -412,6 +428,9 @@ EXPECTED_URLS = {
     "exam_api.exam_publish_check": ("/api/exams/<int:exam_id>/publish-check", {"GET"}),
     "exam_api.publish_exam": ("/api/exams/<int:exam_id>/publish", {"POST"}),
     "exam_api.unpublish_exam": ("/api/exams/<int:exam_id>/unpublish", {"POST"}),
+    "session_api.list_exam_sessions": ("/api/exams/<int:exam_id>/sessions", {"GET"}),
+    "monitoring_api.exam_monitor": ("/api/exams/<int:exam_id>/monitor", {"GET"}),
+    "monitoring_api.record_event": ("/api/sessions/<int:session_id>/events", {"POST"}),
     "question_api.create_question": ("/api/exams/<int:exam_id>/questions", {"POST"}),
     "question_api.list_practice": ("/api/teacher/practice/questions", {"GET"}),
     "question_api.create_practice": ("/api/teacher/practice/questions", {"POST"}),
@@ -431,6 +450,7 @@ EXPECTED_URLS = {
     "student_exam_api.instructions": ("/api/exams/<int:exam_id>/instructions", {"GET"}),
     "student_exam_api.start_exam": ("/api/exams/<int:exam_id>/start", {"POST"}),
     "student_exam_api.get_session": ("/api/sessions/<int:session_id>", {"GET"}),
+    "session_api.extend_session": ("/api/sessions/<int:session_id>/extension", {"POST"}),
     "session_question_api.list_questions": ("/api/sessions/<int:session_id>/questions", {"GET"}),
     "session_question_api.get_question": (
         "/api/sessions/<int:session_id>/questions/<int:question_id>", {"GET"}),

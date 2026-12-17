@@ -61,6 +61,9 @@ class SubmissionsApiController:
         if session is None or session.student_id != g.user.id:
             return error("This isn't your submission.", status=403)
         body = submission.to_student_dict()
+        question = Question.find_by_id(submission.question_id)
+        # The workspace needs the full mark to show "7.5 / 10" next to the score (US-22).
+        body["max_points"] = float(question.points) if question is not None else 0.0
         body["results"] = [
             {"position": result.position, "is_hidden": result.is_hidden, "status": result.status}
             for result in SubmissionResult.for_submission(submission.id)

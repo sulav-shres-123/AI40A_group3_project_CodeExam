@@ -9,8 +9,28 @@ from app.models.exam import Exam
 from app.models.question import Question
 from app.models.test_case import TestCase
 
+# Once any student has started an exam, archiving is the only way out (US-03/US-04).
+STARTED_MESSAGE = "Students have started this exam. Archive it instead."
+FIELD_LOCKED_MESSAGE = "Students have started this exam; this field can no longer change."
+
 
 class ExamContentController(BaseController):
+    def refuse_if_started(self, exam_id, field):
+        """409 once a student has started the exam, else None (US-04).
+
+        After a start, changing questions or tests would grade students on different
+        tests, and deleting a question would erase their submissions with it
+        (submissions.question_id is ON DELETE CASCADE).
+        """
+        exam = Exam.find_by_id(exam_id)
+        if exam is not None and exam.has_started():
+            return self.error(STARTED_MESSAGE, status=409, fields={field: STARTED_MESSAGE})
+        return None
+
+    def refuse_if_question_started(self, question_id, field):
+        question = Question.find_by_id(question_id)
+        return self.refuse_if_started(question.exam_id, field) if question else None
+
     def owned_exam(self, exam_id):
         return self.find_owned(Exam, exam_id, "Exam not found.",
                                "You do not have access to this exam.")
