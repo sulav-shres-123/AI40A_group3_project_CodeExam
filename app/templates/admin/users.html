@@ -1,28 +1,76 @@
 {% extends "base.html" %}
 {% block title %}Users · CodeExam{% endblock %}
-{# Every value is auto-escaped by Jinja. Never add |safe to user text here. #}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/roster.css') }}">
+{% endblock %}
+{# Every value the script inserts is escaped by it. Never add |safe to user text here. #}
 {% block content %}
-<section class="card">
-  <h1>Users</h1>
-  {% if users %}
-  <table>
-    <thead>
-      <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Active</th></tr>
-    </thead>
-    <tbody>
+<h1>Users</h1>
+<p class="sub muted">Add teachers and students one at a time. To add a whole class of students, use <a href="{{ url_for('admin.roster') }}">Roster</a>.</p>
+
+<section class="card c-blue">
+  <h2>Add a person</h2>
+  <form id="addUser" class="actions new-class" novalidate>
+    <label for="auName" class="muted">Full name</label>
+    <input id="auName" name="name" maxlength="120" placeholder="e.g. Sita Sharma" autocomplete="off">
+    <label for="auEmail" class="muted">Email (their username)</label>
+    <input id="auEmail" name="email" type="email" maxlength="255" placeholder="sita@school.edu" autocomplete="off">
+    <label for="auRole" class="muted">Role</label>
+    <select id="auRole" name="role">
+      <option value="student">Student</option>
+      <option value="teacher">Teacher</option>
+      <option value="admin">Admin</option>
+    </select>
+    <label for="auClass" class="muted" id="auClassLabel">Class</label>
+    <select id="auClass" name="class_id"><option value="">No class yet</option></select>
+    <button class="btn primary" id="auSave" type="submit">Create account</button>
+  </form>
+  <p class="hint">A password is generated for them. They sign in with their email and that password, then choose their own.</p>
+  <p class="err hidden" id="auErr" role="alert"></p>
+
+  <div id="created" class="hidden" aria-live="polite">
+    <div class="sumrow"><strong id="crTitle"></strong> <span class="pill" id="crMail"></span></div>
+    <div class="tw"><table>
+      <tbody>
+        <tr><th>Sign in at</th><td id="crUrl"></td></tr>
+        <tr><th>Email (username)</th><td id="crEmail"></td></tr>
+        <tr><th>Temporary password</th><td class="pw" id="crPassword"></td></tr>
+      </tbody>
+    </table></div>
+    <p class="hint">This password is shown only now. If the email was not sent, give it to them yourself.</p>
+  </div>
+</section>
+
+<section class="card c-green">
+  <div class="sumrow">
+    <h2 id="usersTitle">Everyone ({{ users|length }})</h2>
+    <label for="roleFilter" class="muted">Show</label>
+    <select id="roleFilter">
+      <option value="">Everyone</option>
+      <option value="student">Students</option>
+      <option value="teacher">Teachers</option>
+      <option value="admin">Admins</option>
+    </select>
+  </div>
+  <p class="err hidden" id="err" role="alert"></p>
+  <div class="tw"><table>
+    <thead><tr><th>Name</th><th>Email (username)</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody id="users">
+      {# First paint from the server; admin_users.js redraws it with the action buttons. #}
       {% for user in users %}
       <tr>
-        <td>{{ user.id }}</td>
         <td>{{ user.name }}</td>
         <td>{{ user.email }}</td>
-        <td>{{ user.role }}</td>
-        <td>{{ "Yes" if user.active else "No" }}</td>
+        <td>{{ user.role|capitalize }}</td>
+        <td>{{ "Active" if user.active else "Inactive" }}</td>
+        <td></td>
       </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">Nobody here yet.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
-  {% else %}
-  <p class="muted">No users yet.</p>
-  {% endif %}
+  </table></div>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin_users.js') }}"></script>{% endblock %}
