@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Practice authoring · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_practice.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="teacher-practice">
+  <header class="practice-author-head">
+    <p class="practice-author-kicker">Teacher authoring</p>
+    <h1>Practice questions</h1>
+    <p class="muted">Create exam-less questions with test cases for the student practice bank.</p>
+    <a class="btn btn-secondary" href="{{ url_for('teacher.dashboard') }}">Back to dashboard</a>
+  </header>
+
+  <div class="practice-author-grid">
+    <section class="practice-author-card">
+      <h2>New practice question</h2>
+      <form id="practiceQuestionForm" novalidate>
+        <label for="qTitle">Title
+          <input id="qTitle" name="title" maxlength="255" autocomplete="off" required>
+        </label>
+        <div class="practice-author-row">
+          <label for="qTopic">Topic
+            <input id="qTopic" name="topic" maxlength="120" value="General" autocomplete="off">
+          </label>
+          <label for="qDifficulty">Difficulty
+            <select id="qDifficulty" name="difficulty">
+              <option value="Easy">Easy</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </label>
+          <label for="qPoints">Points
+            <input id="qPoints" name="points" type="number" min="1" max="1000" value="10">
+          </label>
+        </div>
+        <label for="qStatement">Problem statement
+          <textarea id="qStatement" name="statement" rows="5" required></textarea>
+        </label>
+        <label for="qStarter">Starter code
+          <textarea id="qStarter" name="starter_code" rows="5" spellcheck="false"></textarea>
+        </label>
+
+        <fieldset class="practice-tests-field">
+          <legend>Test cases</legend>
+          <p class="muted">Visible tests are shown to students; hidden tests are used when
+            they submit an attempt.</p>
+          <div id="practiceTestRows"></div>
+          <button type="button" class="btn btn-secondary" id="addPracticeTest">+ Add test case</button>
+        </fieldset>
+
+        <p class="form-error" id="practiceFormError" role="alert" hidden></p>
+        <p class="form-success" id="practiceFormSuccess" role="status" hidden></p>
+        <button type="submit" class="btn btn-primary" id="savePracticeQuestion">Save practice question</button>
+      </form>
+    </section>
+
+    <section class="practice-author-card">
+      <h2>Your practice questions</h2>
+      <p class="muted" id="practiceListLoading">Loading your practice questions…</p>
+      <p class="form-error" id="practiceListError" role="alert" hidden></p>
+      <p class="muted" id="practiceListEmpty" hidden>You have not authored a practice question yet.</p>
+      <div class="practice-authored-list" id="practiceQuestionList"></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/teacher_practice.js') }}"></script>
+{% endblock %}

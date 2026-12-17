@@ -19,6 +19,11 @@ class ExamContentController(BaseController):
         question, failure = self.find_or_404(Question, question_id, "Question not found.")
         if failure:
             return None, failure
+        if question.exam_id is None:
+            # US-30: a teacher-owned practice question has no exam; its author owns it.
+            if question.author_id != self.current_user.id:
+                return None, self.error("You do not have access to this question.", status=403)
+            return question, None
         exam = Exam.find_by_id(question.exam_id) if question.exam_id else None
         if exam is None:
             return None, self.error("Exam not found.", status=404)

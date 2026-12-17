@@ -7,6 +7,7 @@ ExamContentController; replies come from BaseController.
 from app.controllers.api.exam_content_controller import ExamContentController
 from app.controllers.api.helpers import parse_number
 from app.models.question import Question
+from app.models.test_case import TestCase
 
 MAX_TITLE = 255
 MAX_TOPIC = 120
@@ -15,6 +16,40 @@ DEFAULT_DIFFICULTY = "Medium"
 DEFAULT_POINTS = 10
 DEFAULT_CPU_LIMIT = 1.0          # seconds
 DEFAULT_MEMORY_LIMIT = 262144    # KiB (256 MiB)
+MAX_PRACTICE_TESTS = 100
+
+
+def _read_practice_tests(data):
+    """Validate the optional test cases of a teacher-authored practice question (US-30)."""
+    raw_tests = data.get("tests")
+    if not isinstance(raw_tests, list) or not raw_tests:
+        return None, {"tests": "Add at least one test case."}
+    if len(raw_tests) > MAX_PRACTICE_TESTS:
+        return None, {"tests": f"Add no more than {MAX_PRACTICE_TESTS} test cases."}
+
+    tests, errors = [], {}
+    for index, raw in enumerate(raw_tests):
+        if not isinstance(raw, dict):
+            errors[f"tests.{index}"] = "Each test case must be an object."
+            continue
+        stdin = raw.get("stdin", "")
+        expected = raw.get("expected_stdout", "")
+        if not isinstance(stdin, str):
+            errors[f"tests.{index}.stdin"] = "Must be text."
+        if not isinstance(expected, str):
+            errors[f"tests.{index}.expected_stdout"] = "Must be text."
+        if isinstance(stdin, str) and isinstance(expected, str) \
+                and not stdin.strip() and not expected.strip():
+            errors[f"tests.{index}.stdin"] = "A test case needs an input or an expected output."
+        hidden = raw.get("is_hidden", False)
+        if not isinstance(hidden, bool) and hidden not in (0, 1):
+            errors[f"tests.{index}.is_hidden"] = "Must be true or false."
+        tests.append({
+            "stdin": stdin if isinstance(stdin, str) else "",
+            "expected_stdout": expected if isinstance(expected, str) else "",
+            "is_hidden": bool(hidden),
+        })
+    return (tests, None) if not errors else (None, errors)
 
 
 def _positive(value, field, *, integer=False, maximum=None):
@@ -121,6 +156,50 @@ class QuestionApiController(ExamContentController):
             difficulty=values["difficulty"],
         )
         return self.created(question.to_dict())
+
+    def list_practice(self):
+        """Teacher authoring: the current teacher's own exam-less practice questions (US-30)."""
+        questions = Question.list_authored_practice(self.current_user.id)
+        return self.ok({"questions": [
+            dict(question.to_dict(),
+                 tests=[test.to_dict() for test in TestCase.all_for_question(question.id)])
+            for question in questions
+        ]})
+
+    def create_practice(self):
+        """Teacher authoring: create an exam-less practice question with test cases (US-30)."""
+        data, failure = self.json_body()
+        if failure:
+            return failure
+        values, errors = _read_question_fields(data)
+        tests, test_errors = _read_practice_tests(data)
+        if test_errors:
+            errors.update(test_errors)
+        if errors:
+            return self.invalid(errors)
+
+        with self.transaction():
+            question = Question.create(
+                exam_id=None,
+                author_id=self.current_user.id,
+                title=values["title"],
+                statement=values["statement"],
+                starter_code=values.get("starter_code", ""),
+                points=values["points"],
+                cpu_limit=values["cpu_limit"],
+                memory_limit=values["memory_limit"],
+                topic=values["topic"],
+                difficulty=values["difficulty"],
+                source="teacher",
+            )
+            saved_tests = [
+                TestCase.create(question.id, test["stdin"], test["expected_stdout"],
+                                is_hidden=test["is_hidden"])
+                for test in tests
+            ]
+        created = question.to_dict()
+        created["tests"] = [test.to_dict() for test in saved_tests]
+        return self.created(created)
 
     def update(self, question_id):
         question, failure = self.owned_question(question_id)

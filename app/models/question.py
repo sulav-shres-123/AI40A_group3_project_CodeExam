@@ -63,6 +63,14 @@ class Question(BaseModel):
         return cls.from_rows(rows)
 
     @classmethod
+    def list_authored_practice(cls, teacher_id):
+        """A teacher's own exam-less practice questions (US-30), newest first."""
+        rows = cls.db().fetch_all(
+            "SELECT * FROM questions WHERE exam_id IS NULL AND author_id = %s"
+            " ORDER BY id DESC", (teacher_id,))
+        return cls.from_rows(rows)
+
+    @classmethod
     def practice_topics(cls):
         rows = cls.db().fetch_all(
             "SELECT DISTINCT topic FROM questions WHERE exam_id IS NULL ORDER BY topic")
