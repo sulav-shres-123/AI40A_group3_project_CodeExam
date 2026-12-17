@@ -9,9 +9,9 @@ from app import create_app
 from app.models.user import User
 
 DEV_USERS = [
-    ("Dev Admin",   "admin@codeexam.local",   "admin-pass-123",   "admin"),
-    ("Dev Teacher", "teacher@codeexam.local", "teacher-pass-123", "teacher"),
-    ("Dev Student", "student@codeexam.local", "student-pass-123", "student"),
+    ("Suman Adhikari",  "admin@codeexam.local",   "admin-pass-123",   "admin"),
+    ("Ramesh Bhattarai", "teacher@codeexam.local", "teacher-pass-123", "teacher"),
+    ("Sita Sharma",     "student@codeexam.local", "student-pass-123", "student"),
 ]
 
 app = create_app()
