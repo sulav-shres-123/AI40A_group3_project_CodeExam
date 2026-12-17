@@ -37,6 +37,8 @@ button.side-nav-link { width: 100%; background: transparent; font: inherit; font
 .side-nav-dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); flex: 0 0 auto; }
 .side-nav-link.is-active .side-nav-dot { display: block; }
 .side-nav-badge { flex: 0 0 auto; font-size: .7rem; font-weight: 600; line-height: 1.4; padding: 2px 8px; border-radius: 6px; background: var(--blue-soft); color: var(--blue); white-space: nowrap; }
+.side-nav-badge.is-accent,
+.side-nav-link.is-active .side-nav-badge { background: var(--blue); color: #fff; }
 .side-nav-badge.is-live { display: inline-flex; align-items: center; gap: 5px; background: #fdecec; color: var(--red); }
 .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
 
