@@ -37,5 +37,9 @@
       <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.7 14.7A4.5 4.5 0 0 1 20.5 19"/></svg></span>
       <span class="side-nav-label">Classes &amp; Roster</span>
     </a>
+    <a class="side-nav-link{% if active_page == 'practice_bank' %} is-active{% endif %}" href="{{ url_for('teacher.practice_bank') }}"{% if active_page == 'practice_bank' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 5-2 14"/></svg></span>
+      <span class="side-nav-label">Practice Authoring</span>
+    </a>
   </nav>
 </aside>

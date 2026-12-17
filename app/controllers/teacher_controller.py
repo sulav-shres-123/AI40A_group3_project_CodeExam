@@ -15,7 +15,7 @@ class TeacherController(BaseController):
 
     def practice_bank(self):
         """Teacher authoring for exam-less practice questions (US-30)."""
-        return self.render("teacher/practice.html")
+        return self.render("teacher/practice.html", active_page="practice_bank")
 
     def dashboard_extension(self):
         return self.render("teacher/dashboard.html", extension_page=True,

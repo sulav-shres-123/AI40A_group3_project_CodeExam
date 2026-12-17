@@ -26,11 +26,11 @@ class StudentController(BaseController):
 
     def practice_bank(self):
         """The filterable practice bank (US-30). The page is untimed and creates no session."""
-        return self.render("practice/bank.html")
+        return self.render("practice/bank.html", active_page="practice")
 
     def practice_history(self):
         """The student's own practice attempts and pass rate (US-30)."""
-        return self.render("practice/history.html")
+        return self.render("practice/history.html", active_page="practice_history")
 
     def practice_attempt(self, question_id):
         """The untimed practice editor (US-30). It never starts an exam session or timer."""
@@ -40,7 +40,8 @@ class StudentController(BaseController):
         question = Question.find_practice_for_student(question_id, self.current_user.id)
         if question is None:
             abort(404)
-        return self.render("practice/attempt.html", question_id=question.id)
+        return self._workspace_page(workspace_mode="practice", question_id=question.id,
+                                    session_id=None, seconds_left=None, exam_title="")
 
     def classes(self):
         """My Classes: the classes the student is enrolled in, with each teacher."""

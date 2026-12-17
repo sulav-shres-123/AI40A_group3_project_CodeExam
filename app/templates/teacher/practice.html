@@ -1,10 +1,10 @@
-{% extends "base.html" %}
+{% extends "teacher/_layout.html" %}
 {% block title %}Practice authoring · CodeExam{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_practice.css') }}">
 {% endblock %}
 
-{% block content %}
+{% block teacher_content %}
 <div class="teacher-practice">
   <header class="practice-author-head">
     <p class="practice-author-kicker">Teacher authoring</p>
@@ -67,6 +67,6 @@
 </div>
 {% endblock %}
 
-{% block scripts %}
+{% block teacher_scripts %}
 <script src="{{ url_for('static', filename='js/teacher_practice.js') }}"></script>
 {% endblock %}

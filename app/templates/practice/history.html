@@ -1,10 +1,10 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
 {% block title %}Practice history · CodeExam{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/practice_history.css') }}">
 {% endblock %}
 
-{% block content %}
+{% block student_content %}
 <div class="practice-history">
   <header class="history-head">
     <p class="history-kicker">Practice</p>
