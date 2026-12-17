@@ -116,6 +116,19 @@ class Submission(BaseModel):
             (session_id, question_id)))
 
     @classmethod
+    def count_submitted_for_exam(cls, exam_id):
+        """{session_id: number of distinct questions answered} for an exam (US-27)."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT s.session_id, COUNT(DISTINCT s.question_id) AS submitted
+            FROM submissions s
+            JOIN exam_sessions es ON es.id = s.session_id
+            WHERE es.exam_id = %s
+            GROUP BY s.session_id
+            """, (exam_id,))
+        return {row["session_id"]: int(row["submitted"]) for row in rows}
+
+    @classmethod
     def find_latest(cls, session_id, question_id):
         return cls.from_row(cls.db().fetch_one(
             """
