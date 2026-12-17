@@ -45,6 +45,25 @@ WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = APP_ENV != "production"
 
+# Account emails (US-07 / US-29, added 17 Dec): new accounts get their sign-in details by
+# email, and students/teachers get a notice when an admin adds them to a class.
+# See app/services/mailer.py. With no MAIL_SERVER, development writes each email to
+# MAIL_OUTBOX_DIR as a .eml file instead; production sends nothing ("off").
+APP_BASE_URL = os.getenv("APP_BASE_URL", "")           # e.g. https://codeexam.example.com
+MAIL_SERVER = os.getenv("MAIL_SERVER", "")              # e.g. smtp.gmail.com
+MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
+MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"      # STARTTLS (port 587)
+MAIL_USE_SSL = os.getenv("MAIL_USE_SSL", "false").lower() == "true"     # SSL from the start (port 465)
+MAIL_USERNAME = os.getenv("MAIL_USERNAME", "")
+MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")          # for Gmail: an app password, not your own
+MAIL_FROM = os.getenv("MAIL_FROM", "CodeExam <no-reply@codeexam.local>")
+MAIL_TIMEOUT = float(os.getenv("MAIL_TIMEOUT", "10"))   # seconds
+MAIL_BACKEND = os.getenv("MAIL_BACKEND",
+                         "smtp" if MAIL_SERVER else ("off" if APP_ENV == "production" else "file"))
+MAIL_OUTBOX_DIR = os.getenv("MAIL_OUTBOX_DIR",
+                            os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                         "instance", "mail_outbox"))
+
 # Uploads (US-07): a class roster is a small CSV, so anything over 1 MB is refused.
 MAX_CONTENT_LENGTH = 1024 * 1024
 

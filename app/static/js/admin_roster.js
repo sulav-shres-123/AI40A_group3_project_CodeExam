@@ -79,8 +79,14 @@ function renderSummary(result) {
     `<tr><td>${e.row}</td><td>${esc(e.email || "(empty)")}</td><td>${esc(e.reason)}</td></tr>`).join("");
   $("skipWrap").classList.toggle("hidden", !result.errors.length);
 
-  $("pwBody").innerHTML = result.new_accounts.map((account) =>
-    `<tr><td>${esc(account.email)}</td><td class="pw">${esc(account.temporary_password)}</td></tr>`).join("");
+  // Each new student is emailed their sign-in details; the password is still shown once here
+  // so the admin can pass it on by hand if that email did not go out.
+  $("pwBody").innerHTML = result.new_accounts.map((account) => {
+    const mailed = account.email_sent
+      ? '<span class="pill p-ok">Emailed</span>'
+      : '<span class="pill p-bad">Not sent: give them this password</span>';
+    return `<tr><td>${esc(account.email)}</td><td class="pw">${esc(account.temporary_password)}</td><td>${mailed}</td></tr>`;
+  }).join("");
   $("pwWrap").classList.toggle("hidden", !result.new_accounts.length);
 
   $("sum").classList.remove("hidden");

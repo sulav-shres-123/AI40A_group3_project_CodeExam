@@ -5,6 +5,7 @@ import re
 from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.user import User
+from app.services import mailer
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 REQUIRED_COLUMNS = ("name", "email")
@@ -44,10 +45,16 @@ def enroll(school_class, rows, actor_id):
 
     A skipped row never stops the upload: its reason goes into "errors" and the other
     rows still count. The temporary password of a new account appears only here.
+
+    After the commit (17 Dec): each new student is emailed their sign-in details, and an
+    existing student who was not yet in the class gets a short notice. "emailed" counts the
+    emails that went out; each new account also says whether its email_sent.
     """
     added = linked = 0
     errors = []
     new_accounts = []
+    welcome = []       # (account dict, user, temporary password) for the emails after commit
+    notices = []       # existing students newly added to the class
     seen = set()
     with get_db().transaction():
         for row in rows:
@@ -68,21 +75,36 @@ def enroll(school_class, rows, actor_id):
                 errors.append(_skip(row, "Not a student account"))
                 continue
             if existing is not None:
-                school_class.add_student(existing.id)      # no-op if already in the class
+                if school_class.add_student(existing.id):  # False if already in the class
+                    notices.append(existing)
                 linked += 1
             else:
                 student, temporary_password = User.create_with_temporary_password(
                     name, email, "student")
                 school_class.add_student(student.id)
-                new_accounts.append({"name": name, "email": email,
-                                     "temporary_password": temporary_password})
+                account = {"name": name, "email": email,
+                           "temporary_password": temporary_password}
+                new_accounts.append(account)
+                welcome.append((account, student, temporary_password))
                 added += 1
 
         AuditLog.write(actor_id, "class.roster_uploaded", "class", school_class.id,
                        {"added": added, "linked": linked, "skipped": len(errors)})
 
+    emailed = _send_roster_emails(school_class, welcome, notices)
     return {"added": added, "linked": linked, "skipped": len(errors),
-            "errors": errors, "new_accounts": new_accounts}
+            "errors": errors, "new_accounts": new_accounts, "emailed": emailed}
+
+
+def _send_roster_emails(school_class, welcome, notices):
+    """One SMTP connection for the whole upload. Marks each new account's email_sent."""
+    messages = [mailer.account_message(user, password, classes=[school_class])
+                for _, user, password in welcome]
+    messages += [mailer.class_added_message(user, school_class) for user in notices]
+    results = mailer.send_all(messages)
+    for (account, _, _), sent in zip(welcome, results):
+        account["email_sent"] = sent
+    return sum(results)
 
 
 def _skip(row, reason):
