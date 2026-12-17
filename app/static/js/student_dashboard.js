@@ -17,8 +17,6 @@ function renderOverview(d) {
   const courses = d.courses || [];
   const p = d.practice || { solved: 0, total: 0 };
 
-  $("subtitle").textContent = [d.term, d.student && d.student.name].filter(Boolean).join(" · ");
-
   // "courses" are the classes the admin put me in, each with its teacher.
   $("courseCount").textContent = courses.length;
   $("courseList").textContent = courses.length
