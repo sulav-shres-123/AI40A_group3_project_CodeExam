@@ -413,10 +413,36 @@
     graded: "pill-green",
     error: "pill-red"
   };
-  const POLL_INTERVAL_MS = 2000;
-  const POLL_TIMEOUT_MS = 90000;
-  const pollTimers = {};
-  const pollStartedAt = {};
+  const POLL_MS = 3000;
+  const pollTimers = {};   // question number -> { submissionId, timer }
+
+  // US-22: the seven grading statuses Judge0 can produce, in plain words and colours.
+  const RESULT_LABELS = {
+    "Accepted": "Accepted",
+    "Wrong Answer": "Wrong answer",
+    "Time Limit": "Too slow",
+    "Memory Limit": "Memory limit",
+    "Compile Error": "Compile error",
+    "Runtime Error": "Runtime error",
+    "Internal Error": "Grader problem"
+  };
+
+  const RESULT_TONES = {
+    "Accepted": "pass",
+    "Wrong Answer": "fail",
+    "Time Limit": "warn",
+    "Memory Limit": "warn",
+    "Compile Error": "fail",
+    "Runtime Error": "runtime",
+    "Internal Error": "fault"
+  };
+
+  // Whole marks stay whole ("6 / 10"); fractions keep up to two decimals ("6.67 / 10").
+  function formatPoints(value) {
+    const number = Number(value);
+    if (!isFinite(number)) return "0";
+    return String(Math.round(number * 100) / 100);
+  }
 
   const questionState = {};
   const lastSaved = {};
@@ -438,6 +464,7 @@
         autoScore: question.autoScore != null ? question.autoScore : null,
         testsPassed: question.testsPassed != null ? question.testsPassed : null,
         testsTotal: question.testsTotal != null ? question.testsTotal : null,
+        grade: null,
         attempts: 0
       };
       if (question.savedAt) lastSaved[question.number] = questionState[question.number].code;
@@ -572,19 +599,63 @@
     return data;
   }
 
-  // ── US-20: follow a queued submission until the worker finishes it ──────────
-  function stopPolling(number) {
-    if (pollTimers[number]) clearTimeout(pollTimers[number]);
-    delete pollTimers[number];
-    delete pollStartedAt[number];
+  // ── US-20/US-22: follow a queued submission until the worker grades it ──────
+  // The page asks GET /api/submissions/<id> every 3 seconds until the submission is
+  // graded or has errored, then renders the score and the per-test result badges.
+  function stopPolling(questionNumber) {
+    const entry = pollTimers[questionNumber];
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    delete pollTimers[questionNumber];
   }
 
-  function startPolling(number) {
-    const state = stateFor(number);
-    if (!state || !state.submissionId) return;
-    stopPolling(number);
-    pollStartedAt[number] = Date.now();
-    pollTimers[number] = setTimeout(() => pollSubmission(number), POLL_INTERVAL_MS);
+  function stopAllPolling() {
+    Object.keys(pollTimers).forEach((key) => stopPolling(Number(key)));
+  }
+
+  function startPolling(questionNumber, submissionId) {
+    const existing = pollTimers[questionNumber];
+    if (existing && existing.submissionId === submissionId) return;   // already polling it
+    if (existing) clearTimeout(existing.timer);
+
+    const entry = { submissionId: submissionId, timer: null };
+    pollTimers[questionNumber] = entry;
+
+    const poll = async () => {
+      if (pollTimers[questionNumber] !== entry) return;   // stopped meanwhile
+      let body = null;
+      try {
+        body = await getJson("/api/submissions/" + submissionId);
+      } catch (error) {
+        // A dropped connection is not a grading failure: keep trying quietly.
+        entry.timer = setTimeout(poll, POLL_MS);
+        return;
+      }
+      if (pollTimers[questionNumber] !== entry) return;
+
+      const state = stateFor(questionNumber);
+      if (state) {
+        state.grade = body;
+        if (body) {
+          state.gradeStatus = body.status;
+          state.autoScore = body.auto_score;
+          state.testsPassed = body.tests_passed;
+          state.testsTotal = body.tests_total;
+        }
+      }
+      if (questionNumber === currentQuestion) {
+        renderSubmissionFacts();
+        renderGradedResults();
+      }
+      if (body && (body.status === "graded" || body.status === "error")) {
+        delete pollTimers[questionNumber];
+        if (questionNumber === currentQuestion) announceGrade(questionNumber, body);
+        return;
+      }
+      entry.timer = setTimeout(poll, POLL_MS);
+    };
+
+    entry.timer = setTimeout(poll, POLL_MS);
   }
 
   function resumePolling() {
@@ -592,38 +663,9 @@
       const state = questionState[key];
       if (state.submissionId &&
           (state.gradeStatus === "queued" || state.gradeStatus === "running")) {
-        startPolling(Number(key));
+        startPolling(Number(key), state.submissionId);
       }
     });
-  }
-
-  async function pollSubmission(number) {
-    const state = stateFor(number);
-    delete pollTimers[number];
-    if (!state || !state.submissionId) return;
-
-    let finished = false;
-    try {
-      const data = await getJson("/api/submissions/" + state.submissionId);
-      state.gradeStatus = data.status;
-      state.autoScore = data.auto_score;
-      state.testsPassed = data.tests_passed;
-      state.testsTotal = data.tests_total;
-      if (number === currentQuestion) renderSubmissionFacts();
-      finished = data.status === "graded" || data.status === "error";
-      if (finished && number === currentQuestion) announceGrade(number, data);
-    } catch (error) {
-      // A short network hiccup must not stop the worker; try again below.
-    }
-    if (finished) {
-      delete pollStartedAt[number];
-      return;
-    }
-    if (Date.now() - (pollStartedAt[number] || Date.now()) > POLL_TIMEOUT_MS) {
-      stopPolling(number);
-      return;
-    }
-    pollTimers[number] = setTimeout(() => pollSubmission(number), POLL_INTERVAL_MS);
   }
 
   function announceGrade(number, data) {
@@ -1083,7 +1125,11 @@
 
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
+    if (state.grade) {
+      renderGradedResults();
+    } else {
+      resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
+    }
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -1226,30 +1272,109 @@
     const state = currentState();
     if (!state) return;
     if ($("attemptCount")) $("attemptCount").textContent = String(state.attempts);
+    const grade = state.grade;
 
-    let label = STATUS_LABELS[state.status];
-    let colour = state.status === "in_progress" ? "pill-amber" : "pill-blue";
-    if (state.status === "submitted") {
-      const grade = state.gradeStatus || "queued";
-      label = GRADE_LABELS[grade] || GRADE_LABELS.queued;
-      colour = GRADE_PILLS[grade] || GRADE_PILLS.queued;
-    }
     if ($("lastStatus")) {
-      $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+      if (grade) {
+        let colour = "pill-amber";
+        let label = "Grading…";
+        if (grade.status === "graded") {
+          const passed = Number(grade.tests_passed) || 0;
+          const total = Number(grade.tests_total) || 0;
+          label = "Graded";
+          colour = total > 0 && passed === total ? "pill-green"
+            : passed > 0 ? "pill-amber" : "pill-red";
+        } else if (grade.status === "error") {
+          label = "Not scored";
+          colour = "pill-red";
+        }
+        $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+      } else {
+        let label = STATUS_LABELS[state.status];
+        let colour = state.status === "in_progress" ? "pill-amber" : "pill-blue";
+        if (state.status === "submitted") {
+          const status = state.gradeStatus || "queued";
+          label = GRADE_LABELS[status] || GRADE_LABELS.queued;
+          colour = GRADE_PILLS[status] || GRADE_PILLS.queued;
+        }
+        $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+      }
     }
     if ($("lastScore")) {
       const score = $("lastScore");
       score.title = "";
-      if (state.gradeStatus === "graded" && state.autoScore != null) {
-        score.textContent = state.autoScore + " / " + currentQuestionData().points;
-        if (state.testsTotal != null) {
-          score.title = state.testsPassed + " / " + state.testsTotal + " tests passed";
+      if (grade && grade.status === "graded") {
+        score.textContent = formatPoints(grade.auto_score) + " / "
+          + formatPoints(grade.max_points);
+        if (grade.tests_total != null) {
+          score.title = grade.tests_passed + " / " + grade.tests_total + " tests passed";
         }
+      } else if (grade) {
+        score.textContent = "–";
       } else if (state.status === "submitted") {
-        score.textContent = state.gradeStatus === "error" ? "–" : "Pending";
+        const status = state.gradeStatus || "queued";
+        if (status === "graded" && state.autoScore != null) {
+          score.textContent = state.autoScore + " / " + currentQuestionData().points;
+          if (state.testsTotal != null) {
+            score.title = state.testsPassed + " / " + state.testsTotal + " tests passed";
+          }
+        } else {
+          score.textContent = status === "error" ? "–" : "Pending";
+        }
       } else {
         score.textContent = "–";
       }
+    }
+  }
+
+  function renderGradedResults() {
+    const state = currentState();
+    if (!resultsPanel || !state || !state.grade) return;
+    const grade = state.grade;
+
+    if (grade.status === "error") {
+      resultsPanel.replaceChildren(el("p", "notice",
+        "This submission could not be scored. It was not marked wrong."));
+      if (passCount) {
+        passCount.textContent = "–";
+        passCount.classList.remove("all-pass", "has-fail");
+      }
+      return;
+    }
+    if (grade.status !== "graded") {
+      resultsPanel.replaceChildren(el("p", "notice", "Grading your submission…"));
+      if (passCount) {
+        passCount.textContent = "…";
+        passCount.classList.remove("all-pass", "has-fail");
+      }
+      return;
+    }
+
+    const passed = Number(grade.tests_passed) || 0;
+    const total = Number(grade.tests_total) || 0;
+    const allPass = total > 0 && passed === total;
+
+    const summary = el("div", "grade-summary");
+    summary.append(el("strong", null,
+      "Score " + formatPoints(grade.auto_score) + " / " + formatPoints(grade.max_points)));
+    summary.append(el("span", null, " — " + passed + " of " + total + " test"
+      + (total === 1 ? "" : "s") + " passed"));
+
+    // Only the test position, its hidden flag and the status are shown: never the
+    // hidden test's input, expected output, or the student's output.
+    const rows = (grade.results || []).map((result) => {
+      const row = el("div", "result-card" + (result.status === "Accepted" ? "" : " is-fail"));
+      row.append(el("span", "result-name",
+        (result.is_hidden ? "Hidden test " : "Test ") + result.position));
+      row.append(el("span", "result-badge tone-" + (RESULT_TONES[result.status] || "fault"),
+        RESULT_LABELS[result.status] || result.status));
+      return row;
+    });
+    resultsPanel.replaceChildren(summary, ...rows);
+    if (passCount) {
+      passCount.textContent = passed + "/" + total;
+      passCount.classList.toggle("all-pass", allPass);
+      passCount.classList.toggle("has-fail", !allPass);
     }
   }
 
@@ -1721,12 +1846,14 @@
       showToast("Open your exam from the dashboard so this answer can be saved.", "error");
       return;
     }
+    const submittedNumber = currentQuestion;
     saveCurrentQuestion();
 
     const button = $("submitSolution");
     if (button) button.disabled = true;
     try {
-      const response = await fetch("/api/sessions/" + SESSION_ID + "/answers", {
+      // US-20/US-22: queue the answer for the grading worker; nothing runs in Flask.
+      const response = await fetch("/api/submissions", {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -1734,12 +1861,16 @@
           "Content-Type": "application/json",
           "X-CSRFToken": csrfToken()
         },
-        body: JSON.stringify({ question_id: question.id, code: source })
+        body: JSON.stringify({
+          session_id: SESSION_ID,
+          question_id: question.id,
+          code: source
+        })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "That answer could not be saved.");
+      if (!response.ok) throw new Error(data.message || "That answer could not be submitted.");
 
-      const state = currentState();
+      const state = stateFor(submittedNumber);
       state.attempts += 1;
       state.status = "submitted";
       state.submissionId = data.submission_id || state.submissionId;
@@ -1747,11 +1878,11 @@
       state.autoScore = null;
       state.testsPassed = null;
       state.testsTotal = null;
+      state.grade = null;
       renderQuestionSidebar();
       renderSubmissionFacts();
-      // US-20: the worker grades the queued row; follow it from here.
-      startPolling(currentQuestion);
-      const submittedNumber = currentQuestion;
+      // The worker grades the queued row; poll GET /api/submissions/<id> until it is done.
+      startPolling(submittedNumber, data.submission_id);
       const remaining = unansweredQuestions();
       if (remaining.length) {
         showToast("Q" + submittedNumber + " submitted. " + remaining.length
@@ -1784,6 +1915,7 @@
     workspaceIsLocked = true;
     if (python && python.running) python.stop();   // US-15: a live run ends with the exam
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
+    stopAllPolling();
     ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
       const button = $(id);
       if (button) button.disabled = true;
@@ -2005,5 +2137,6 @@
 
     // US-16: a crash or reload should not lose the last few keystrokes.
     window.addEventListener("pagehide", saveBeforeLeaving);
+    window.addEventListener("beforeunload", stopAllPolling);
   });
 })();
