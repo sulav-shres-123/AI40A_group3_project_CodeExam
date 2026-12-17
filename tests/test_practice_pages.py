@@ -1,5 +1,8 @@
 """Practice pages are student-only and load their data through the practice API (US-30)."""
+from datetime import datetime
+
 from app.models.exam import Exam
+from app.models.practice_attempt import PracticeAttempt
 from app.models.question import Question
 from tests.conftest import STUDENT, TEACHER
 
@@ -34,6 +37,55 @@ def test_practice_bank_js_uses_filters_and_clear(client):
     assert "clearFilters" in js
     assert "No practice questions match these filters." in js
     assert "textContent" in js
+
+
+def test_practice_history_page_renders_for_students(client, login):
+    login(STUDENT)
+    response = client.get("/practice/history")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "Practice history" in page
+    assert 'id="summaryAttempts"' in page
+    assert 'id="summaryRate"' in page
+    assert 'id="historyRows"' in page
+    assert "practice_history.js" in page
+    assert 'href="/practice/history"' in page
+
+
+def test_practice_history_page_is_students_only(client, login):
+    response = client.get("/practice/history")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+    login(TEACHER)
+    assert client.get("/practice/history").status_code == 403
+
+
+def test_practice_history_js_uses_the_history_api(client):
+    js = client.get("/static/js/practice_history.js").get_data(as_text=True)
+    assert "/api/practice/history" in js
+    assert "pass_rate" in js
+    assert "question_title" in js
+    assert "textContent" in js
+
+
+def test_dashboard_counts_distinct_fully_passed_practice_questions(
+        app, client, login, user_id):
+    with app.app_context():
+        solved = Question.create(exam_id=None, author_id=None, title="Solved",
+                                 statement="Pass this one.", position=1)
+        partial = Question.create(exam_id=None, author_id=None, title="Partial",
+                                  statement="Keep trying.", position=2)
+        student_id = user_id(STUDENT)
+        PracticeAttempt.create(student_id, solved.id, "pass", "completed", 2, 2,
+                               attempted_at=datetime(2026, 12, 15, 9, 0))
+        PracticeAttempt.create(student_id, solved.id, "pass-again", "completed", 2, 2,
+                               attempted_at=datetime(2026, 12, 15, 10, 0))
+        PracticeAttempt.create(student_id, partial.id, "partial", "completed", 1, 2,
+                               attempted_at=datetime(2026, 12, 15, 11, 0))
+
+    login(STUDENT)
+    body = client.get("/api/student/overview").get_json()
+    assert body["practice"] == {"solved": 1, "total": 2}
 
 
 def test_practice_attempt_page_renders_untimed_editor(app, client, login):

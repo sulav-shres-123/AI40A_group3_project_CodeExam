@@ -28,6 +28,10 @@ class StudentController(BaseController):
         """The filterable practice bank (US-30). The page is untimed and creates no session."""
         return self.render("practice/bank.html")
 
+    def practice_history(self):
+        """The student's own practice attempts and pass rate (US-30)."""
+        return self.render("practice/history.html")
+
     def practice_attempt(self, question_id):
         """The untimed practice editor (US-30). It never starts an exam session or timer."""
         from flask import abort
@@ -96,6 +100,8 @@ class StudentController(BaseController):
         # /api/student/exams (US-12); practice progress is US-30.
         from app.models.exam import Exam
         from app.models.exam_session import ExamSession
+        from app.models.practice_attempt import PracticeAttempt
+        from app.models.question import Question
         from app.services import clock
         from app.services.sessions import exam_state
 
@@ -112,5 +118,8 @@ class StudentController(BaseController):
             "student": {"name": student.name},
             "courses": [],
             "upcomingExams": upcoming,
-            "practice": {"solved": 0, "total": 0},
+            "practice": {
+                "solved": PracticeAttempt.solved_count_for_student(student.id),
+                "total": Question.count_practice(),
+            },
         })

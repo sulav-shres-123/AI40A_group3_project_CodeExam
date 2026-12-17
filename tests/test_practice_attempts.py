@@ -58,6 +58,20 @@ def test_full_pass_requires_every_test_and_completed_status():
     assert not PracticeAttempt.is_full_pass("error", 2, 2)
 
 
+def test_solved_count_is_distinct_and_requires_a_full_pass(app, user_id):
+    with app.app_context():
+        solved = _question(user_id)
+        partial = Question.create(exam_id=None, author_id=user_id(TEACHER), title="Partial",
+                                  statement="Not yet.", position=2)
+        student_id = user_id(STUDENT)
+        PracticeAttempt.create(student_id, solved.id, "pass", "completed", 1, 1)
+        PracticeAttempt.create(student_id, solved.id, "pass-again", "completed", 1, 1)
+        PracticeAttempt.create(student_id, partial.id, "partial", "completed", 1, 2)
+        PracticeAttempt.create(student_id, partial.id, "error", "error", None, 2)
+        assert PracticeAttempt.solved_count_for_student(student_id) == 1
+        assert PracticeAttempt.solved_count_for_student(user_id(TEACHER)) == 0
+
+
 def test_history_includes_question_details_and_excludes_other_students(app, user_id):
     with app.app_context():
         question = _question(user_id)

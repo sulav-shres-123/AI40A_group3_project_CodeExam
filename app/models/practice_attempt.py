@@ -56,6 +56,18 @@ class PracticeAttempt(BaseModel):
         return self.is_full_pass(self.status, self.tests_passed, self.tests_total)
 
     @classmethod
+    def solved_count_for_student(cls, student_id):
+        """How many different questions the student has fully passed at least once."""
+        row = cls.db().fetch_one(
+            """
+            SELECT COUNT(DISTINCT question_id) AS n
+            FROM practice_attempts
+            WHERE student_id = %s AND status = 'completed'
+              AND tests_total > 0 AND tests_passed = tests_total
+            """, (student_id,))
+        return int(row["n"])
+
+    @classmethod
     def history_for_student(cls, student_id):
         """The student's attempts, newest first, with the question's bank details."""
         rows = cls.db().fetch_all(

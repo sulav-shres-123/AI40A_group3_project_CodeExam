@@ -14,6 +14,7 @@ class StudentRoutes(BaseRoutes):
         self.add("/student/dashboard", "dashboard", c.dashboard, roles=STUDENTS)
         self.add("/student/exams", "exams", c.exams, roles=STUDENTS)
         self.add("/practice", "practice_bank", c.practice_bank, roles=STUDENTS)
+        self.add("/practice/history", "practice_history", c.practice_history, roles=STUDENTS)
         self.add("/practice/<int:question_id>", "practice_attempt", c.practice_attempt,
                  roles=STUDENTS)
         self.add("/student/exam-workspace", "exam_workspace", c.exam_workspace, roles=STUDENTS)
