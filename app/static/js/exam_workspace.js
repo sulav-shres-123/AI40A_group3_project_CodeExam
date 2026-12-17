@@ -1817,17 +1817,18 @@
     }
     saveCurrentQuestion();
 
-    // US-18: every question must be submitted on its own before the exam can be ended.
+    // US-18: ending the exam submits every question, including ones not submitted yet
+    // (with the code in the editor). Warn the student which ones those are first.
     const pending = unansweredQuestions();
-    if (pending.length) {
-      const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
-        + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
-      showToast("Submit each question before ending the exam. Still open: " + listed
-        + ".", "error");
-      selectQuestion(pending[0].number);
+    const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
+      + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
+    const warning = pending.length
+      ? "You haven't submitted " + listed + " yet. Their current code will be submitted as it is.\n\n"
+      : "";
+    if (!window.confirm(warning + "Submit the exam now? You cannot reopen it after submitting.")) {
+      if (pending.length) selectQuestion(pending[0].number);
       return;
     }
-    if (!window.confirm("Submit the exam now? You cannot reopen it after submitting.")) return;
 
     const button = $("submitExam");
     if (button) button.disabled = true;

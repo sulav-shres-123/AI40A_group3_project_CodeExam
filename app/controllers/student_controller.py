@@ -86,13 +86,18 @@ class StudentController(BaseController):
 
     def overview(self):
         # Shape expected by static/js/student_dashboard.js. Exams come from
-        # /api/student/exams (US-12); practice progress is US-30.
+        # /api/student/exams (US-12); practice progress is US-30. "courses" are the classes
+        # the admin put me in, with their teacher, so the student can see who their exams
+        # come from.
         from app.models.exam import Exam
         from app.models.exam_session import ExamSession
+        from app.models.school_class import SchoolClass
         from app.services import clock
+        from app.services.auto_submit import finalise_expired
         from app.services.sessions import exam_state
 
         student = self.current_user
+        finalise_expired(student.id)
         now = clock.now()
         upcoming = []
         for exam in Exam.list_published_for_student(student.id):
@@ -101,9 +106,12 @@ class StudentController(BaseController):
             if state in ("upcoming", "open", "in_progress"):
                 upcoming.append({"code": exam.title,
                                  "label": _overview_label(exam.opens_at, state, now)})
+        courses = [{"code": f"{school_class.name} – {school_class.section}",
+                    "teacher": school_class.teacher_name}
+                   for school_class in SchoolClass.list_for_student(student.id)]
         return self.ok({
             "student": {"name": student.name},
-            "courses": [],
+            "courses": courses,
             "upcomingExams": upcoming,
             "practice": {"solved": 0, "total": 0},
         })
