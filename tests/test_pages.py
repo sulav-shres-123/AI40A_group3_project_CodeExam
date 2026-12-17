@@ -22,6 +22,97 @@ def test_teacher_lands_on_teacher_dashboard(client, login):
     assert b"Instructor Portal" in page.data
 
 
+def test_teacher_dashboard_sidebar_lists_teacher_sections(client, login):
+    login(TEACHER)
+    page = client.get("/teacher/dashboard").data
+    for label in (b"Dashboard", b"My Exams", b"Question Bank", b"Live Monitor",
+                  b"Grading &amp; Overrides", b"Classes &amp; Roster"):
+        assert label in page
+    assert b'id="navMonitor"' in page
+    assert b'id="newExamBtn"' in page
+    assert b"4 active" in page
+    assert b"3 pending" in page
+
+
+def test_teacher_header_shows_only_logo_and_account(client, login):
+    login(TEACHER)
+    page = client.get("/teacher/dashboard").data
+    assert b"images/logo.png" in page
+    assert b"Test Teacher (teacher)" in page
+    assert b"Log out" in page
+    assert b">Dashboard</a>" not in page
+
+
+def test_teacher_sidebar_links_to_the_teacher_pages(client, login):
+    login(TEACHER)
+    page = client.get("/teacher/dashboard").data
+    for href in (b'href="/teacher/dashboard"', b'href="/teacher/dashboard#exams"',
+                 b'href="/teacher/question-bank"', b'href="/teacher/grading"',
+                 b'href="/teacher/classes"'):
+        assert href in page
+    assert b'href="#"' not in page
+
+
+def test_teacher_question_bank_page_lists_own_questions(client, login, app):
+    login(TEACHER)
+    response = client.get("/teacher/question-bank")
+    assert response.status_code == 200
+    data = response.data
+    assert b"Question Bank" in data
+    assert b'id="sideNav"' in data
+    assert b"teacher_dashboard.css" in data
+    assert b'aria-current="page"' in data
+
+
+def test_teacher_grading_and_classes_pages_open_for_a_teacher(client, login):
+    login(TEACHER)
+    for url, heading in (("/teacher/grading", b"Grading &amp; Overrides"),
+                         ("/teacher/classes", b"Classes &amp; Roster")):
+        page = client.get(url)
+        assert page.status_code == 200
+        assert heading in page.data
+        assert b'id="sideNav"' in page.data
+
+
+def test_teacher_pages_are_teacher_only(client, login):
+    login(STUDENT)
+    for url in ("/teacher/question-bank", "/teacher/grading", "/teacher/classes"):
+        assert client.get(url).status_code == 403
+    login(ADMIN)
+    for url in ("/teacher/question-bank", "/teacher/grading", "/teacher/classes"):
+        assert client.get(url).status_code == 403
+
+
+def test_student_sidebar_links_to_the_student_pages(client, login):
+    login(STUDENT)
+    page = client.get("/student/dashboard").data
+    for href in (b'href="/student/dashboard"', b'href="/student/exams"',
+                 b'href="/student/classes"', b'href="/student/practice"',
+                 b'href="/student/submissions"', b'href="/student/discussion"'):
+        assert href in page
+    assert b'href="#"' not in page
+
+
+def test_student_subpages_open_with_the_student_sidebar(client, login):
+    login(STUDENT)
+    for url, heading in (("/student/classes", b"<h1>My Classes</h1>"),
+                         ("/student/practice", b"<h1>Practice &amp; Homework</h1>"),
+                         ("/student/submissions", b"<h1>Submissions &amp; Feedback</h1>"),
+                         ("/student/discussion", b"<h1>Discussion</h1>")):
+        page = client.get(url)
+        assert page.status_code == 200
+        assert heading in page.data
+        assert b'id="sideNav"' in page.data
+        assert b'aria-current="page"' in page.data
+
+
+def test_student_subpages_are_student_only(client, login):
+    login(TEACHER)
+    for url in ("/student/classes", "/student/practice", "/student/submissions",
+                "/student/discussion"):
+        assert client.get(url).status_code == 403
+
+
 def test_student_lands_on_the_student_dashboard(client, login):
     login(STUDENT)
     response = client.get("/")
@@ -29,7 +120,7 @@ def test_student_lands_on_the_student_dashboard(client, login):
     assert response.headers["Location"].endswith("/student/dashboard")
     page = client.get("/student/dashboard")
     assert page.status_code == 200
-    assert b"Overview" in page.data
+    assert b"Dashboard" in page.data
 
 
 def test_student_dashboard_has_the_available_exams_section(client, login):
@@ -39,6 +130,22 @@ def test_student_dashboard_has_the_available_exams_section(client, login):
     assert b'id="examRows"' in page
     assert b"/api/student/exams" in client.get(
         "/static/js/student_dashboard.js").data
+
+
+def test_student_dashboard_sidebar_lists_student_sections(client, login):
+    login(STUDENT)
+    page = client.get("/student/dashboard").data
+    for label in (b"Dashboard", b"My Exams", b"My Classes", b"Practice &amp; Homework",
+                  b"Submissions &amp; Feedback", b"Discussion"):
+        assert label in page
+
+
+def test_student_header_shows_logo_and_account(client, login):
+    login(STUDENT)
+    page = client.get("/student/dashboard").data
+    assert b"images/logo.png" in page
+    assert b"Test Student (student)" in page
+    assert b"Log out" in page
 
 
 def test_student_exams_page_opens_for_a_student(client, login):
@@ -131,6 +238,26 @@ def test_student_overview_api_needs_login(client):
     response = client.get("/api/student/overview")
     assert response.status_code == 401
     assert response.get_json()["error"] == "login_required"
+
+
+def test_admin_dashboard_renders_inside_the_dashboard_shell(client, login):
+    login(ADMIN)
+    page = client.get("/admin/dashboard")
+    assert page.status_code == 200
+    data = page.data
+    for label in (b"Dashboard", b"Users", b"Classes", b"Roster Upload", b"Audit Log"):
+        assert label in data
+    assert b"images/logo.png" in data
+    assert b"Test Admin (admin)" in data
+    assert b"Log out" in data
+
+
+def test_admin_pages_show_the_admin_sidebar(client, login):
+    login(ADMIN)
+    for url in ("/admin/users", "/admin/classes", "/admin/roster"):
+        data = client.get(url).data
+        assert b'id="sideNav"' in data
+        assert b"admin_dashboard.css" in data
 
 
 def test_admin_roster_page_renders_upload_form(client, login):

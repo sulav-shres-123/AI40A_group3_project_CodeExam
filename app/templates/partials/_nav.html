@@ -1,20 +1,8 @@
 <header class="nav">
   <div class="nav-left">
-    <a class="nav-brand" href="{{ url_for('main.home') }}">CodeExam</a>
-    {% if current_user %}
-    <nav class="nav-links" aria-label="Main">
-      {% if current_user.role == "teacher" %}
-        <a href="{{ url_for('teacher.dashboard') }}">Dashboard</a>
-      {% elif current_user.role == "student" %}
-        <a href="{{ url_for('student.dashboard') }}">Dashboard</a>
-        <a href="{{ url_for('student.exams') }}">My exams</a>
-      {% elif current_user.role == "admin" %}
-        <a href="{{ url_for('admin.users') }}">Users</a>
-        <a href="{{ url_for('admin.classes') }}">Classes</a>
-        <a href="{{ url_for('admin.roster') }}">Roster</a>
-      {% endif %}
-    </nav>
-    {% endif %}
+    <a class="nav-brand" href="{{ url_for('main.home') }}">
+      <img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam home">
+    </a>
   </div>
   <nav class="nav-links" aria-label="Account">
     {% if current_user %}

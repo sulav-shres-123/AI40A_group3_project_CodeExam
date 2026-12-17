@@ -655,7 +655,8 @@ $("showArchived").addEventListener("change", (e) => {
 });
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
 $("newExamBtn").addEventListener("click", startNewExam);
-$("sideCreate").addEventListener("click", startNewExam);
+const sideCreate = $("sideCreate");
+if (sideCreate) sideCreate.addEventListener("click", startNewExam);
 $("toDash").addEventListener("click", () => {
   if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
   location.hash = "dashboard";
@@ -803,7 +804,7 @@ async function initExtensionPage() {
 }
 
 /* ================= routing between the pages ================= */
-const VIEWS = { dashboard: "dashView", create: "examView", question: "questionView" };
+const VIEWS = { dashboard: "dashView", exams: "dashView", create: "examView", question: "questionView" };
 function route() {
   if (onExtensionPage()) return;
   let view = location.hash.slice(1) || "dashboard";
@@ -811,17 +812,30 @@ function route() {
   if (!VIEWS[view]) view = "dashboard";
   ["dashView", "examView", "questionView", "extensionsView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
   const onDashboard = view === "dashboard";
+  const onExams = view === "exams";
   $("navDashboard").classList.toggle("is-active", onDashboard);
   if (onDashboard) $("navDashboard").setAttribute("aria-current", "page");
   else $("navDashboard").removeAttribute("aria-current");
-  $("sideCreate").classList.toggle("is-active", view === "create" || view === "question");
-  if (view === "dashboard") loadExams();
+  const navExams = $("navExams");
+  if (navExams) {
+    navExams.classList.toggle("is-active", onExams);
+    if (onExams) navExams.setAttribute("aria-current", "page");
+    else navExams.removeAttribute("aria-current");
+  }
+  const sideCreate = $("sideCreate");
+  if (sideCreate) sideCreate.classList.toggle("is-active", view === "create" || view === "question");
+  if (view === "dashboard" || view === "exams") loadExams();
   if (view === "create") {
     renderRows();
     loadClasses();   // fresh list each time the form opens; the ticks are kept in selectedClassIds
     $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam";
   }
-  window.scrollTo(0, 0);
+  if (onExams) {
+    const title = $("examsTitle");
+    if (title) title.scrollIntoView();
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
 if (onExtensionPage()) {
   initExtensionPage();
