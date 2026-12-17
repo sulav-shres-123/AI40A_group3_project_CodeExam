@@ -14,7 +14,6 @@ DUPLICATE_KEY = 1062   # MySQL error code for a UNIQUE key clash
 
 NOT_OPEN_YET = "This exam hasn't opened yet."
 CLOSED = "This exam has closed."
-ALREADY_STARTED = "You've already started this exam. Open it from your dashboard to resume."
 ALREADY_IN_EXAM = "You already have an exam in progress. Finish it before starting another."
 ALREADY_SUBMITTED = "You've already submitted this exam."
 TIME_OVER = "Your time for this exam has ended."
@@ -63,32 +62,36 @@ def exam_state(exam, session, now):
     return "open"
 
 
-def _existing_or_refuse(session):
-    """Refuse a start when the student already has a session for this exam.
+def _existing_or_resume(session, now):
+    """Resume an active session before its deadline (US-17), or refuse a closed one.
 
-    Only an active session gets ALREADY_STARTED; a submitted or expired one keeps
-    its own message.
+    A submitted session keeps ALREADY_SUBMITTED; an expired session or one past its
+    deadline keeps TIME_OVER. An active session before the deadline is returned as-is:
+    its started_at and deadline_at are never touched.
     """
     if session.status == "submitted":
         raise SessionRefused(ALREADY_SUBMITTED)
-    if session.status == "expired":
+    if session.status == "expired" or now >= session.deadline_at:
         raise SessionRefused(TIME_OVER)
-    raise SessionRefused(ALREADY_STARTED)
+    return session
 
 
 def start_session(exam, student_id):
-    """Start the student's session. Returns (session, created=True).
+    """Start the student's session, or resume it if it is already running (US-17).
+
+    Returns (session, created). created is True only for a brand new row; resuming an
+    active session returns (session, False) with the original deadline untouched.
 
     The caller must already have run check_student_access. Raises SessionRefused (409)
-    before the open time, at or after the close time, if the student has submitted, if a
-    session already exists for this exam (US-12: resume from the dashboard), or if another
-    exam is still in progress: one student sits one exam at a time.
+    before the open time, at or after the close time, if the student has submitted, if
+    their session has expired or run out of time, or if another exam is still in
+    progress: one student sits one exam at a time.
     """
+    now = clock.now()
     existing = ExamSession.find_for(exam.id, student_id)
     if existing is not None:
-        _existing_or_refuse(existing)
+        return _existing_or_resume(existing, now), False
 
-    now = clock.now()
     if exam.opens_at is not None and now < exam.opens_at:
         raise SessionRefused(NOT_OPEN_YET)
     if exam.closes_at is not None and now >= exam.closes_at:
@@ -105,8 +108,8 @@ def start_session(exam, student_id):
     except pymysql.err.IntegrityError as clash:
         if clash.args[0] != DUPLICATE_KEY:
             raise
-        # Another tab won the race: one session exists, so the second start is refused too.
-        _existing_or_refuse(ExamSession.find_for(exam.id, student_id))
+        # Another tab won the race: resume its session if it is still valid, else refuse.
+        return _existing_or_resume(ExamSession.find_for(exam.id, student_id), now), False
 
 
 def require_active_session(session_id, student_id):

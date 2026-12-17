@@ -79,17 +79,18 @@ class StudentExamApiController(BaseController):
         return self.ok(instructions_for(exam, self.current_user.id))
 
     def start(self, exam_id):
-        """Start my session. The request body is ignored on purpose.
+        """Start my session, or resume it if it is already active (US-17).
 
-        A second start for the same exam is refused (US-12); the student resumes from
-        the dashboard, which links straight to the running session.
+        The request body is ignored on purpose. A new session answers 201; reopening an
+        exam with an active session answers 200 with the same session_id and deadline.
         """
         exam = check_student_access(Exam.find_by_id(exam_id), self.current_user.id)
         try:
-            session, _ = start_session(exam, self.current_user.id)
+            session, created = start_session(exam, self.current_user.id)
         except SessionRefused as refused:
             return self.error(refused.message, status=refused.status)
-        return self.created(_session_body(session, clock.now()))
+        body = _session_body(session, clock.now())
+        return self.created(body) if created else self.ok(body)
 
     def get_session(self, session_id):
         """My own session, with the server time so the countdown (US-19) can correct
