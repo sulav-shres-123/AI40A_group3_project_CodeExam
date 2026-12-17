@@ -458,6 +458,53 @@
     return meta ? meta.content : "";
   }
 
+  // US-27: report monitored signals to the teacher's live monitor. Fire-and-forget so a
+  // failed event POST never interrupts the editor or autosave.
+  function recordIntegrityEvent(eventType, detail) {
+    if (!SESSION_ID) return;
+    fetch("/api/sessions/" + SESSION_ID + "/events", {
+      method: "POST",
+      credentials: "same-origin",
+      keepalive: true,
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken()
+      },
+      body: JSON.stringify({ event_type: eventType, detail: detail || null })
+    }).catch(() => {});
+  }
+
+  function startIntegrityMonitor() {
+    if (!SESSION_ID) return;
+    let lastTabBlurAt = 0;
+
+    function noteTabBlur(detail) {
+      const now = Date.now();
+      if (now - lastTabBlurAt < 1000) return;   // one tab switch can fire blur + visibilitychange
+      lastTabBlurAt = now;
+      recordIntegrityEvent("tab_blur", detail);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) noteTabBlur("Switched away from the exam tab");
+    });
+    window.addEventListener("blur", () => {
+      if (!document.hidden) noteTabBlur("Exam window lost focus");
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
+    });
+    document.addEventListener("paste", (event) => {
+      const target = event.target;
+      const inEditor = target && typeof target.closest === "function"
+        && (target.closest("#editor") || target.closest("#code")
+            || target.closest(".monaco-editor"));
+      recordIntegrityEvent("paste_attempt",
+        "Paste attempted in " + (inEditor ? "code editor" : "exam page"));
+    }, true);
+  }
+
   // US-15: every run names the exam session, so the server refuses runs after the deadline
   // (409) and counts them against the per-minute limit (429).
   async function postRun(payload) {
@@ -1541,6 +1588,7 @@
         showToast(err.message, "error");
       }
     }
+    startIntegrityMonitor();
 
     editor.open(currentQuestion, currentState().code);
     updateQueuedInput();
