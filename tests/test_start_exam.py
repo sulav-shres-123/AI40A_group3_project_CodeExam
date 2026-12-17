@@ -551,7 +551,7 @@ def test_dashboard_lists_a_published_exam_from_my_class(client, login, world, mo
     login(STUDENT)
     data = client.get("/api/student/overview").get_json()
     assert data["upcomingExams"] == [{"code": "Midterm", "label": "open now"}]
-    assert data["courses"] == []
+    assert data["courses"] == [{"code": "CS200 – A", "teacher": TEACHER["name"]}]
     assert data["practice"] == {"solved": 0, "total": 0}
 
 
