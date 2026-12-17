@@ -65,6 +65,23 @@ class ExamSession(BaseModel):
         return cls.insert(exam_id=exam_id, student_id=student_id,
                           started_at=started_at, deadline_at=deadline_at)
 
+    @classmethod
+    def list_students_for_exam(cls, exam_id):
+        """Every student in the exam's classes, with their session columns (or NULLs if
+        they have not started). Used by the teacher's US-09 extension panel."""
+        return cls.db().fetch_all(
+            """
+            SELECT DISTINCT u.id AS student_id, u.name, u.email,
+                            s.id AS session_id, s.started_at, s.deadline_at,
+                            s.time_multiplier, s.extra_minutes, s.status
+            FROM exam_classes ec
+            JOIN class_students cs ON cs.class_id = ec.class_id
+            JOIN users u ON u.id = cs.student_id
+            LEFT JOIN exam_sessions s ON s.exam_id = ec.exam_id AND s.student_id = u.id
+            WHERE ec.exam_id = %s
+            ORDER BY u.name, u.id
+            """, (exam_id,))
+
     def to_dict(self):
         return {
             "id": self.id,

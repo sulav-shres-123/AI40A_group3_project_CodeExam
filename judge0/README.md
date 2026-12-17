@@ -32,6 +32,9 @@ It checks for cgroup v1 (and offers to switch, with a backup), checks Docker, cr
 The results go to `judge0/linux_test_report.txt` (git-ignored). Run it again any time: existing secrets are
 kept. Other options: `--check`, `--stop`, `--remove`, `--undo-grub`, `--config`, `--help`.
 
+**Python 3.11 or newer is needed** (`requirements.txt` pins WTForms 3.3.2). Ubuntu 22.04 ships 3.10, so
+install `sudo apt install -y python3.11 python3.11-venv` first; the script finds it and builds the venv with it.
+
 ## Manual setup
 
 1. Install **Docker** (Docker Engine on Linux, Docker Desktop elsewhere) and start it.
@@ -78,9 +81,40 @@ Ways to fix, best first:
    kernelCommandLine = cgroup_no_v1=none systemd.unified_cgroup_hierarchy=0
    ```
    On the team laptop tested on 29 Nov 2026 (WSL 3.0.5, kernel 6.18), cgroup v1 mounts were blocked
-   even in a privileged container, so this option was not tried. Judge0 was then removed from that laptop
-   and testing moved to Linux (`setup_linux.sh`).
+   even in a privileged container, so this option was not tried. That laptop now uses option 1 as a VM
+   (see below).
 3. Don't use the public/hosted Judge0 API for real exams: student code would leave our servers.
+
+### Windows: Ubuntu VM in VirtualBox (tested 15 Dec 2026, 10/10 `pytest -m judge0` passed)
+
+A full VM has its own Linux kernel, so cgroup v1 works there even though WSL can't do it.
+
+1. Install VirtualBox (`winget install Oracle.VirtualBox`) and create an **Ubuntu Server 22.04** VM:
+   4 GB RAM, 25 GB disk, NAT network with port forwarding `127.0.0.1:2358 → 2358` (and `2222 → 22` for SSH).
+2. **Give it 1 CPU** if Windows' hypervisor is on (Docker Desktop, WSL or Memory integrity turn it on;
+   the VirtualBox log then says `fall back to NEM`). With 2 CPUs the VM hung at
+   "Loading essential drivers" on every boot.
+3. Inside the VM: install `git python3.11 python3.11-venv socat`, clone the repo and run
+   `bash judge0/setup_linux.sh` (it switches GRUB to cgroup v1 the first time; reboot and run it again).
+4. Judge0 is published on `127.0.0.1` *inside* the VM, which VirtualBox's port forwarding can't reach.
+   Add a small relay in the VM so Windows can (still reachable only from the laptop):
+   ```bash
+   sudo tee /etc/systemd/system/judge0-relay.service >/dev/null <<'EOF'
+   [Unit]
+   Description=Relay VirtualBox NAT port 2358 to Judge0
+   After=network-online.target docker.service
+   [Service]
+   ExecStart=/usr/bin/socat TCP-LISTEN:2358,bind=10.0.2.15,reuseaddr,fork TCP:127.0.0.1:2358
+   Restart=always
+   [Install]
+   WantedBy=multi-user.target
+   EOF
+   sudo systemctl enable --now judge0-relay
+   ```
+5. On Windows, in `.env`: `JUDGE0_URL=http://127.0.0.1:2358` (not `localhost`, which may try IPv6 first)
+   and `JUDGE0_AUTH_TOKEN` = `AUTHN_TOKEN` from the VM's `judge0/judge0.conf`.
+
+Start the VM before working on grading (`VBoxManage startvm <name> --type headless`); Judge0 starts with it.
 
 Until Judge0 works on your machine, everything else still works: the unit tests fake Judge0, and the
 real sandbox tests skip themselves.

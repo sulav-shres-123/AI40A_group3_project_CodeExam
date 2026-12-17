@@ -41,6 +41,16 @@ class Question(BaseModel):
         return cls._next_position(exam_id=exam_id)
 
     @classmethod
+    def delete_and_renumber(cls, question_id, exam_id):
+        """Delete a question, then number the exam's remaining questions 1, 2, 3...
+        with no gaps (US-04). Both happen in one transaction."""
+        with cls.db().transaction():
+            cls.delete(question_id)
+            for number, question in enumerate(cls.list_for_exam(exam_id), start=1):
+                if question.position != number:
+                    question.save(position=number)
+
+    @classmethod
     def create(cls, exam_id, author_id, title, statement, starter_code="",
                points=10, cpu_limit=1.0, memory_limit=262144, position=None,
                source="teacher"):
