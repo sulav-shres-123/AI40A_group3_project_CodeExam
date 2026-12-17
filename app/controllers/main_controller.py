@@ -6,6 +6,7 @@ from app.controllers.base_controller import BaseController
 DASHBOARDS = {
     "teacher": "teacher.dashboard",
     "student": "student.dashboard",
+    "admin": "admin.users",          # the admin's first job is adding teachers and students
 }
 
 
