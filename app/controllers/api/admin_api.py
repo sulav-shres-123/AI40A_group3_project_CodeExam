@@ -4,6 +4,10 @@ Only admins create accounts (no public sign-up, changed 1 Dec). A new or reset a
 temporary password: it is returned ONCE, to the admin, in the response that created it, and is
 never stored in plain text or written to the audit log.
 
+Since 17 Dec the new user is also emailed their sign-in details (app/services/mailer.py), after
+the account is saved. email_sent in the reply says whether that worked; if not, the admin
+passes the temporary password on themselves.
+
 Every change to a user writes an audit_log row in the same transaction.
 Replies, lookups, transactions and the audit row come from BaseController.
 """
@@ -16,6 +20,7 @@ from app.controllers.api.helpers import parse_number
 from app.controllers.base_controller import BaseController
 from app.models.audit_log import AuditLog
 from app.models.user import User
+from app.services import mailer
 
 DEFAULT_AUDIT_LIMIT = 50
 MAX_AUDIT_LIMIT = 500
@@ -79,7 +84,9 @@ class AdminApiController(BaseController):
             # Someone created the same email a moment ago.
             return self.error(EMAIL_TAKEN, fields={"email": EMAIL_TAKEN})
 
-        return self.created({"user": user.to_dict(), "temporary_password": temporary_password})
+        email_sent = mailer.send(mailer.account_message(user, temporary_password))
+        return self.created({"user": user.to_dict(), "temporary_password": temporary_password,
+                             "email_sent": email_sent})
 
     def update_user(self, user_id):
         user, failure = self.find_or_404(User, user_id, "User not found.")
@@ -148,7 +155,8 @@ class AdminApiController(BaseController):
         with self.transaction():
             temporary_password = user.reset_temporary_password()
             self.audit("user.password_reset", "user", user.id)
-        return self.ok({"temporary_password": temporary_password})
+        email_sent = mailer.send(mailer.account_message(user, temporary_password, reset=True))
+        return self.ok({"temporary_password": temporary_password, "email_sent": email_sent})
 
     def audit_log(self):
         limit = DEFAULT_AUDIT_LIMIT
