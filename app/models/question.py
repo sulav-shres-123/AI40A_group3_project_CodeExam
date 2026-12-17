@@ -44,11 +44,31 @@ class Question(BaseModel):
     def next_position(cls, exam_id):
         return cls._next_position(exam_id=exam_id)
 
+    @staticmethod
+    def _practice_scope(student_id):
+        """SQL + params for the practice bank (US-30).
+
+        Without a student this is only exam-less questions. With a student it also
+        includes questions from closed/archived exams assigned to that student's classes.
+        Draft and published exams never enter the practice bank.
+        """
+        if student_id is None:
+            return "exam_id IS NULL", ()
+        return (
+            "(exam_id IS NULL OR exam_id IN ("
+            "SELECT e.id FROM exams e"
+            " JOIN exam_classes ec ON ec.exam_id = e.id"
+            " JOIN class_students cs ON cs.class_id = ec.class_id"
+            " WHERE cs.student_id = %s AND e.status IN ('closed', 'archived')))",
+            (student_id,),
+        )
+
     @classmethod
-    def list_practice(cls, topic=None, difficulty=None):
-        """Practice-bank questions (exam_id IS NULL), optionally filtered."""
-        conditions = ["exam_id IS NULL"]
-        params = []
+    def list_practice(cls, topic=None, difficulty=None, student_id=None):
+        """Practice-bank questions, optionally filtered by topic and difficulty."""
+        scope, scope_params = cls._practice_scope(student_id)
+        conditions = [scope]
+        params = list(scope_params)
         if topic:
             conditions.append("topic = %s")
             params.append(topic)
@@ -63,6 +83,15 @@ class Question(BaseModel):
         return cls.from_rows(rows)
 
     @classmethod
+    def find_practice_for_student(cls, question_id, student_id):
+        """One accessible practice-bank question for a student, or None."""
+        scope, scope_params = cls._practice_scope(student_id)
+        row = cls.db().fetch_one(
+            "SELECT * FROM questions WHERE id = %s AND " + scope,
+            (question_id,) + scope_params)
+        return cls.from_row(row)
+
+    @classmethod
     def list_authored_practice(cls, teacher_id):
         """A teacher's own exam-less practice questions (US-30), newest first."""
         rows = cls.db().fetch_all(
@@ -71,14 +100,18 @@ class Question(BaseModel):
         return cls.from_rows(rows)
 
     @classmethod
-    def practice_topics(cls):
+    def practice_topics(cls, student_id=None):
+        scope, params = cls._practice_scope(student_id)
         rows = cls.db().fetch_all(
-            "SELECT DISTINCT topic FROM questions WHERE exam_id IS NULL ORDER BY topic")
+            "SELECT DISTINCT topic FROM questions WHERE " + scope + " ORDER BY topic",
+            params)
         return [row["topic"] for row in rows]
 
     @classmethod
-    def count_practice(cls):
-        row = cls.db().fetch_one("SELECT COUNT(*) AS n FROM questions WHERE exam_id IS NULL")
+    def count_practice(cls, student_id=None):
+        scope, params = cls._practice_scope(student_id)
+        row = cls.db().fetch_one(
+            "SELECT COUNT(*) AS n FROM questions WHERE " + scope, params)
         return int(row["n"])
 
     @classmethod

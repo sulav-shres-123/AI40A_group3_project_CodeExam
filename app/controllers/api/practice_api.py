@@ -34,17 +34,19 @@ class PracticeApiController(BaseController):
             message = "difficulty must be one of: Easy, Medium, Hard."
             return self.error(message, fields={"difficulty": message})
 
+        student_id = self.current_user.id
         questions = Question.list_practice(topic=topic or None,
-                                           difficulty=difficulty or None)
+                                           difficulty=difficulty or None,
+                                           student_id=student_id)
         return self.ok({
             "questions": [self._summary(question) for question in questions],
-            "topics": Question.practice_topics(),
+            "topics": Question.practice_topics(student_id=student_id),
             "difficulties": list(Question.DIFFICULTIES),
         })
 
     def get_question(self, question_id):
-        question = Question.find_by_id(question_id)
-        if question is None or question.exam_id is not None:
+        question = Question.find_practice_for_student(question_id, self.current_user.id)
+        if question is None:
             return self.error("Question not found.", status=404)
         return self.ok(question.to_student_dict())
 
@@ -75,8 +77,8 @@ class PracticeApiController(BaseController):
         return body
 
     def create_attempt(self, question_id):
-        question = Question.find_by_id(question_id)
-        if question is None or question.exam_id is not None:
+        question = Question.find_practice_for_student(question_id, self.current_user.id)
+        if question is None:
             return self.error("Question not found.", status=404)
 
         data, failure = self.json_body()

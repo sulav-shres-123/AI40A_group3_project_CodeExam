@@ -37,8 +37,8 @@ class StudentController(BaseController):
         from flask import abort
         from app.models.question import Question
 
-        question = Question.find_by_id(question_id)
-        if question is None or question.exam_id is not None:
+        question = Question.find_practice_for_student(question_id, self.current_user.id)
+        if question is None:
             abort(404)
         return self.render("practice/attempt.html", question_id=question.id)
 
@@ -120,6 +120,6 @@ class StudentController(BaseController):
             "upcomingExams": upcoming,
             "practice": {
                 "solved": PracticeAttempt.solved_count_for_student(student.id),
-                "total": Question.count_practice(),
+                "total": Question.count_practice(student.id),
             },
         })

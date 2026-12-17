@@ -4,6 +4,7 @@ from datetime import datetime
 from app.models.exam import Exam
 from app.models.practice_attempt import PracticeAttempt
 from app.models.question import Question
+from app.models.school_class import SchoolClass
 from tests.conftest import STUDENT, TEACHER
 
 
@@ -86,6 +87,48 @@ def test_dashboard_counts_distinct_fully_passed_practice_questions(
     login(STUDENT)
     body = client.get("/api/student/overview").get_json()
     assert body["practice"] == {"solved": 1, "total": 2}
+
+
+def test_practice_attempt_page_allows_closed_assigned_exam_questions(
+        app, client, login, user_id):
+    with app.app_context():
+        teacher_id = user_id(TEACHER)
+        student_id = user_id(STUDENT)
+        class_a = SchoolClass.create("CS200", "A", teacher_id)
+        class_a.add_student(student_id)
+        closed_exam = Exam.create(teacher_id, "Closed exam", 60, status="closed")
+        closed_exam.set_classes([class_a.id])
+        reused = Question.create(
+            exam_id=closed_exam.id, author_id=teacher_id, title="Closed Question",
+            statement="Reuse this.", position=1)
+        draft_exam = Exam.create(teacher_id, "Draft exam", 60, status="draft")
+        draft_exam.set_classes([class_a.id])
+        draft = Question.create(
+            exam_id=draft_exam.id, author_id=teacher_id, title="Draft Question",
+            statement="Not yet.", position=1)
+
+    login(STUDENT)
+    assert client.get(f"/practice/{reused.id}").status_code == 200
+    assert client.get(f"/practice/{draft.id}").status_code == 404
+
+
+def test_dashboard_practice_total_includes_closed_assigned_questions(
+        app, client, login, user_id):
+    with app.app_context():
+        teacher_id = user_id(TEACHER)
+        student_id = user_id(STUDENT)
+        Question.create(exam_id=None, author_id=None, title="Bank",
+                        statement="Practice.", position=1)
+        class_a = SchoolClass.create("CS200", "A", teacher_id)
+        class_a.add_student(student_id)
+        exam = Exam.create(teacher_id, "Closed exam", 60, status="closed")
+        exam.set_classes([class_a.id])
+        Question.create(exam_id=exam.id, author_id=teacher_id, title="Closed",
+                        statement="Reuse.", position=1)
+
+    login(STUDENT)
+    body = client.get("/api/student/overview").get_json()
+    assert body["practice"] == {"solved": 0, "total": 2}
 
 
 def test_practice_attempt_page_renders_untimed_editor(app, client, login):
