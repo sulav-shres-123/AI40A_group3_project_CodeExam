@@ -167,6 +167,21 @@ CREATE TABLE submission_results (
         REFERENCES test_cases (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- US-27: integrity signals logged during an exam. Append-only; occurred_at comes from the
+-- server clock. These are signals for teacher attention, never evidence of cheating.
+CREATE TABLE integrity_events (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    session_id  INT NOT NULL,
+    event_type  VARCHAR(30) NOT NULL,
+    occurred_at DATETIME NOT NULL,
+    detail      VARCHAR(255) NULL,
+    KEY idx_ie_session_type (session_id, event_type),
+    CONSTRAINT fk_ie_session FOREIGN KEY (session_id)
+        REFERENCES exam_sessions (id) ON DELETE CASCADE,
+    CONSTRAINT ck_ie_event_type
+        CHECK (event_type IN ('tab_blur', 'fullscreen_exit', 'paste_attempt', 'reconnect'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Append-only auto-save history (US-16). Every save is a new row, never an update, so a
 -- student's earlier work can be recovered. saved_at comes from the server clock.
 CREATE TABLE code_snapshots (
