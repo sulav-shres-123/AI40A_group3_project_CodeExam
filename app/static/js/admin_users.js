@@ -108,6 +108,7 @@ function renderUsers() {
         <td>${esc(ROLE_NAMES[u.role] || u.role)}</td>
         <td>${u.active ? '<span class="pill p-ok">Active</span>' : '<span class="pill p-bad">Inactive</span>'}</td>
         <td>
+          <button class="btn" type="button" data-action="edit" data-id="${Number(u.id)}">Edit</button>
           <button class="btn" type="button" data-action="reset" data-id="${Number(u.id)}">Reset password</button>
           <button class="btn" type="button" data-action="active" data-id="${Number(u.id)}">${u.active ? "Deactivate" : "Activate"}</button>
         </td>
@@ -123,6 +124,11 @@ $("users").addEventListener("click", async (event) => {
   const user = users.find((u) => u.id === Number(button.dataset.id));
   if (!user) return;
   showError("err", "");
+
+  if (button.dataset.action === "edit") {
+    openEdit(user);
+    return;
+  }
 
   if (button.dataset.action === "reset") {
     if (!window.confirm(`Give ${user.name} a new temporary password? Their old password stops working.`)) return;
@@ -148,6 +154,47 @@ $("users").addEventListener("click", async (event) => {
   } catch (err) {
     showError("err", err.message);
     button.disabled = false;
+  }
+});
+
+/* ---------- editing a user (name, email, role) ---------- */
+
+const editDialog = $("editDialog");
+
+function closeEdit() {
+  if (editDialog.close) editDialog.close(); else editDialog.removeAttribute("open");
+}
+
+function openEdit(user) {
+  $("euId").value = user.id;
+  $("euName").value = user.name;
+  $("euEmail").value = user.email;
+  $("euRole").value = user.role;
+  showError("euErr", "");
+  if (editDialog.showModal) editDialog.showModal(); else editDialog.setAttribute("open", "");
+}
+
+$("euCancel").addEventListener("click", closeEdit);
+
+$("editUser").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const userId = Number($("euId").value);
+  const name = $("euName").value.trim();
+  const email = $("euEmail").value.trim();
+  const role = $("euRole").value;
+  if (!name || !email) { showError("euErr", "Enter a name and an email."); return; }
+
+  $("euSave").disabled = true;
+  try {
+    await api(`/api/admin/users/${userId}`, {
+      method: "PATCH", body: JSON.stringify({ name, email, role })
+    });
+    closeEdit();
+    await loadUsers();
+  } catch (err) {
+    showError("euErr", Object.values(err.fields || {}).join(" ") || err.message);
+  } finally {
+    $("euSave").disabled = false;
   }
 });
 

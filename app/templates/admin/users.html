@@ -1,13 +1,9 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Users · CodeExam{% endblock %}
-{% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/roster.css') }}">
-{% endblock %}
 {# Every value the script inserts is escaped by it. Never add |safe to user text here. #}
-{% block content %}
+{% block admin_content %}
 <h1>Users</h1>
-<p class="sub muted">Add teachers and students one at a time. To add a whole class of students, use <a href="{{ url_for('admin.roster') }}">Roster</a>.</p>
+<p class="sub muted">Add teachers and students one at a time. To add a whole class of students, use <a href="{{ url_for('admin.roster') }}">Roster Upload</a>.</p>
 
 <section class="card c-blue">
   <h2>Add a person</h2>
@@ -72,5 +68,27 @@
     </tbody>
   </table></div>
 </section>
+
+<dialog id="editDialog" class="edit-dialog" aria-labelledby="editTitle">
+  <form id="editUser" novalidate>
+    <h2 id="editTitle">Edit user</h2>
+    <input type="hidden" id="euId">
+    <label for="euName" class="muted">Full name</label>
+    <input id="euName" name="name" maxlength="120" autocomplete="off">
+    <label for="euEmail" class="muted">Email (their username)</label>
+    <input id="euEmail" name="email" type="email" maxlength="255" autocomplete="off">
+    <label for="euRole" class="muted">Role</label>
+    <select id="euRole" name="role">
+      <option value="student">Student</option>
+      <option value="teacher">Teacher</option>
+      <option value="admin">Admin</option>
+    </select>
+    <p class="err hidden" id="euErr" role="alert"></p>
+    <div class="actions">
+      <button class="btn primary" id="euSave" type="submit">Save changes</button>
+      <button class="btn" id="euCancel" type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/admin_users.js') }}"></script>{% endblock %}
+{% block admin_scripts %}<script src="{{ url_for('static', filename='js/admin_users.js') }}"></script>{% endblock %}
