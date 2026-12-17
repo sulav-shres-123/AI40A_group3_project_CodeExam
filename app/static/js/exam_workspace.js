@@ -389,6 +389,34 @@
     submitted: "Submitted"
   };
 
+  // US-22: the seven grading statuses Judge0 can produce, in plain words and colours.
+  const GRADE_LABELS = {
+    "Accepted": "Accepted",
+    "Wrong Answer": "Wrong answer",
+    "Time Limit": "Too slow",
+    "Memory Limit": "Memory limit",
+    "Compile Error": "Compile error",
+    "Runtime Error": "Runtime error",
+    "Internal Error": "Grader problem"
+  };
+
+  const GRADE_TONE = {
+    "Accepted": "pass",
+    "Wrong Answer": "fail",
+    "Time Limit": "warn",
+    "Memory Limit": "warn",
+    "Compile Error": "fail",
+    "Runtime Error": "runtime",
+    "Internal Error": "fault"
+  };
+
+  // Whole marks stay whole ("6 / 10"); fractions keep up to two decimals ("6.67 / 10").
+  function formatPoints(value) {
+    const number = Number(value);
+    if (!isFinite(number)) return "0";
+    return String(Math.round(number * 100) / 100);
+  }
+
   const questionState = {};
   const lastSaved = {};
   let currentQuestion = 1;
@@ -880,7 +908,11 @@
 
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
+    if (state.grade) {
+      renderGradedResults();
+    } else {
+      resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
+    }
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -1022,15 +1054,39 @@
   function renderSubmissionFacts() {
     const state = currentState();
     if ($("attemptCount")) $("attemptCount").textContent = String(state.attempts);
+    const grade = state.grade;
 
     if ($("lastStatus")) {
-      const colour = state.status === "submitted" ? "pill-green"
-        : state.status === "in_progress" ? "pill-amber" : "pill-blue";
-      $("lastStatus").replaceChildren(
-        el("span", "pill " + colour, STATUS_LABELS[state.status]));
+      if (grade) {
+        let colour = "pill-amber";
+        let label = "Grading…";
+        if (grade.status === "graded") {
+          const passed = Number(grade.tests_passed) || 0;
+          const total = Number(grade.tests_total) || 0;
+          label = "Graded";
+          colour = total > 0 && passed === total ? "pill-green"
+            : passed > 0 ? "pill-amber" : "pill-red";
+        } else if (grade.status === "error") {
+          label = "Not scored";
+          colour = "pill-red";
+        }
+        $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+      } else {
+        const colour = state.status === "submitted" ? "pill-green"
+          : state.status === "in_progress" ? "pill-amber" : "pill-blue";
+        $("lastStatus").replaceChildren(
+          el("span", "pill " + colour, STATUS_LABELS[state.status]));
+      }
     }
     if ($("lastScore")) {
-      $("lastScore").textContent = state.status === "submitted" ? "Pending" : "–";
+      if (grade && grade.status === "graded") {
+        $("lastScore").textContent = formatPoints(grade.auto_score) + " / "
+          + formatPoints(grade.max_points);
+      } else if (grade) {
+        $("lastScore").textContent = "–";
+      } else {
+        $("lastScore").textContent = state.status === "submitted" ? "Pending" : "–";
+      }
     }
   }
 
@@ -1091,7 +1147,52 @@
   function renderGradedResults() {
     const state = currentState();
     if (!resultsPanel || !state || !state.grade) return;
-    resultsPanel.replaceChildren(el("p", "notice", "Grading: " + state.grade.status));
+    const grade = state.grade;
+
+    if (grade.status === "error") {
+      resultsPanel.replaceChildren(el("p", "notice",
+        "This submission could not be scored. It was not marked wrong."));
+      if (passCount) {
+        passCount.textContent = "–";
+        passCount.classList.remove("all-pass", "has-fail");
+      }
+      return;
+    }
+    if (grade.status !== "graded") {
+      resultsPanel.replaceChildren(el("p", "notice", "Grading your submission…"));
+      if (passCount) {
+        passCount.textContent = "…";
+        passCount.classList.remove("all-pass", "has-fail");
+      }
+      return;
+    }
+
+    const passed = Number(grade.tests_passed) || 0;
+    const total = Number(grade.tests_total) || 0;
+    const allPass = total > 0 && passed === total;
+
+    const summary = el("div", "grade-summary");
+    summary.append(el("strong", null,
+      "Score " + formatPoints(grade.auto_score) + " / " + formatPoints(grade.max_points)));
+    summary.append(el("span", null, " — " + passed + " of " + total + " test"
+      + (total === 1 ? "" : "s") + " passed"));
+
+    // Only the test position, its hidden flag and the status are shown: never the
+    // hidden test's input, expected output, or the student's output.
+    const rows = (grade.results || []).map((result) => {
+      const row = el("div", "result-card" + (result.status === "Accepted" ? "" : " is-fail"));
+      row.append(el("span", "result-name",
+        (result.is_hidden ? "Hidden test " : "Test ") + result.position));
+      row.append(el("span", "result-badge tone-" + (GRADE_TONE[result.status] || "fault"),
+        GRADE_LABELS[result.status] || result.status));
+      return row;
+    });
+    resultsPanel.replaceChildren(summary, ...rows);
+    if (passCount) {
+      passCount.textContent = passed + "/" + total;
+      passCount.classList.toggle("all-pass", allPass);
+      passCount.classList.toggle("has-fail", !allPass);
+    }
   }
 
   // ── Event: Run code ────────────────────────────────────────────────────────
