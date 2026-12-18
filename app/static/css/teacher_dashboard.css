@@ -137,6 +137,7 @@ label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
 
 /* dashboard */
 .dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+#newExamBtn { margin-top: 20px; }
 .dash-head .muted { margin: 2px 0 0; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .stats .card { display: flex; flex-direction: column; gap: 10px; }

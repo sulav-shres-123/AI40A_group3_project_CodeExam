@@ -56,7 +56,7 @@
       {# First paint from the server; admin_users.js redraws it with the action buttons. #}
       {% for user in users %}
       <tr>
-        <td>{{ user.name }}</td>
+        <td><span class="user-cell"><img class="avatar" src="{{ url_for('main.avatar', user_id=user.id) }}" alt="" width="28" height="28">{{ user.name }}</span></td>
         <td>{{ user.email }}</td>
         <td>{{ user.role|capitalize }}</td>
         <td>{{ "Active" if user.active else "Inactive" }}</td>
