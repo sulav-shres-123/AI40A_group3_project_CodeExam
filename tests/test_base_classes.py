@@ -29,6 +29,7 @@ from app.models.audit_log import AuditLog
 from app.models.base_model import BaseModel
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
+from app.models.grade_override import GradeOverride
 from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.user import User
@@ -52,7 +53,7 @@ from tests.conftest import STUDENT
 CaseModel = test_case_model.TestCase      # names not starting with "Test", so pytest skips them
 CaseApiController = test_case_api_module.TestCaseApiController
 CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
-ALL_MODELS = [AuditLog, Exam, ExamSession, Question, SchoolClass, CaseModel, User]
+ALL_MODELS = [AuditLog, Exam, ExamSession, GradeOverride, Question, SchoolClass, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -386,6 +387,11 @@ EXPECTED_URLS = {
     "teacher.grading": ("/teacher/grading", {"GET"}),
     "teacher.classes": ("/teacher/classes", {"GET"}),
     "teacher.exam_monitor": ("/teacher/exams/<int:exam_id>/monitor", {"GET"}),
+    "teacher.exam_results": ("/teacher/exams/<int:exam_id>/results", {"GET"}),
+    "teacher.exam_results_export": ("/teacher/exams/<int:exam_id>/export.csv", {"GET"}),
+    "teacher.submission_review": ("/teacher/submissions/<int:submission_id>", {"GET"}),
+    "teacher.override_submission_score": (
+        "/teacher/submissions/<int:submission_id>/override", {"POST"}),
     "student.dashboard": ("/student/dashboard", {"GET"}),
     "student.exams": ("/student/exams", {"GET"}),
     "student.practice_bank": ("/practice", {"GET"}),

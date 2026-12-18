@@ -1,3 +1,10 @@
+"""Teacher pages: dashboard, live monitor, results/export and submission review/override."""
+import csv
+import io
+import re
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+from flask import Response, abort
 """Teacher pages: dashboard (exams are saved to MySQL, US-02), question bank request, grading
 list, own classes and the live exam monitor (US-27)."""
 from flask import abort
@@ -24,6 +31,77 @@ class TeacherController(BaseController):
 
     def exam_monitor(self, exam_id):
         """Live progress and integrity signals for one exam (US-27)."""
+        exam = self._owned_exam(exam_id)
+        return self.render("teacher/live_monitor.html", exam=exam)
+
+    def exam_results(self, exam_id):
+        """One row per assigned student, one column per question plus a total."""
+        exam = self._owned_exam(exam_id)
+        return self.render("teacher/results.html", exam=exam, **build_results(exam))
+
+    def exam_results_export(self, exam_id):
+        """CSV download with effective scores (overrides win), named for title + date."""
+        exam = self._owned_exam(exam_id)
+        matrix = build_results(exam)
+        questions = matrix["questions"]
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["Name", "Email"]
+                        + [f"Q{question.position}" for question in questions]
+                        + ["Total"])
+        for row in matrix["rows"]:
+            writer.writerow(
+                [row["name"], row["email"]]
+                + ["" if cell["score"] is None else f"{cell['score']:.2f}"
+                   for cell in row["cells"]]
+                + [f"{row['total']:.2f}"])
+        response = Response(output.getvalue(), mimetype="text/csv")
+        response.headers["Content-Disposition"] = (
+            f'attachment; filename="{_csv_filename(exam.title)}"')
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def submission_review(self, submission_id):
+        """One student's code, test results and override form."""
+        submission, session, exam = self._owned_submission(submission_id)
+        return self.render("teacher/submission_review.html",
+                           **self._review_context(submission, session, exam))
+
+    def override_submission_score(self, submission_id):
+        """Save a manual score for one submission without touching auto_score."""
+        submission, session, exam = self._owned_submission(submission_id)
+        question = Question.find_by_id(submission.question_id)
+        if question is None:
+            abort(404)
+
+        manual_raw = (self.form_value("manual_score") or "").strip()
+        comment = (self.form_value("comment") or "").strip()
+        max_score = Decimal(str(question.points))
+        score, error = self._parse_manual_score(manual_raw, max_score)
+        if error is None and len(comment) > MAX_COMMENT:
+            error = f"Comment must be {MAX_COMMENT} characters or fewer."
+
+        if error is not None:
+            context = self._review_context(
+                submission, session, exam, manual_value=manual_raw,
+                comment_value=comment, error=error)
+            return self.render("teacher/submission_review.html", **context), 400
+
+        with self.transaction():
+            GradeOverride.save_for(submission.id, self.current_user.id, score,
+                                   comment or None)
+            self.audit("grade_override", "submission", submission.id, {
+                "question_id": question.id,
+                "manual_score": float(score),
+                "auto_score": (float(submission.auto_score)
+                               if submission.auto_score is not None else None),
+                "comment": comment or None,
+            })
+        self.flash_message("Score override saved.")
+        return self.redirect_to("teacher.submission_review", submission_id=submission.id)
+
+    # ------------------------------------------------------------------ helpers
+    def _owned_exam(self, exam_id):
         exam = Exam.find_by_id(exam_id)
         if exam is None:
             abort(404)

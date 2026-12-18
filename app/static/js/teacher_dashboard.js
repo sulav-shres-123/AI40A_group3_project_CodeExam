@@ -476,7 +476,7 @@ function examTable(list) {
       <td><span class="pill ${s}">${s}</span></td>
       <td>${e.status === "archived"
         ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
-        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published"
+        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><a class="btn small" href="/teacher/exams/${Number(e.id)}/results">Results</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published"
             ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" class="btn small" data-act="archive">Archive</button><button type="button" class="btn small danger" data-act="del">Delete</button>`}</td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
