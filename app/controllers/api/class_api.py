@@ -10,7 +10,7 @@ the teacher of a new class, and a student added to or moved into a class. "email
 reply says whether it went out; a failed email never undoes the change.
 """
 import pymysql
-from flask import request
+from flask import current_app, jsonify, request
 
 from app.controllers.api.helpers import parse_number
 from app.controllers.base_controller import BaseController
@@ -165,9 +165,13 @@ class ClassApiController(BaseController):
                               fields={"file": "Choose a CSV file."})
         if not upload.filename.lower().endswith(".csv"):
             return self.error("Upload a .csv file.", fields={"file": "Upload a .csv file."})
+        # MAX_CONTENT_LENGTH is larger for profile photos; the roster keeps its own 1 MB cap.
+        raw = upload.read(current_app.config["ROSTER_MAX_BYTES"] + 1)
+        if len(raw) > current_app.config["ROSTER_MAX_BYTES"]:
+            return jsonify(error="too_large", message="Upload a file smaller than 1 MB."), 413
         try:
             # utf-8-sig drops the BOM that Excel puts at the start of a saved CSV.
-            text = upload.read().decode("utf-8-sig")
+            text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             return self.error("The file must be UTF-8 text.",
                               fields={"file": "The file must be UTF-8 text."})
