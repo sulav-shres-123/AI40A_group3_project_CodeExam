@@ -40,13 +40,16 @@ def _reset_test_database():
 
 
 @pytest.fixture
-def app():
+def app(tmp_path):
     _reset_test_database()
     app = create_app({
         "TESTING": True,
         "MYSQL_DATABASE": TEST_DB,
         "WTF_CSRF_ENABLED": False,      # tests don't send CSRF tokens
         "SESSION_COOKIE_SECURE": False,
+        "MAIL_BACKEND": "memory",       # emails land in app.extensions["mail_outbox"]
+        "APP_BASE_URL": "http://codeexam.test",
+        "AVATAR_UPLOAD_DIR": str(tmp_path / "avatars"),
     })
     with app.app_context():
         User.create(TEACHER["name"], TEACHER["email"], TEACHER["password"], "teacher")
@@ -87,6 +90,12 @@ def audit_rows(app):
         with app.app_context():
             return [row.to_dict() for row in reversed(AuditLog.list_recent(1000))]
     return read
+
+
+@pytest.fixture
+def outbox(app):
+    """Usage in a test:  outbox()  -> every email sent so far, oldest first"""
+    return lambda: list(app.extensions.get("mail_outbox", []))
 
 
 @pytest.fixture

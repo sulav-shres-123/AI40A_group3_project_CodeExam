@@ -1,0 +1,35 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Question Bank · CodeExam{% endblock %}
+{% block teacher_content %}
+<div class="dash-head">
+  <div>
+    <h1>Question Bank</h1>
+    <p class="muted">Every question you have written, grouped with the exam it belongs to.</p>
+  </div>
+</div>
+{% if questions %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Question</th><th>Exam</th><th>Points</th><th>Test cases</th><th>Source</th></tr>
+    </thead>
+    <tbody>
+      {% for question in questions %}
+      <tr>
+        <td>{{ question.position }}. {{ question.title }}</td>
+        <td>{{ question.exam_title }}</td>
+        <td>{{ question.points_text }}</td>
+        <td>{{ question.test_count }}</td>
+        <td><span class="pill">{{ 'Student proposal' if question.source == 'student' else 'Yours' }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">
+  <p>You haven't written any questions yet.</p>
+  <p class="muted">Questions you add to an exam will show up here.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,5 +1,5 @@
 """App factory: builds the Flask app. The website, the worker and the tests all call create_app()."""
-from flask import Flask, g, jsonify, render_template
+from flask import Flask, g, jsonify, render_template, request
 from flask_wtf.csrf import CSRFProtect
 
 import config
@@ -27,6 +27,9 @@ def create_app(test_config=None):
 
     _register_routes(app)
     _register_error_pages(app)
+
+    from app.services.isolation import register_isolation
+    register_isolation(app)                 # US-15: headers for the live console worker
     return app
 
 
@@ -36,6 +39,7 @@ def _register_routes(app):
     from app.routes.api.class_api_routes import ClassApiRoutes
     from app.routes.api.exam_api_routes import ExamApiRoutes
     from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
+    from app.routes.api.practice_api_routes import PracticeApiRoutes
     from app.routes.api.question_api_routes import QuestionApiRoutes
     from app.routes.api.run_api_routes import RunApiRoutes
     from app.routes.api.session_api_routes import SessionApiRoutes
@@ -52,7 +56,7 @@ def _register_routes(app):
     # Add one line per routes class as stories are built.
     for routes in (AuthRoutes(), MainRoutes(), TeacherRoutes(), StudentRoutes(), AdminRoutes(),
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
-                   AdminApiRoutes(), ClassApiRoutes(), RunApiRoutes(),
+                   AdminApiRoutes(), ClassApiRoutes(), RunApiRoutes(), PracticeApiRoutes(),
                    StudentExamApiRoutes(), SessionQuestionApiRoutes(),
                    SessionSubmissionApiRoutes(), SessionApiRoutes(),
                    MonitoringApiRoutes(), SubmissionsApiRoutes()):
@@ -74,5 +78,9 @@ def _register_error_pages(app):
 
     @app.errorhandler(413)
     def request_entity_too_large(error):
-        # MAX_CONTENT_LENGTH refused the upload (US-07); answer in JSON, not an HTML page.
+        if request.path == "/account/photo" and g.get("user") is not None:
+            from app.controllers.auth_controller import render_profile_photo_page
+            return render_profile_photo_page(
+                g.user, "That photo is too large. Choose an image under 32 MB."), 413
+        # MAX_CONTENT_LENGTH refused the upload; answer in JSON, not an HTML page.
         return jsonify(error="too_large", message="Upload a file smaller than 1 MB."), 413

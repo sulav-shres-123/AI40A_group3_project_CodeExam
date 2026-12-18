@@ -11,6 +11,7 @@ class AdminRoutes(BaseRoutes):
 
     def register(self):
         c = self.controller
+        self.add("/admin/dashboard", "dashboard", c.dashboard, roles=ADMINS)
         self.add("/admin/users", "users", c.users, roles=ADMINS)
         self.add("/admin/classes", "classes", c.classes, roles=ADMINS)
         self.add("/admin/roster", "roster", c.roster, roles=ADMINS)

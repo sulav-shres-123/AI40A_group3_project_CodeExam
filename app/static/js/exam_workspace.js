@@ -1,6 +1,9 @@
-// US-21 code box: students write Python in the browser and it runs in the Judge0 sandbox.
-// The "Run code" button POSTs to /api/student/run, which calls Judge0 and returns one result.
-// Nothing runs in the browser here; all execution happens server-side in Judge0.
+// US-15 live console: "Run code" runs the student's Python in this browser with Pyodide
+// (python_console.js + python_worker.js), like a terminal in VS Code: output appears as it
+// is printed and input() waits for the student to type in the console. If the browser
+// cannot run it (no cross-origin isolation, or Pyodide fails to load), Run code falls back
+// to the server: /api/student/run in the Judge0 sandbox, with input typed up front.
+// Run tests and Submit always use Judge0 on the server, which is what grades the exam.
 // US-14: code is typed in the locked-down editor from editor.js. Use the `editor` API
 // (open, getValue, setValue, onChange, setReadOnly, focus) instead of `code.value`.
 (function () {
@@ -8,6 +11,9 @@
 
   const $ = (id) => document.getElementById(id);
   const workspaceRoot = $("workspaceRoot");
+  // US-30: the same workspace renders exam sessions and single-question practice.
+  const PRACTICE_MODE = workspaceRoot ? workspaceRoot.dataset.mode === "practice" : false;
+  const PRACTICE_QUESTION_ID = workspaceRoot ? workspaceRoot.dataset.questionId || "" : "";
   const SESSION_ID = workspaceRoot ? workspaceRoot.dataset.sessionId : "";
   const SESSION_SECONDS = workspaceRoot && workspaceRoot.dataset.secondsLeft !== ""
     ? Number(workspaceRoot.dataset.secondsLeft)
@@ -29,10 +35,17 @@
   const CONSOLE_EMPTY =
     "Console is empty. Press Run code or Run tests to see the output and errors here.";
 
-  // Lines typed into the console are collected here and sent to Judge0 as stdin.
-  // They are not echoed into the output: the console only shows what the program prints.
+  // Server fallback only: lines typed into the console are collected here and sent to
+  // Judge0 as stdin. In the live console the program asks for each line itself.
   let stdinLines = [];
   let consoleLog = [];
+
+  // US-15 live console settings, from the page.
+  const PYTHON_WORKER_URL = workspaceRoot ? workspaceRoot.dataset.pythonWorker || "" : "";
+  const PYODIDE_URL = workspaceRoot ? workspaceRoot.dataset.pyodideUrl || "" : "";
+  const RUN_TIME_LIMIT_S = workspaceRoot ? Number(workspaceRoot.dataset.runTimeLimit) || null : null;
+  let python = null;      // CodeExamPython runner, or null when Run code uses the server
+  let liveRun = null;     // the live run in progress: { number, block, pendingInput }
 
   // US-13: the sidebar is demo data here and is replaced by the session API
   // (/api/sessions/<id>/questions) when the page is opened for a real session.
@@ -384,6 +397,9 @@
     }
   ];
 
+  // US-30: practice must never fall back to the demo exam questions.
+  if (PRACTICE_MODE) QUESTIONS = [];
+
   const STATUS_LABELS = {
     not_started: "Not started",
     in_progress: "In progress",
@@ -403,10 +419,36 @@
     graded: "pill-green",
     error: "pill-red"
   };
-  const POLL_INTERVAL_MS = 2000;
-  const POLL_TIMEOUT_MS = 90000;
-  const pollTimers = {};
-  const pollStartedAt = {};
+  const POLL_MS = 3000;
+  const pollTimers = {};   // question number -> { submissionId, timer }
+
+  // US-22: the seven grading statuses Judge0 can produce, in plain words and colours.
+  const RESULT_LABELS = {
+    "Accepted": "Accepted",
+    "Wrong Answer": "Wrong answer",
+    "Time Limit": "Too slow",
+    "Memory Limit": "Memory limit",
+    "Compile Error": "Compile error",
+    "Runtime Error": "Runtime error",
+    "Internal Error": "Grader problem"
+  };
+
+  const RESULT_TONES = {
+    "Accepted": "pass",
+    "Wrong Answer": "fail",
+    "Time Limit": "warn",
+    "Memory Limit": "warn",
+    "Compile Error": "fail",
+    "Runtime Error": "runtime",
+    "Internal Error": "fault"
+  };
+
+  // Whole marks stay whole ("6 / 10"); fractions keep up to two decimals ("6.67 / 10").
+  function formatPoints(value) {
+    const number = Number(value);
+    if (!isFinite(number)) return "0";
+    return String(Math.round(number * 100) / 100);
+  }
 
   const questionState = {};
   const lastSaved = {};
@@ -428,6 +470,7 @@
         autoScore: question.autoScore != null ? question.autoScore : null,
         testsPassed: question.testsPassed != null ? question.testsPassed : null,
         testsTotal: question.testsTotal != null ? question.testsTotal : null,
+        grade: null,
         attempts: 0
       };
       if (question.savedAt) lastSaved[question.number] = questionState[question.number].code;
@@ -456,6 +499,14 @@
   function csrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.content : "";
+  }
+
+  function submitButton() {
+    return $(PRACTICE_MODE ? "submitAttempt" : "submitSolution");
+  }
+
+  function submitLabel() {
+    return $(PRACTICE_MODE ? "submitAttemptLabel" : "submitSolutionLabel");
   }
 
   // US-27: report monitored signals to the teacher's live monitor. Fire-and-forget so a
@@ -521,7 +572,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401) {
-      location.href = "/login?next=/student/exam-workspace";
+      location.href = "/login?next=" + encodeURIComponent(location.pathname);
       throw new Error("Please log in again.");
     }
     if (!response.ok) {
@@ -562,19 +613,63 @@
     return data;
   }
 
-  // ── US-20: follow a queued submission until the worker finishes it ──────────
-  function stopPolling(number) {
-    if (pollTimers[number]) clearTimeout(pollTimers[number]);
-    delete pollTimers[number];
-    delete pollStartedAt[number];
+  // ── US-20/US-22: follow a queued submission until the worker grades it ──────
+  // The page asks GET /api/submissions/<id> every 3 seconds until the submission is
+  // graded or has errored, then renders the score and the per-test result badges.
+  function stopPolling(questionNumber) {
+    const entry = pollTimers[questionNumber];
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    delete pollTimers[questionNumber];
   }
 
-  function startPolling(number) {
-    const state = stateFor(number);
-    if (!state || !state.submissionId) return;
-    stopPolling(number);
-    pollStartedAt[number] = Date.now();
-    pollTimers[number] = setTimeout(() => pollSubmission(number), POLL_INTERVAL_MS);
+  function stopAllPolling() {
+    Object.keys(pollTimers).forEach((key) => stopPolling(Number(key)));
+  }
+
+  function startPolling(questionNumber, submissionId) {
+    const existing = pollTimers[questionNumber];
+    if (existing && existing.submissionId === submissionId) return;   // already polling it
+    if (existing) clearTimeout(existing.timer);
+
+    const entry = { submissionId: submissionId, timer: null };
+    pollTimers[questionNumber] = entry;
+
+    const poll = async () => {
+      if (pollTimers[questionNumber] !== entry) return;   // stopped meanwhile
+      let body = null;
+      try {
+        body = await getJson("/api/submissions/" + submissionId);
+      } catch (error) {
+        // A dropped connection is not a grading failure: keep trying quietly.
+        entry.timer = setTimeout(poll, POLL_MS);
+        return;
+      }
+      if (pollTimers[questionNumber] !== entry) return;
+
+      const state = stateFor(questionNumber);
+      if (state) {
+        state.grade = body;
+        if (body) {
+          state.gradeStatus = body.status;
+          state.autoScore = body.auto_score;
+          state.testsPassed = body.tests_passed;
+          state.testsTotal = body.tests_total;
+        }
+      }
+      if (questionNumber === currentQuestion) {
+        renderSubmissionFacts();
+        renderGradedResults();
+      }
+      if (body && (body.status === "graded" || body.status === "error")) {
+        delete pollTimers[questionNumber];
+        if (questionNumber === currentQuestion) announceGrade(questionNumber, body);
+        return;
+      }
+      entry.timer = setTimeout(poll, POLL_MS);
+    };
+
+    entry.timer = setTimeout(poll, POLL_MS);
   }
 
   function resumePolling() {
@@ -582,44 +677,15 @@
       const state = questionState[key];
       if (state.submissionId &&
           (state.gradeStatus === "queued" || state.gradeStatus === "running")) {
-        startPolling(Number(key));
+        startPolling(Number(key), state.submissionId);
       }
     });
-  }
-
-  async function pollSubmission(number) {
-    const state = stateFor(number);
-    delete pollTimers[number];
-    if (!state || !state.submissionId) return;
-
-    let finished = false;
-    try {
-      const data = await getJson("/api/submissions/" + state.submissionId);
-      state.gradeStatus = data.status;
-      state.autoScore = data.auto_score;
-      state.testsPassed = data.tests_passed;
-      state.testsTotal = data.tests_total;
-      if (number === currentQuestion) renderSubmissionFacts();
-      finished = data.status === "graded" || data.status === "error";
-      if (finished && number === currentQuestion) announceGrade(number, data);
-    } catch (error) {
-      // A short network hiccup must not stop the worker; try again below.
-    }
-    if (finished) {
-      delete pollStartedAt[number];
-      return;
-    }
-    if (Date.now() - (pollStartedAt[number] || Date.now()) > POLL_TIMEOUT_MS) {
-      stopPolling(number);
-      return;
-    }
-    pollTimers[number] = setTimeout(() => pollSubmission(number), POLL_INTERVAL_MS);
   }
 
   function announceGrade(number, data) {
     if (data.status === "graded") {
       const points = QUESTIONS[number - 1].points;
-      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " pts.",
+      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " marks.",
         "success");
     } else {
       showToast("Q" + number + " could not be graded. Your code was still saved.", "error");
@@ -781,6 +847,68 @@
     return list.map((summary, index) => sessionQuestionFromApi(summary, details[index]));
   }
 
+  // US-30: one practice-bank question, loaded through the practice API only.
+  function practiceQuestionFromApi(detail) {
+    const samples = (detail.sample_tests || []).map((test, index) => ({
+      title: "Sample " + (index + 1),
+      input: test.stdin || "(no input)",
+      output: test.expected_output || "(no output)",
+      rawInput: test.stdin || "",
+      rawOutput: test.expected_output || "",
+      note: ""
+    }));
+    return {
+      id: detail.id,
+      number: 1,
+      title: detail.title,
+      topic: detail.topic || "",
+      points: Number(detail.points),
+      difficulty: detail.difficulty || "",
+      timeLimit: "",
+      memory: "",
+      statement: detail.statement || "",
+      signature: "",
+      starter: detail.starter_code || "",
+      constraints: [],
+      samples: samples,
+      hiddenTestCount: Number(detail.hidden_test_count) || 0,
+      savedCode: null,
+      savedAt: null,
+      status: "not_started",
+      submissionId: null,
+      gradeStatus: null,
+      autoScore: null,
+      testsPassed: null,
+      testsTotal: null
+    };
+  }
+
+  async function bootPractice() {
+    if (!PRACTICE_QUESTION_ID) throw new Error("This practice question is unavailable.");
+    const detail = await getJson("/api/practice/questions/" +
+      encodeURIComponent(PRACTICE_QUESTION_ID));
+    QUESTIONS = [practiceQuestionFromApi(detail)];
+    indexQuestionState();
+    currentQuestion = 1;
+    editor.open(currentQuestion, currentState().code);
+  }
+
+  function failPractice(message) {
+    const text = message || "Could not load this practice question.";
+    if ($("problemTitle")) $("problemTitle").textContent = "Practice question unavailable";
+    if ($("currentQuestionTitle")) $("currentQuestionTitle").textContent = "Unavailable";
+    if ($("problemBadge")) $("problemBadge").hidden = true;
+    if ($("problemStatement")) $("problemStatement").textContent = text;
+    if ($("problemSamples")) {
+      $("problemSamples").replaceChildren(el("p", "notice", "No sample tests loaded."));
+    }
+    ["runCode", "runTests", "resetCode", "submitAttempt"].forEach((id) => {
+      const button = $(id);
+      if (button) button.disabled = true;
+    });
+    showToast(text, "error");
+  }
+
   async function bootSession() {
     const loaded = await loadSessionQuestions(SESSION_ID);
     if (!loaded.length) throw new Error("This exam has no questions yet.");
@@ -820,6 +948,9 @@
     setInterval(() => {
       remaining = Math.max(0, remaining - 1);
       paint();
+      // The live console runs in the browser, so the page itself must stop it at the
+      // deadline. The server still refuses saves after it and auto-submits saved code.
+      if (remaining === 0 && SESSION_ID) onTimeUp();
     }, 1000);
     if (!SESSION_ID) return;
     // US-09: re-read the server's deadline on every sync so a mid-exam extension
@@ -1046,6 +1177,8 @@
 
   function selectQuestion(number) {
     if (!questionState[number] || number === currentQuestion) return;
+    // A live program belongs to the question it was started on: stop it before leaving.
+    if (python && python.running) python.stop();
 
     const leaving = currentQuestion;
     saveCurrentQuestion();
@@ -1068,7 +1201,11 @@
 
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
+    if (state.grade) {
+      renderGradedResults();
+    } else {
+      resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
+    }
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -1106,7 +1243,7 @@
       const row = el("span", "question-row");
       row.append(el("span", "question-num", String(question.number)));
       row.append(el("span", "question-title", question.title));
-      row.append(el("span", "question-points", question.points + " pts"));
+      row.append(el("span", "question-points", question.points + " marks"));
       item.append(row);
       item.append(el("span",
         "question-status status-" + state.status.replace(/_/g, "-"),
@@ -1132,28 +1269,34 @@
     const question = currentQuestionData();
 
     if ($("currentQuestionLabel")) {
-      $("currentQuestionLabel").textContent = "Q" + question.number + " of " + QUESTIONS.length;
+      $("currentQuestionLabel").textContent = PRACTICE_MODE
+        ? "Practice question"
+        : "Q" + question.number + " of " + QUESTIONS.length;
     }
     if ($("currentQuestionTitle")) {
       $("currentQuestionTitle").textContent = question.title;
     }
     if ($("currentQuestionPoints")) {
-      $("currentQuestionPoints").textContent = question.points + " pts";
+      $("currentQuestionPoints").textContent = question.points + " marks";
     }
     if ($("totalPoints")) {
       const total = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
-      $("totalPoints").textContent = total + " pts total";
+<<<<<<< HEAD
+      $("totalPoints").textContent = total + " marks total";
+=======
+      $("totalPoints").textContent = PRACTICE_MODE ? "Untimed" : total + " pts total";
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
     }
 
-    $("problemTitle").textContent = question.number + ". " + question.title;
+    $("problemTitle").textContent = (PRACTICE_MODE ? "" : question.number + ". ") + question.title;
     const badge = $("problemBadge");
     const badgeColour = question.difficulty === "Easy" ? "pill-green"
       : question.difficulty === "Medium" ? "pill-amber"
       : question.difficulty === "Hard" ? "pill-red" : "pill-blue";
     badge.className = "pill " + badgeColour;
     badge.textContent = question.difficulty
-      ? question.difficulty + " · " + question.points + " pts"
-      : question.points + " pts";
+      ? question.difficulty + " · " + question.points + " marks"
+      : question.points + " marks";
 
     if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
     if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
@@ -1197,8 +1340,10 @@
         : "";
     }
 
-    if ($("submitSolutionLabel")) {
-      $("submitSolutionLabel").textContent = "Submit solution (Q" + question.number + ")";
+    if (submitLabel()) {
+      submitLabel().textContent = PRACTICE_MODE
+        ? "Submit attempt"
+        : "Submit solution (Q" + question.number + ")";
     }
 
     document.querySelectorAll("[data-question-nav]").forEach((button) => {
@@ -1211,30 +1356,109 @@
     const state = currentState();
     if (!state) return;
     if ($("attemptCount")) $("attemptCount").textContent = String(state.attempts);
+    const grade = state.grade;
 
-    let label = STATUS_LABELS[state.status];
-    let colour = state.status === "in_progress" ? "pill-amber" : "pill-blue";
-    if (state.status === "submitted") {
-      const grade = state.gradeStatus || "queued";
-      label = GRADE_LABELS[grade] || GRADE_LABELS.queued;
-      colour = GRADE_PILLS[grade] || GRADE_PILLS.queued;
-    }
     if ($("lastStatus")) {
-      $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+      if (grade) {
+        let colour = "pill-amber";
+        let label = "Grading…";
+        if (grade.status === "graded") {
+          const passed = Number(grade.tests_passed) || 0;
+          const total = Number(grade.tests_total) || 0;
+          label = "Graded";
+          colour = total > 0 && passed === total ? "pill-green"
+            : passed > 0 ? "pill-amber" : "pill-red";
+        } else if (grade.status === "error") {
+          label = "Not scored";
+          colour = "pill-red";
+        }
+        $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+      } else {
+        let label = STATUS_LABELS[state.status];
+        let colour = state.status === "in_progress" ? "pill-amber" : "pill-blue";
+        if (state.status === "submitted") {
+          const status = state.gradeStatus || "queued";
+          label = GRADE_LABELS[status] || GRADE_LABELS.queued;
+          colour = GRADE_PILLS[status] || GRADE_PILLS.queued;
+        }
+        $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+      }
     }
     if ($("lastScore")) {
       const score = $("lastScore");
       score.title = "";
-      if (state.gradeStatus === "graded" && state.autoScore != null) {
-        score.textContent = state.autoScore + " / " + currentQuestionData().points;
-        if (state.testsTotal != null) {
-          score.title = state.testsPassed + " / " + state.testsTotal + " tests passed";
+      if (grade && grade.status === "graded") {
+        score.textContent = formatPoints(grade.auto_score) + " / "
+          + formatPoints(grade.max_points);
+        if (grade.tests_total != null) {
+          score.title = grade.tests_passed + " / " + grade.tests_total + " tests passed";
         }
+      } else if (grade) {
+        score.textContent = "–";
       } else if (state.status === "submitted") {
-        score.textContent = state.gradeStatus === "error" ? "–" : "Pending";
+        const status = state.gradeStatus || "queued";
+        if (status === "graded" && state.autoScore != null) {
+          score.textContent = state.autoScore + " / " + currentQuestionData().points;
+          if (state.testsTotal != null) {
+            score.title = state.testsPassed + " / " + state.testsTotal + " tests passed";
+          }
+        } else {
+          score.textContent = status === "error" ? "–" : "Pending";
+        }
       } else {
         score.textContent = "–";
       }
+    }
+  }
+
+  function renderGradedResults() {
+    const state = currentState();
+    if (!resultsPanel || !state || !state.grade) return;
+    const grade = state.grade;
+
+    if (grade.status === "error") {
+      resultsPanel.replaceChildren(el("p", "notice",
+        "This submission could not be scored. It was not marked wrong."));
+      if (passCount) {
+        passCount.textContent = "–";
+        passCount.classList.remove("all-pass", "has-fail");
+      }
+      return;
+    }
+    if (grade.status !== "graded") {
+      resultsPanel.replaceChildren(el("p", "notice", "Grading your submission…"));
+      if (passCount) {
+        passCount.textContent = "…";
+        passCount.classList.remove("all-pass", "has-fail");
+      }
+      return;
+    }
+
+    const passed = Number(grade.tests_passed) || 0;
+    const total = Number(grade.tests_total) || 0;
+    const allPass = total > 0 && passed === total;
+
+    const summary = el("div", "grade-summary");
+    summary.append(el("strong", null,
+      "Score " + formatPoints(grade.auto_score) + " / " + formatPoints(grade.max_points)));
+    summary.append(el("span", null, " — " + passed + " of " + total + " test"
+      + (total === 1 ? "" : "s") + " passed"));
+
+    // Only the test position, its hidden flag and the status are shown: never the
+    // hidden test's input, expected output, or the student's output.
+    const rows = (grade.results || []).map((result) => {
+      const row = el("div", "result-card" + (result.status === "Accepted" ? "" : " is-fail"));
+      row.append(el("span", "result-name",
+        (result.is_hidden ? "Hidden test " : "Test ") + result.position));
+      row.append(el("span", "result-badge tone-" + (RESULT_TONES[result.status] || "fault"),
+        RESULT_LABELS[result.status] || result.status));
+      return row;
+    });
+    resultsPanel.replaceChildren(summary, ...rows);
+    if (passCount) {
+      passCount.textContent = passed + "/" + total;
+      passCount.classList.toggle("all-pass", allPass);
+      passCount.classList.toggle("has-fail", !allPass);
     }
   }
 
@@ -1242,6 +1466,10 @@
   let running = false;
 
   async function onRunCode() {
+    if (python && python.running) {     // the Run button is a Stop button while a run is live
+      python.stop();
+      return;
+    }
     const source = editor.getValue();
     if (!source.trim()) {
       showToast("Write some code first.", "error");
@@ -1253,6 +1481,271 @@
     currentState().code = source;
     markInProgress();
 
+    if (python) {
+      try {
+        await runLive(source);
+        return;
+      } catch (error) {
+        // Pyodide could not load: use the server for this run and the ones after it.
+        useServerRun("The live console could not start (" + error.message
+          + "). Run code uses the server instead: type input in the box first.");
+        running = true;
+      }
+    }
+    await runOnJudge0(source);
+  }
+
+  // ── US-15 live console (Pyodide in this browser) ──────────────────────────
+  function setupLiveConsole() {
+    if (!window.CodeExamPython || !PYTHON_WORKER_URL || !PYODIDE_URL) return;
+    if (!CodeExamPython.supported()) return;          // stays on the server fallback
+    python = CodeExamPython.create({ workerUrl: PYTHON_WORKER_URL, indexURL: PYODIDE_URL });
+    if (consolePanel) consolePanel.classList.add("is-live");
+    // Download Python in the background, so the first Run is quick.
+    python.preload().catch((error) => {
+      useServerRun("The live console could not load (" + error.message
+        + "). Run code uses the server instead: type input in the box first.");
+    });
+  }
+
+  function useServerRun(message) {
+    if (!python) return;
+    python = null;
+    if (consolePanel) consolePanel.classList.remove("is-live");
+    showToast(message, "error");
+  }
+
+  function scrollConsoleToEnd() {
+    if (consoleBody) consoleBody.scrollTop = consoleBody.scrollHeight;
+  }
+
+  function liveAppend(text, cls) {
+    if (!liveRun || !text) return;
+    liveRun.block.append(cls ? el("span", cls, text) : document.createTextNode(text));
+    scrollConsoleToEnd();
+  }
+
+  // input() was called: put a text box right after the prompt, like a terminal cursor.
+  function liveAskInput() {
+    return new Promise((resolve) => {
+      if (!liveRun) { resolve(null); return; }
+      const field = document.createElement("input");
+      field.type = "text";
+      field.className = "console-inline-input";
+      field.autocomplete = "off";
+      field.spellcheck = false;
+      field.setAttribute("aria-label", "Program input: type and press Enter");
+      const run = liveRun;
+      const answer = (shown, value) => {
+        field.replaceWith(el("span", "console-typed", shown));
+        run.pendingInput = null;
+        scrollConsoleToEnd();
+        resolve(value);
+      };
+      field.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          answer(field.value + "\n", field.value + "\n");
+        } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+          event.preventDefault();
+          answer("^D\n", null);                       // end of input, as in a terminal
+        }
+      });
+      run.pendingInput = field;
+      run.block.append(field);
+      activateTab("console");
+      field.focus();
+      scrollConsoleToEnd();
+    });
+  }
+
+  function setRunButtonStop(stop) {
+    const runBtn = $("runCode");
+    if (!runBtn) return;
+    if (runBtn.dataset.runLabel === undefined) runBtn.dataset.runLabel = runBtn.innerHTML;
+    if (stop) {
+      runBtn.replaceChildren(el("span", "stop-square", "■"), document.createTextNode(" Stop"));
+      runBtn.title = "Stop the running program";
+    } else {
+      runBtn.innerHTML = runBtn.dataset.runLabel;    // the page's own markup, restored
+      runBtn.title = "";
+    }
+    runBtn.classList.toggle("is-stop", stop);
+    runBtn.disabled = !stop && workspaceLocked();
+  }
+
+  function liveStatusLine(result) {
+    if (result.status === "Stopped") return "^C\n── Stopped";
+    const time = result.ms === null || result.ms === undefined ? "" : " · " + result.ms + " ms";
+    return "── " + result.status + time;
+  }
+
+  async function runLive(source) {
+    const number = currentQuestion;
+    const runTestsBtn = $("runTests");
+    if (runTestsBtn) runTestsBtn.disabled = true;
+    setRunButtonStop(true);
+
+    renderConsole();
+    if (!consoleLog.length && consoleOutput) consoleOutput.textContent = "";
+    if (consoleLog.length) consoleOutput.append(document.createTextNode("\n"));
+    const block = el("span", "live-run");
+    block.append(document.createTextNode("\n$ python3 solution.py\n"));
+    consoleOutput.append(block);
+    liveRun = { number, block, pendingInput: null };
+    activateTab("console");
+    passCount.textContent = "…";
+    passCount.classList.remove("all-pass", "has-fail");
+    runtimeMeta.textContent = "Runtime: running…";
+    resultsPanel.replaceChildren(el("p", "notice",
+      "Run code shows its output in the Console tab. Run tests checks the sample tests."));
+
+    const loadingNote = el("span", "console-note", "Starting Python…\n");
+    block.append(loadingNote);
+    let result;
+    try {
+      await python.preload();
+      loadingNote.remove();
+      result = await python.run(source, {
+        onOutput: (stream, text) => liveAppend(text, stream === "stderr" ? "console-err" : null),
+        onInput: liveAskInput
+      });
+    } catch (error) {
+      block.remove();
+      liveRun = null;
+      setRunButtonStop(false);
+      if (runTestsBtn && !workspaceLocked()) runTestsBtn.disabled = false;
+      running = false;
+      renderConsole();
+      throw error;
+    }
+
+    if (liveRun.pendingInput) liveRun.pendingInput.replaceWith(el("span", "console-typed", "\n"));
+    if (!block.textContent.endsWith("\n")) block.append(document.createTextNode("\n"));
+    const failed = result.status === "Runtime Error" || result.status === "Compile Error";
+    block.append(el("span", "console-status" + (failed ? " is-fail" : ""), liveStatusLine(result)));
+    const tooSlow = result.status !== "Stopped" && RUN_TIME_LIMIT_S && result.ms
+      && result.ms > RUN_TIME_LIMIT_S * 1000;
+    if (tooSlow) {
+      block.append(el("span", "console-warn", "\nThis took longer than the " + RUN_TIME_LIMIT_S
+        + " s limit used for grading, so it may get Time Limit when graded."));
+    }
+    liveRun = null;
+
+    const transcript = block.textContent;
+    if (number === currentQuestion) {
+      consoleLog.push(transcript);
+      scrollConsoleToEnd();
+      passCount.textContent = "–";
+      runtimeMeta.textContent = result.ms === null || result.ms === undefined
+        ? "Runtime: –" : "Runtime: " + result.ms + " ms · in your browser";
+    } else {
+      stateFor(number).consoleLog.push(transcript);   // the student moved to another question
+    }
+    running = false;
+    setRunButtonStop(false);
+    if (runTestsBtn && !workspaceLocked()) runTestsBtn.disabled = false;
+  }
+
+  // ── Console size: drag to resize, collapse/expand, remembered on this browser ──
+  const CONSOLE_HEIGHT_KEY = "codeexam.consoleHeight";
+  const CONSOLE_COLLAPSED_KEY = "codeexam.consoleCollapsed";
+  const CONSOLE_MIN_PX = 80;
+  const EDITOR_MIN_PX = 140;     // the code editor never shrinks below this
+
+  function readSetting(key) {
+    try { return window.localStorage.getItem(key); } catch (err) { return null; }
+  }
+
+  function writeSetting(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (err) { /* private mode */ }
+  }
+
+  function setupConsoleSize() {
+    const consoleEl = $("console");
+    const resizer = $("consoleResizer");
+    const collapseBtn = $("collapseConsole");
+    const pane = consoleEl ? consoleEl.closest(".ws-editor") : null;
+    if (!consoleEl || !consoleBody || !pane) return;
+
+    function maxHeight() {
+      // Everything in the editor pane except the editor and the console body itself.
+      const fixed = pane.clientHeight - consoleBody.offsetHeight - $("editor").parentElement.offsetHeight;
+      return Math.max(CONSOLE_MIN_PX, pane.clientHeight - fixed - EDITOR_MIN_PX);
+    }
+
+    function setHeight(px, remember) {
+      const height = Math.round(Math.min(maxHeight(), Math.max(CONSOLE_MIN_PX, px)));
+      consoleEl.style.setProperty("--console-height", height + "px");
+      if (resizer) resizer.setAttribute("aria-valuenow", String(height));
+      if (remember) writeSetting(CONSOLE_HEIGHT_KEY, String(height));
+      return height;
+    }
+
+    function setCollapsed(collapsed) {
+      consoleEl.classList.toggle("is-collapsed", collapsed);
+      if (collapseBtn) {
+        collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+        const label = collapseBtn.querySelector("span");
+        if (label) label.textContent = collapsed ? "Expand" : "Collapse";
+      }
+      writeSetting(CONSOLE_COLLAPSED_KEY, collapsed ? "1" : "0");
+    }
+
+    const saved = Number(readSetting(CONSOLE_HEIGHT_KEY));
+    if (saved) setHeight(saved, false);
+    if (readSetting(CONSOLE_COLLAPSED_KEY) === "1") setCollapsed(true);
+
+    if (collapseBtn) {
+      collapseBtn.addEventListener("click", () => {
+        setCollapsed(!consoleEl.classList.contains("is-collapsed"));
+      });
+    }
+    if (!resizer) return;
+
+    resizer.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      if (consoleEl.classList.contains("is-collapsed")) setCollapsed(false);
+      const startY = event.clientY;
+      const startHeight = consoleBody.getBoundingClientRect().height;
+      resizer.setPointerCapture(event.pointerId);
+      document.body.classList.add("is-resizing-console");
+      const move = (e) => setHeight(startHeight + (startY - e.clientY), false);
+      const end = () => {
+        resizer.removeEventListener("pointermove", move);
+        resizer.removeEventListener("pointerup", end);
+        resizer.removeEventListener("pointercancel", end);
+        document.body.classList.remove("is-resizing-console");
+        setHeight(consoleBody.getBoundingClientRect().height, true);
+      };
+      resizer.addEventListener("pointermove", move);
+      resizer.addEventListener("pointerup", end);
+      resizer.addEventListener("pointercancel", end);
+    });
+    resizer.addEventListener("dblclick", () => {
+      setCollapsed(!consoleEl.classList.contains("is-collapsed"));
+    });
+    resizer.addEventListener("keydown", (event) => {
+      const step = event.shiftKey ? 60 : 20;
+      const now = consoleBody.getBoundingClientRect().height;
+      if (event.key === "ArrowUp") setHeight(now + step, true);
+      else if (event.key === "ArrowDown") setHeight(now - step, true);
+      else if (event.key === "Enter" || event.key === " ") {
+        setCollapsed(!consoleEl.classList.contains("is-collapsed"));
+      } else return;
+      event.preventDefault();
+    });
+    // Keep the editor usable when the window gets smaller.
+    window.addEventListener("resize", () => {
+      if (consoleEl.style.getPropertyValue("--console-height")) {
+        setHeight(consoleBody.getBoundingClientRect().height, false);
+      }
+    });
+  }
+
+  // ── Run code on the server (fallback: Judge0, input typed up front) ───────
+  async function runOnJudge0(source) {
     const runBtn = $("runCode");
     if (runBtn) runBtn.disabled = true;
     resultsPanel.replaceChildren(el("p", "notice", "Running in the Judge0 sandbox…"));
@@ -1375,6 +1868,7 @@
 
   // ── Event: Reset code ─────────────────────────────────────────────────────
   function onResetCode() {
+    if (python && python.running) python.stop();
     const state = currentState();
     state.code = currentQuestionData().starter;
     state.stdinLines = [];
@@ -1392,7 +1886,9 @@
     consoleLog = [];
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Code reset. Write your solution and press Run tests.");
+    resetResultsPanel(PRACTICE_MODE
+      ? "Code reset. Write your solution, then run or submit your attempt."
+      : "Code reset. Write your solution and press Run tests.");
     renderQuestionSidebar();
     renderSubmissionFacts();
     if (sessionReady) saveCode(currentQuestion);
@@ -1424,6 +1920,142 @@
     if (stdinLine) stdinLine.focus();
   }
 
+  // ── US-30: practice results and attempt submit ────────────────────────────
+  function practiceTestResult(result) {
+    const ok = result.status === "Accepted";
+    const item = el("div", "sample-result " + (ok ? "is-pass" : "is-fail"));
+    const head = el("div", "sample-result-head");
+    head.append(el("h3", null, "Test " + result.position +
+      (result.is_hidden ? " · Hidden" : "")));
+    head.append(el("span", "verdict " + (ok ? "verdict-pass" : "verdict-fail"),
+      ok ? "PASS" : "FAIL"));
+    item.append(head);
+
+    const facts = el("div", "result-card" + (ok ? "" : " is-fail"));
+    const left = el("div");
+    const name = el("span", "result-name");
+    name.append(el("span", "mark " + (ok ? "pass" : "fail"), ok ? "✓" : "✗"));
+    name.append(document.createTextNode(" " + result.status));
+    left.append(name);
+    if (!result.is_hidden) {
+      left.append(el("span", "result-time", "(" + numberOrDash(result.time_ms) + " ms)"));
+    }
+    facts.append(left);
+    facts.append(el("span", "pill " + (ok ? "pill-green" : "pill-red"),
+      ok ? "PASS" : "FAIL"));
+    item.append(facts);
+
+    if (result.is_hidden) {
+      item.append(el("p", "sample-note", "Hidden test output is not shown."));
+    } else {
+      const details = el("dl");
+      details.append(sampleRow("Output",
+        result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"));
+      details.append(sampleRow("Errors",
+        result.stderr ? result.stderr.replace(/\n$/, "") : "(none)"));
+      item.append(details);
+    }
+    return item;
+  }
+
+  function renderPracticeAttempt(body) {
+    const attempt = body.attempt || {};
+    const passed = attempt.tests_passed;
+    const total = attempt.tests_total;
+    const fullPass = attempt.status === "completed" && total > 0 && passed === total;
+    const verdict = fullPass ? "PASS" : (passed > 0 ? "PARTIAL" : "FAIL");
+    const banner = el("div", "run-summary " + (fullPass ? "is-pass" : "is-fail"));
+    banner.append(el("span", "run-summary-verdict", verdict));
+    banner.append(el("span", "run-summary-text",
+      numberOrDash(passed) + " of " + numberOrDash(total) + " tests passed"));
+    banner.append(el("span", "run-summary-time", "Attempt saved"));
+
+    const nodes = [banner];
+    (body.results || []).forEach((result) => nodes.push(practiceTestResult(result)));
+    resultsPanel.replaceChildren(...nodes);
+
+    passCount.textContent = numberOrDash(passed) + "/" + numberOrDash(total);
+    passCount.classList.toggle("all-pass", fullPass);
+    passCount.classList.toggle("has-fail", !fullPass);
+    runtimeMeta.textContent = "Attempt saved to practice history";
+    activateTab("results");
+
+    const lines = [
+      "$ submit practice attempt",
+      "Status:  " + (attempt.status || "completed"),
+      "Tests:   " + numberOrDash(passed) + " / " + numberOrDash(total) + " passed"
+    ];
+    (body.results || []).forEach((result) => {
+      lines.push("", "Test " + result.position + (result.is_hidden ? " (hidden)" : "") +
+        ": " + result.status);
+      if (!result.is_hidden) {
+        lines.push("  stdout: " + (result.stdout || "(no output)"));
+        if (result.stderr) lines.push("  stderr: " + result.stderr);
+      }
+    });
+    consoleLog.push("\n$ submit practice attempt");
+    finishRun(lines.join("\n"));
+  }
+
+  async function onSubmitAttempt() {
+    const source = editor.getValue();
+    if (!source.trim()) {
+      showToast("Write some code before submitting.", "error");
+      return;
+    }
+    if (!PRACTICE_QUESTION_ID || running) return;
+
+    running = true;
+    currentState().code = source;
+    markInProgress();
+    const button = submitButton();
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/practice/questions/" +
+        encodeURIComponent(PRACTICE_QUESTION_ID) + "/attempts", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ code: source })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        location.href = "/login?next=" + encodeURIComponent(location.pathname);
+        throw new Error("Please log in again.");
+      }
+      if (!response.ok) {
+        throw new Error(body.message || "The attempt could not be submitted.");
+      }
+
+      currentState().attempts += 1;
+      renderPracticeAttempt(body);
+      const attempt = body.attempt || {};
+      const passed = attempt.tests_passed;
+      const total = attempt.tests_total;
+      const fullPass = attempt.status === "completed" && total > 0 && passed === total;
+      showToast(fullPass
+        ? "Attempt saved: all tests passed."
+        : "Attempt saved: " + numberOrDash(passed) + " / " + numberOrDash(total) +
+          " tests passed.", "success");
+    } catch (error) {
+      resultsPanel.replaceChildren(el("p", "notice", error.message));
+      passCount.textContent = "–";
+      passCount.classList.remove("all-pass", "has-fail");
+      runtimeMeta.textContent = "Runtime: –";
+      consoleLog.push("\n$ submit practice attempt");
+      finishRun("$ submit practice attempt\nError: " + error.message);
+      activateTab("results");
+      showToast(error.message, "error");
+    } finally {
+      running = false;
+      if (button) button.disabled = false;
+    }
+  }
+
   // ── Event: Submit solution ────────────────────────────────────────────────
   async function onSubmitSolution() {
     const source = editor.getValue();
@@ -1436,12 +2068,14 @@
       showToast("Open your exam from the dashboard so this answer can be saved.", "error");
       return;
     }
+    const submittedNumber = currentQuestion;
     saveCurrentQuestion();
 
     const button = $("submitSolution");
     if (button) button.disabled = true;
     try {
-      const response = await fetch("/api/sessions/" + SESSION_ID + "/answers", {
+      // US-20/US-22: queue the answer for the grading worker; nothing runs in Flask.
+      const response = await fetch("/api/submissions", {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -1449,12 +2083,16 @@
           "Content-Type": "application/json",
           "X-CSRFToken": csrfToken()
         },
-        body: JSON.stringify({ question_id: question.id, code: source })
+        body: JSON.stringify({
+          session_id: SESSION_ID,
+          question_id: question.id,
+          code: source
+        })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "That answer could not be saved.");
+      if (!response.ok) throw new Error(data.message || "That answer could not be submitted.");
 
-      const state = currentState();
+      const state = stateFor(submittedNumber);
       state.attempts += 1;
       state.status = "submitted";
       state.submissionId = data.submission_id || state.submissionId;
@@ -1462,11 +2100,11 @@
       state.autoScore = null;
       state.testsPassed = null;
       state.testsTotal = null;
+      state.grade = null;
       renderQuestionSidebar();
       renderSubmissionFacts();
-      // US-20: the worker grades the queued row; follow it from here.
-      startPolling(currentQuestion);
-      const submittedNumber = currentQuestion;
+      // The worker grades the queued row; poll GET /api/submissions/<id> until it is done.
+      startPolling(submittedNumber, data.submission_id);
       const remaining = unansweredQuestions();
       if (remaining.length) {
         showToast("Q" + submittedNumber + " submitted. " + remaining.length
@@ -1494,18 +2132,32 @@
     return workspaceIsLocked;
   }
 
-  function lockWorkspace() {
+  function lockWorkspace(options) {
+    const markSubmitted = !options || options.markSubmitted !== false;
     workspaceIsLocked = true;
+    if (python && python.running) python.stop();   // US-15: a live run ends with the exam
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
+    stopAllPolling();
     ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
       const button = $(id);
       if (button) button.disabled = true;
     });
-    QUESTIONS.forEach((question) => {
-      questionState[question.number].status = "submitted";
-    });
+    if (markSubmitted) {
+      QUESTIONS.forEach((question) => {
+        questionState[question.number].status = "submitted";
+      });
+    }
     renderQuestionSidebar();
     renderSubmissionFacts();
+  }
+
+  // The countdown reached zero: stop working here. The server auto-submits the saved code.
+  function onTimeUp() {
+    if (workspaceIsLocked) return;
+    saveCurrentQuestion();
+    lockWorkspace({ markSubmitted: false });
+    stopAutosave();
+    showToast("Time is up. Your saved code is submitted automatically.", "error");
   }
 
   async function onSubmitExam() {
@@ -1519,17 +2171,18 @@
     }
     saveCurrentQuestion();
 
-    // US-18: every question must be submitted on its own before the exam can be ended.
+    // US-18: ending the exam submits every question, including ones not submitted yet
+    // (with the code in the editor). Warn the student which ones those are first.
     const pending = unansweredQuestions();
-    if (pending.length) {
-      const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
-        + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
-      showToast("Submit each question before ending the exam. Still open: " + listed
-        + ".", "error");
-      selectQuestion(pending[0].number);
+    const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
+      + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
+    const warning = pending.length
+      ? "You haven't submitted " + listed + " yet. Their current code will be submitted as it is.\n\n"
+      : "";
+    if (!window.confirm(warning + "Submit the exam now? You cannot reopen it after submitting.")) {
+      if (pending.length) selectQuestion(pending[0].number);
       return;
     }
-    if (!window.confirm("Submit the exam now? You cannot reopen it after submitting.")) return;
 
     const button = $("submitExam");
     if (button) button.disabled = true;
@@ -1575,13 +2228,22 @@
   document.addEventListener("DOMContentLoaded", async () => {
     // US-14: create the locked-down editor first; everything below uses it.
     // If Monaco cannot load (CDN blocked or slow), this returns the plain textarea instead.
-    editor = await CodeExamEditor.create({ host: $("editor"), fallback: code, mode: "exam" });
+    editor = await CodeExamEditor.create({
+      host: $("editor"), fallback: code, mode: PRACTICE_MODE ? "practice" : "exam"
+    });
     window.__examEditor = editor;   // for the US-14 console check (guide 6.3)
     if (editor.kind === "textarea") {
       showToast("Simple editor in use (syntax colours unavailable).", "error");
     }
 
-    if (SESSION_ID) {
+    if (PRACTICE_MODE) {
+      try {
+        await bootPractice();
+      } catch (err) {
+        failPractice(err.message);
+        return;
+      }
+    } else if (SESSION_ID) {
       try {
         await bootSession();
       } catch (err) {
@@ -1593,7 +2255,9 @@
     editor.open(currentQuestion, currentState().code);
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Write your solution, then press Run tests.");
+    resetResultsPanel(PRACTICE_MODE
+      ? "Write your solution, then press Run code or Submit attempt."
+      : "Write your solution, then press Run tests.");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -1641,7 +2305,7 @@
     const runBtn = $("runCode");
     const runTestsBtn = $("runTests");
     const resetBtn = $("resetCode");
-    const submitBtn = $("submitSolution");
+    const submitBtn = submitButton();
     const submitExamBtn = $("submitExam");
     const resultsTab = $("resultsTab");
     const consoleTab = $("consoleTab");
@@ -1649,14 +2313,17 @@
     if (runBtn) runBtn.addEventListener("click", onRunCode);
     if (runTestsBtn) runTestsBtn.addEventListener("click", onRunTests);
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
-    if (submitBtn) submitBtn.addEventListener("click", onSubmitSolution);
+    if (submitBtn) {
+      submitBtn.addEventListener("click", PRACTICE_MODE ? onSubmitAttempt : onSubmitSolution);
+    }
     if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
 
     if (resultsTab) resultsTab.addEventListener("click", () => activateTab("results"));
     if (consoleTab) {
       consoleTab.addEventListener("click", () => {
         activateTab("console");
-        if (stdinLine) stdinLine.focus();
+        if (liveRun && liveRun.pendingInput) liveRun.pendingInput.focus();
+        else if (!python && stdinLine) stdinLine.focus();
       });
     }
 
@@ -1664,16 +2331,8 @@
     if (stdinLine) stdinLine.addEventListener("keydown", onStdinKey);
     if (clearInputBtn) clearInputBtn.addEventListener("click", onClearInput);
 
-    const collapseBtn = $("collapseConsole");
-    const consoleEl = $("console");
-    if (collapseBtn && consoleEl) {
-      collapseBtn.addEventListener("click", () => {
-        const collapsed = consoleEl.classList.toggle("is-collapsed");
-        collapseBtn.setAttribute("aria-expanded", String(!collapsed));
-        const label = collapseBtn.querySelector("span");
-        if (label) label.textContent = collapsed ? "Expand" : "Collapse";
-      });
-    }
+    setupConsoleSize();
+    setupLiveConsole();
 
     editor.onChange((text) => {
       if (applyingProgrammaticChange) return;
@@ -1713,5 +2372,6 @@
 
     // US-16: a crash or reload should not lose the last few keystrokes.
     window.addEventListener("pagehide", saveBeforeLeaving);
+    window.addEventListener("beforeunload", stopAllPolling);
   });
 })();

@@ -1,59 +1,11 @@
-{% extends "base.html" %}
+{% extends "teacher/_layout.html" %}
 {% block title %}Live monitor · {{ exam.title }} · CodeExam{% endblock %}
-{% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+{% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/live_monitor.css') }}">
 {% endblock %}
-{% block content %}
-<div class="monitor-page" id="monitorRoot" data-exam-id="{{ exam.id }}">
-  <div class="monitor-head">
-    <div>
-      {% if current_user.role == "teacher" %}
-      <a class="monitor-back" href="{{ url_for('teacher.dashboard') }}">← Back to dashboard</a>
-      {% else %}
-      <a class="monitor-back" href="{{ url_for('admin.users') }}">← Back to admin</a>
-      {% endif %}
-      <h1>Live monitor</h1>
-      <p class="monitor-sub" id="monitorSubtitle">{{ exam.title }} · live student progress and integrity signals</p>
-    </div>
-    <div class="monitor-tools">
-      <span class="live-badge"><span class="live-dot" aria-hidden="true"></span>Live</span>
-      <span class="monitor-updated" id="lastUpdated" aria-live="polite">Loading…</span>
-      <button type="button" class="monitor-btn" id="refreshBtn">Refresh now</button>
-    </div>
-  </div>
-
-  <p class="monitor-note" id="flagNote">
-    <strong>Note:</strong> Flags are signals that a student may need attention, not evidence of cheating.
-  </p>
-
-  <p class="monitor-error" id="monitorError" role="alert" hidden></p>
-
-  <section class="monitor-card" aria-label="Assigned students">
-    <div class="monitor-summary" id="monitorSummary" aria-live="polite"></div>
-    <div class="monitor-table-wrap">
-      <table class="monitor-table" id="monitorTable">
-        <thead>
-          <tr>
-            <th scope="col">Student</th>
-            <th scope="col">Session status</th>
-            <th scope="col">Questions submitted</th>
-            <th scope="col">Time remaining</th>
-            <th scope="col" id="flagHeader" aria-sort="none">
-              <button type="button" class="sort-btn" id="sortFlags" title="Sort by flag count">
-                Flag count <span class="sort-icon" id="sortIcon" aria-hidden="true">↕</span>
-              </button>
-            </th>
-          </tr>
-        </thead>
-        <tbody id="monitorRows">
-          <tr><td colspan="5" class="monitor-empty">Loading students…</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
+{% block teacher_content %}
+{% include "partials/_live_monitor.html" %}
 {% endblock %}
-{% block scripts %}
+{% block teacher_scripts %}
 <script src="{{ url_for('static', filename='js/live_monitor.js') }}"></script>
 {% endblock %}

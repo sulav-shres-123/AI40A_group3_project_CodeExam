@@ -13,5 +13,7 @@ class AuthRoutes(BaseRoutes):
         self.add("/logout", "logout", c.logout, login=True, methods=["POST"])
         self.add("/account/password", "change_password", c.change_password, login=True,
                  methods=["GET", "POST"])
+        self.add("/account/photo", "profile_photo", c.profile_photo, login=True,
+                 methods=["GET", "POST"])
         # There is deliberately no /register: only admins create accounts (changed 1 Dec).
         return self.bp

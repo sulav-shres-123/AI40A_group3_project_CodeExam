@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Exam Workspace · CodeExam{% endblock %}
+{% set is_practice = workspace_mode|default('exam') == 'practice' %}
+{% block title %}{{ 'Practice question' if is_practice else 'Exam Workspace' }} · CodeExam{% endblock %}
 
 {% block styles %}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -34,10 +35,15 @@
 {%- endmacro %}
 
 {% block body %}
-<div class="workspace" id="workspaceRoot"
+<div class="workspace{% if is_practice %} is-practice{% endif %}" id="workspaceRoot"
+     data-mode="{{ 'practice' if is_practice else 'exam' }}"
      data-session-id="{{ session_id or '' }}"
+     data-question-id="{{ question_id|default('') }}"
      data-seconds-left="{{ seconds_left if seconds_left is not none else '' }}"
-     data-exam-title="{{ exam_title or '' }}">
+     data-exam-title="{{ exam_title or '' }}"
+     data-pyodide-url="{{ config.PYODIDE_INDEX_URL }}"
+     data-python-worker="{{ url_for('static', filename='js/python_worker.js') }}"
+     data-run-time-limit="{{ config.JUDGE0_CPU_TIME_LIMIT }}">
 
   <header class="ws-topbar">
     <div class="ws-brand">
@@ -47,36 +53,45 @@
       <div class="ws-course">
         <span class="ws-course-name">CS204: Data Structures &amp; Algorithms</span>
         <span class="ws-sep">/</span>
-        <span class="ws-exam-badge" id="examTitle">Midterm Exam · Spring 2026</span>
+        <span class="ws-exam-badge" id="examTitle">{{ 'Practice · Untimed' if is_practice else 'Midterm Exam · Spring 2026' }}</span>
       </div>
     </div>
 
+    {% if is_practice %}
+    <div class="ws-top-actions">
+      <a class="btn btn-quiet btn-sm" href="{{ url_for('student.practice_bank') }}">{{ icon("code") }} Practice bank</a>
+      <a class="btn btn-quiet btn-sm" href="{{ url_for('student.practice_history') }}">{{ icon("refresh") }} History</a>
+      <div class="ws-avatar" title="{{ current_user.name if current_user else 'Student' }}">
+        <span>{{ current_user.name[:2]|upper if current_user else "ST" }}</span>
+        <i aria-hidden="true"></i>
+      </div>
+    </div>
+    {% else %}
     <nav class="ws-nav" aria-label="Exam sections">
-      <a class="ws-nav-link is-active" href="#" aria-current="page">{{ icon("code") }} Problems</a>
-      <a class="ws-nav-link" href="#">{{ icon("refresh") }} Submissions</a>
-      <a class="ws-nav-link" href="#">{{ icon("bookmark") }} Reference Docs</a>
+      <a class="ws-nav-link is-active" href="#problems" data-ws-view="problems" aria-current="page">{{ icon("code") }} Problems</a>
+      <a class="ws-nav-link" href="#submissions" data-ws-view="submissions">{{ icon("refresh") }} Submissions</a>
     </nav>
 
     <div class="ws-top-actions">
-      <div class="ws-timer" title="Time remaining, from the server clock">
+      <div class="ws-timer" title="Time remaining, synced with the server clock">
         {{ icon("timer") }}
         <div class="ws-timer-text">
-          <strong id="examTimer">08:41</strong>
-          <small>Server clock</small>
+          <strong id="examTimer" role="timer" aria-label="Time remaining">08:41</strong>
+          <small>Time left</small>
         </div>
       </div>
-      <span class="ws-proctor" title="Proctoring service is running">{{ icon("cloud") }} Proctor active</span>
-      <button type="button" class="icon-btn" id="topFlag" aria-pressed="false" aria-label="Flag this question" title="Flag question">
+      <button type="button" class="icon-btn" id="topFlag" aria-pressed="false" aria-label="Marked" title="Marked">
         {{ icon("flag") }}
       </button>
       <div class="ws-avatar" title="{{ current_user.name if current_user else 'Student' }}">
-        <span>{{ current_user.name[:2]|upper if current_user else "ST" }}</span>
+        {% if current_user %}<img src="{{ url_for('main.avatar', user_id=current_user.id) }}" alt="">{% else %}<span>ST</span>{% endif %}
         <i aria-hidden="true"></i>
       </div>
       <button type="button" class="btn btn-danger" id="submitExam">
         {{ icon("check") }} Submit Exam
       </button>
     </div>
+    {% endif %}
   </header>
 
   <main class="ws-shell">
@@ -87,19 +102,28 @@
     <section class="ws-problem" aria-label="Problem description">
       <div class="qnav">
         <div class="qnav-head">
-          <span class="qnav-title">{{ icon("terminal") }} Midterm Assessment</span>
-          <span class="qnav-pts" id="totalPoints">45 pts total</span>
+<<<<<<< HEAD
+          <span class="qnav-title">Midterm Assessment</span>
+          <span class="qnav-pts" id="totalPoints">100 marks total</span>
+=======
+          <span class="qnav-title">{{ icon("terminal") }} {{ 'Practice question' if is_practice else 'Midterm Assessment' }}</span>
+          <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_practice else '45 pts total' }}</span>
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
         </div>
 
         <div class="qnav-current">
           <span class="qnav-check">{{ icon("check-box") }}</span>
           <div class="qnav-label">
-            <strong id="currentQuestionLabel">Q1 of 3</strong>
-            <span id="currentQuestionTitle">Reverse Singly Linked List</span>
+            <strong id="currentQuestionLabel">{{ 'Practice question' if is_practice else 'Q1 of 3' }}</strong>
+            <span id="currentQuestionTitle">{{ 'Loading practice question…' if is_practice else 'Reverse Singly Linked List' }}</span>
           </div>
-          <span class="pill pill-blue" id="currentQuestionPoints">10 pts</span>
+<<<<<<< HEAD
+          <span class="pill pill-blue" id="currentQuestionPoints">10 marks</span>
+=======
+          <span class="pill pill-blue" id="currentQuestionPoints">{{ '–' if is_practice else '10 pts' }}</span>
         </div>
 
+        {% if not is_practice %}
         <div class="qnav-actions">
           <button type="button" class="btn btn-quiet" data-question-nav="prev">
             {{ icon("arrow-left") }} Prev
@@ -110,22 +134,30 @@
           <button type="button" class="btn btn-warn" id="markQuestion" aria-pressed="false">
             {{ icon("bookmark") }} Mark
           </button>
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
         </div>
+        {% endif %}
       </div>
 
       <div class="problem-scroll">
         <header class="problem-head">
           <div class="problem-title-row">
+<<<<<<< HEAD
             <h1 id="problemTitle">1. Reverse a Singly Linked List</h1>
-            <span class="pill pill-blue" id="problemBadge">Easy · 10 pts</span>
+            <span class="pill pill-blue" id="problemBadge">Easy · 10 marks</span>
+          </div>
+=======
+            <h1 id="problemTitle">{{ 'Loading practice question…' if is_practice else '1. Reverse a Singly Linked List' }}</h1>
+            <span class="pill pill-blue" id="problemBadge">{{ 'Practice' if is_practice else 'Easy · 10 pts' }}</span>
           </div>
           <p class="problem-meta">
-            <span id="timeLimitMeta">Time limit <strong id="problemTimeLimit">1.0 s</strong></span>
-            <span aria-hidden="true">·</span>
-            <span id="memoryMeta">Memory <strong id="problemMemory">128 MB</strong></span>
-            <span aria-hidden="true">·</span>
+            <span id="timeLimitMeta"{% if is_practice %} hidden{% endif %}>Time limit <strong id="problemTimeLimit">{{ '–' if is_practice else '1.0 s' }}</strong></span>
+            <span aria-hidden="true"{% if is_practice %} hidden{% endif %}>·</span>
+            <span id="memoryMeta"{% if is_practice %} hidden{% endif %}>Memory <strong id="problemMemory">{{ '–' if is_practice else '128 MB' }}</strong></span>
+            <span aria-hidden="true"{% if is_practice %} hidden{% endif %}>·</span>
             <span>Judge <strong>Judge0</strong></span>
           </p>
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
         </header>
 
         <hr class="rule">
@@ -133,28 +165,33 @@
         <section class="problem-block">
           <h2 class="block-title">Problem statement</h2>
           <p id="problemStatement">
-            Given the <code>head</code> of a singly linked list, reverse the list and return the
-            reversed list.
+            {% if is_practice %}Loading practice question…{% else %}Given the <code>head</code> of a singly linked list, reverse the list and return the
+            reversed list.{% endif %}
           </p>
         </section>
 
-        <section class="problem-block" id="signatureBlock">
+        <section class="problem-block" id="signatureBlock"{% if is_practice %} hidden{% endif %}>
           <h2 class="block-title">Method signature</h2>
-          <pre class="signature" id="problemSignature"><span class="tok-kw">def</span> <span class="tok-fn">reverseList</span>(head: Optional[ListNode]) -&gt; Optional[ListNode]:</pre>
+          <pre class="signature" id="problemSignature">{% if not is_practice %}<span class="tok-kw">def</span> <span class="tok-fn">reverseList</span>(head: Optional[ListNode]) -&gt; Optional[ListNode]:{% endif %}</pre>
         </section>
 
-        <section class="problem-block constraints" id="constraintsBlock">
+        <section class="problem-block constraints" id="constraintsBlock"{% if is_practice %} hidden{% endif %}>
           <h2 class="block-title">Constraints &amp; invariants</h2>
           <ul id="problemConstraints">
+            {% if not is_practice %}
             <li>Number of nodes is in the range <code>[0, 5000]</code>.</li>
             <li>Node value domain: <code>-5000 ≤ Node.val ≤ 5000</code>.</li>
             <li>Target complexity: <strong>O(N)</strong> time, <strong>O(1)</strong> extra space.</li>
+            {% endif %}
           </ul>
         </section>
 
         <section class="problem-block">
           <h2 class="block-title">Sample test cases</h2>
           <div id="problemSamples">
+            {% if is_practice %}
+            <p class="notice">Loading sample tests…</p>
+            {% else %}
             <article class="sample">
               <h3>Example 1 · Multiple nodes</h3>
               <dl class="sample-io">
@@ -170,17 +207,25 @@
               </dl>
               <p class="sample-note">The empty list trivially reverses to an empty list.</p>
             </article>
+            {% endif %}
           </div>
           <p class="sample-note" id="hiddenTestsNote" hidden></p>
         </section>
       </div>
+<<<<<<< HEAD
+=======
 
       <footer class="problem-foot">
+        {% if is_practice %}
+        <span class="honor">{{ icon("shield") }} Practice mode · No timer · Unlimited runs</span>
+        {% else %}
         <button type="button" class="btn btn-quiet" id="flagReview">
           {{ icon("flag") }} Flag for review
         </button>
         <span class="honor">{{ icon("shield") }} Honor code pledge</span>
+        {% endif %}
       </footer>
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
     </section>
 
     <!-- ============================================================ -->
@@ -189,19 +234,30 @@
     <section class="ws-editor" aria-label="Code editor">
       <div class="editor-toolbar">
         <div class="editor-file">
-          {{ icon("terminal") }}
-          <span class="file-name" id="fileName">solution.py</span>
           <label class="lang-select">
             <span class="sr-only">Programming language</span>
             <select id="language" disabled title="Only Python is supported for now">
               <option value="python">Python 3</option>
             </select>
           </label>
+          {% if not is_practice %}
           <span class="autosave" id="autosave" role="status" aria-live="polite">Auto-save on</span>
+<<<<<<< HEAD
+          <div class="qcategory" id="questionCategory" role="group" aria-label="Current question category">
+            <button type="button" class="qcat" data-q-category="completed" aria-pressed="false"
+                    title="Completed — click to set this question completed">Completed</button>
+            <button type="button" class="qcat" data-q-category="incomplete" aria-pressed="false"
+                    title="Incomplete — click to set this question incomplete">Incomplete</button>
+            <button type="button" class="qcat" data-q-category="marked" aria-pressed="false"
+                    title="Marked — toggle this question for review">Marked</button>
+          </div>
+=======
+          {% endif %}
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
         </div>
 
         <div class="editor-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="runCode">
+          <button type="button" class="btn btn-run btn-sm" id="runCode">
             {{ icon("play") }} Run code
           </button>
           <button type="button" class="btn btn-quiet btn-sm" id="resetCode">
@@ -213,9 +269,27 @@
         </div>
       </div>
 
+<<<<<<< HEAD
+      <div class="editor-navbar" aria-label="Question navigation">
+        <div class="editor-nav-info">
+          <span class="editor-nav-kicker">Question</span>
+          <span class="editor-nav-label" id="editorNavLabel">Q1 of 12</span>
+          <span class="editor-nav-sep" aria-hidden="true">·</span>
+          <span class="editor-nav-title" id="editorNavTitle">Reverse Singly Linked List</span>
+        </div>
+        <div class="editor-nav-actions">
+          <button type="button" class="btn qnav-step qnav-prev" data-question-nav="prev">
+            {{ icon("arrow-left") }} <span>Previous</span>
+          </button>
+          <button type="button" class="btn qnav-step qnav-next" data-question-nav="next">
+            <span>Next</span> {{ icon("arrow-right") }}
+          </button>
+        </div>
+=======
       <div class="lockdown">
         {{ icon("lock") }}
-        <span>Exam editor: syntax colours only. Autocomplete, hints and error underlines are off.</span>
+        <span>{{ 'Practice editor' if is_practice else 'Exam editor' }}: syntax colours only. Autocomplete, hints and error underlines are off.</span>
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
       </div>
 
       <div class="editor-body">
@@ -227,6 +301,11 @@
       </div>
 
       <div class="console" id="console">
+        <!-- Drag the handle to resize the console, or use the arrow keys when focused. -->
+        <div class="console-resizer" id="consoleResizer" role="separator" tabindex="0"
+             aria-orientation="horizontal" aria-controls="consoleBody"
+             aria-label="Resize the console (drag, or use the arrow keys)"
+             title="Drag to resize the console"></div>
         <div class="console-tabs">
           <div class="console-tablist" role="tablist" aria-label="Test output">
             <button type="button" class="console-tab is-active" id="resultsTab" role="tab"
@@ -236,21 +315,23 @@
             </button>
             <button type="button" class="console-tab" id="consoleTab" role="tab"
                     aria-selected="false" aria-controls="consolePanel">
-              {{ icon("terminal") }} Console
+              Console
             </button>
           </div>
 
           <div class="console-meta">
             <span id="runtimeMeta">Runtime: –</span>
-            <button type="button" class="btn btn-quiet btn-xs" id="collapseConsole" aria-expanded="true">
-              {{ icon("chevron-down") }} <span>Collapse</span>
-            </button>
+            <span class="resize-hint" title="Drag the bar above to resize">{{ icon("chevron-up") }} Resize</span>
           </div>
         </div>
 
         <div class="console-body" id="consoleBody">
           <div class="results" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab">
-            <p class="notice">Write your solution, then press Run code or Run tests.</p>
+<<<<<<< HEAD
+            <p class="notice">Run code or Run tests to see results here.</p>
+=======
+            <p class="notice">{{ 'Write your solution, then press Run code or Submit attempt.' if is_practice else 'Write your solution, then press Run code or Run tests.' }}</p>
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
           </div>
 
           <div class="console-panel" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
@@ -273,42 +354,69 @@
         <div class="status-facts">
           {{ icon("refresh") }}
           <span>Tab width: 4 spaces · UTF-8 · LF</span>
+          {% if not is_practice %}
           <span class="status-sep" aria-hidden="true">·</span>
           <span class="status-saved" id="saveState">Saved just now</span>
+          {% endif %}
         </div>
         <div class="status-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="runTests">
             {{ icon("play") }} Run tests <kbd>⌘↵</kbd>
           </button>
+          {% if is_practice %}
+          <button type="button" class="btn btn-primary btn-sm" id="submitAttempt">
+            {{ icon("upload") }} <span id="submitAttemptLabel">Submit attempt</span>
+          </button>
+          {% else %}
           <button type="button" class="btn btn-primary btn-sm" id="submitSolution">
             {{ icon("upload") }} <span id="submitSolutionLabel">Submit solution (Q1)</span>
           </button>
+          {% endif %}
         </div>
       </div>
     </section>
 
     <!-- ============================================================ -->
-    <!-- Pane 3: question sidebar, submission state, sandbox limits    -->
+    <!-- Pane 3: question sidebar and submission state -->
     <!-- ============================================================ -->
-    <aside class="ws-side" aria-label="Exam and sandbox information">
+    <aside class="ws-side" aria-label="{{ 'Practice and sandbox information' if is_practice else 'Exam and sandbox information' }}">
+      {% if is_practice %}
+      <section class="side-block">
+        <h2>Practice mode</h2>
+        <dl class="facts">
+          <div><dt>Timer</dt><dd>Off</dd></div>
+          <div><dt>Runs</dt><dd>Unlimited</dd></div>
+          <div><dt>Saved</dt><dd>On submit</dd></div>
+        </dl>
+        <p class="side-note">No timer and no exam rules. Submitting stores an attempt in your history, not exam marks.</p>
+      </section>
+      {% else %}
       <section class="side-block">
         <h2 class="side-head">
           <span>Questions</span>
           <span class="side-count" id="questionCount">12</span>
         </h2>
+        <div class="qprogress" aria-hidden="true"><span id="questionProgressBar"></span></div>
+        <p class="qprogress-text" id="questionProgressText">0 of 12 completed</p>
+        <div class="qindex" id="questionIndex" role="group" aria-label="Question index"></div>
+        <div class="qlegend" aria-label="Question status summary">
+          <span class="qlegend-item"><i class="is-done" aria-hidden="true"></i>Completed <b id="legendDone">0</b></span>
+          <span class="qlegend-item"><i class="is-pending" aria-hidden="true"></i>Incomplete <b id="legendPending">12</b></span>
+          <span class="qlegend-item"><i class="is-marked" aria-hidden="true"></i>Marked <b id="legendMarked">0</b></span>
+        </div>
         <div class="question-tools">
           <input type="search" id="questionFilter" class="question-filter"
                  placeholder="Find by number or title" autocomplete="off"
                  aria-label="Filter questions">
-          <div class="question-filter-status" role="group" aria-label="Filter questions by status">
+          <div class="question-filter-status" role="group" aria-label="Filter questions by category">
             <button type="button" class="qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="qfilter" data-status-filter="open" aria-pressed="false">Open</button>
-            <button type="button" class="qfilter" data-status-filter="done" aria-pressed="false">Done</button>
+            <button type="button" class="qfilter" data-status-filter="open" aria-pressed="false">Incomplete</button>
+            <button type="button" class="qfilter" data-status-filter="done" aria-pressed="false">Completed</button>
+            <button type="button" class="qfilter" data-gui-filter="marked" aria-pressed="false">Marked</button>
           </div>
         </div>
         <div class="question-list" id="questionList" aria-label="Exam questions"></div>
         <p class="question-empty" id="questionEmpty" hidden>No questions match this filter.</p>
-        <p class="side-note">Pick any question, or press Enter to jump to the first match. Your code is kept and the timer keeps running.</p>
       </section>
 
       <section class="side-block">
@@ -318,8 +426,11 @@
           <div><dt>Last status</dt><dd id="lastStatus"><span class="pill pill-amber">Partial</span></dd></div>
           <div><dt>Score</dt><dd id="lastScore">7.5 / 10</dd></div>
         </dl>
+<<<<<<< HEAD
+=======
         <p class="side-note">Only the last submission before the deadline is graded.</p>
       </section>
+      {% endif %}
 
       <section class="side-block sandbox">
         <h2>Sandbox limits</h2>
@@ -334,9 +445,59 @@
           {{ icon("shield") }} Each test runs in an isolated Judge0 container. Infinite loops and
           fork bombs are killed without affecting other submissions.
         </p>
+>>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
       </section>
     </aside>
   </main>
+
+  <!-- ============================================================ -->
+  <!-- GUI tab: Submissions overview (built by exam_workspace_gui.js) -->
+  <!-- ============================================================ -->
+  <section class="ws-view" id="wsSubmissionsView" aria-label="Submissions" hidden>
+    <header class="view-head">
+      <div>
+        <span class="view-kicker">Exam activity</span>
+        <h1>Submissions</h1>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" data-ws-action="back">
+        {{ icon("arrow-left") }} Back to problems
+      </button>
+    </header>
+
+    <div class="sub-grid">
+      <article class="sub-card"><span>Attempts</span><strong id="subAttempts">0</strong></article>
+      <article class="sub-card"><span>Last status</span><strong id="subLastStatus">—</strong></article>
+      <article class="sub-card"><span>Score</span><strong id="subLastScore">–</strong></article>
+      <article class="sub-card"><span>Marked</span><strong id="subMarkedCount">0</strong></article>
+    </div>
+
+    <div class="view-card">
+      <div class="view-card-head">
+        <h2>Question status</h2>
+      </div>
+      <p class="view-empty" id="submissionsEmpty" hidden>No questions to show yet.</p>
+      <div class="submissions-table" id="submissionsTable"></div>
+    </div>
+  </section>
+</div>
+
+<div class="ws-modal" id="shortcutsModal" hidden>
+  <div class="ws-modal-backdrop" data-shortcut-close></div>
+  <div class="ws-modal-card" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+    <header class="ws-modal-head">
+      <h2 id="shortcutsTitle">Keyboard shortcuts</h2>
+      <button type="button" class="icon-btn" data-shortcut-close aria-label="Close shortcuts" title="Close">
+        {{ icon("x") }}
+      </button>
+    </header>
+    <dl class="shortcut-list">
+      <div><dt>Run sample tests</dt><dd><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd></dd></div>
+      <div><dt>Jump to search match</dt><dd><kbd>Enter</kbd> in question search</dd></div>
+      <div><dt>Clear question search</dt><dd><kbd>Esc</kbd></dd></div>
+      <div><dt>Open this dialog</dt><dd><kbd>?</kbd></dd></div>
+      <div><dt>Close dialog or panel</dt><dd><kbd>Esc</kbd></dd></div>
+    </dl>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -348,5 +509,7 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
 <script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/python_console.js') }}"></script>
 <script src="{{ url_for('static', filename='js/exam_workspace.js') }}"></script>
+<script src="{{ url_for('static', filename='js/exam_workspace_gui.js') }}"></script>
 {% endblock %}

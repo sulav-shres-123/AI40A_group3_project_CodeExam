@@ -9,6 +9,8 @@ htmlcov/
 
 # Secrets: never commit
 .env
+# Development emails hold temporary passwords (app/services/mailer.py)
+instance/
 
 # Editor / OS
 .vscode/

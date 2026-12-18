@@ -53,6 +53,13 @@ class SchoolClass(BaseModel):
         return cls.from_rows(cls.db().fetch_all(
             _SELECT + " WHERE c.teacher_id = %s ORDER BY c.name, c.section, c.id", (teacher_id,)))
 
+    @classmethod
+    def list_for_student(cls, student_id):
+        """The classes a student is in, each with its teacher's name (student dashboard)."""
+        return cls.from_rows(cls.db().fetch_all(
+            _SELECT + " WHERE c.id IN (SELECT class_id FROM class_students WHERE student_id = %s)"
+                      " ORDER BY c.name, c.section, c.id", (student_id,)))
+
     # ---- its students (the class_students table) ----
     def add_student(self, student_id):
         """Returns True if the student was added, False if they were already in the class."""

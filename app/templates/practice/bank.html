@@ -1,0 +1,38 @@
+{% extends "student/_layout.html" %}
+{% block title %}Practice bank · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_bank.css') }}">
+{% endblock %}
+
+{% block student_content %}
+<div class="practice-page">
+  <header class="practice-head">
+    <p class="practice-kicker">Practice</p>
+    <h1>Practice bank</h1>
+    <p class="muted">Untimed practice questions. Attempts are saved separately from your exams.</p>
+  </header>
+
+  <form class="practice-filters" id="practiceFilters" aria-label="Filter practice questions">
+    <label for="topicFilter">Topic
+      <select id="topicFilter" name="topic">
+        <option value="">All topics</option>
+      </select>
+    </label>
+    <label for="difficultyFilter">Difficulty
+      <select id="difficultyFilter" name="difficulty">
+        <option value="">All difficulties</option>
+      </select>
+    </label>
+    <button type="button" class="btn btn-secondary" id="clearFilters">Clear filters</button>
+  </form>
+
+  <p class="muted" id="bankLoading">Loading practice questions…</p>
+  <p class="form-error" id="bankError" role="alert" hidden></p>
+  <p class="muted" id="bankEmpty" hidden>No practice questions match these filters.</p>
+  <div class="practice-list" id="practiceList"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/practice_bank.js') }}"></script>
+{% endblock %}

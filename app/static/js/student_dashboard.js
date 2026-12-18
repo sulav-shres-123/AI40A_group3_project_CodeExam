@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
    Student dashboard. Two endpoints:
-   - /api/student/overview : name, courses and practice progress
+   - /api/student/overview : name, my classes (with teacher) and practice progress
    - /api/student/exams    : published exams assigned to my classes (US-12)
    ------------------------------------------------------------------ */
 const API_URL = "/api/student/overview";
@@ -17,12 +17,18 @@ function renderOverview(d) {
   const courses = d.courses || [];
   const p = d.practice || { solved: 0, total: 0 };
 
-  $("subtitle").textContent = [d.term, d.student && d.student.name].filter(Boolean).join(" · ");
-
+  // "courses" are the classes the admin put me in, each with its teacher.
   $("courseCount").textContent = courses.length;
-  $("courseList").textContent = courses.length ? courses.map((c) => c.code).join(", ") : "No courses yet";
-  const credits = courses.reduce((s, c) => s + (Number(c.credits) || 0), 0);
-  $("credits").textContent = courses.length ? credits + " credits" : "";
+  $("courseList").textContent = courses.length
+    ? courses.map((c) => c.code).join(", ")
+    : "Not in a class yet";
+  const teachers = [...new Set(courses.map((c) => c.teacher).filter(Boolean))];
+  $("credits").textContent = teachers.length ? " · Teacher: " + teachers.join(", ") : "";
+  if (!courses.length) {
+    // Exams reach a student only through a class, so say what is missing.
+    $("examsEmpty").textContent =
+      "You aren't in a class yet, so no exams can be assigned to you. Ask your administrator to add you to your class.";
+  }
 
   const pct = p.total > 0 ? Math.round((p.solved / p.total) * 100) : 0;
   $("solved").textContent = p.solved;
@@ -82,7 +88,7 @@ function renderExamRow(exam) {
   const points = Number(exam.total_points) || 0;
   main.append(node("p", "exam-meta",
     exam.duration_minutes + " min · " + exam.question_count + " questions · " +
-    points + " pts"));
+    points + " marks"));
   main.append(node("p", "exam-window", examWindow(exam)));
 
   const side = node("div", "exam-side");

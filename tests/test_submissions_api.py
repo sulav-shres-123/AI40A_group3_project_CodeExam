@@ -322,3 +322,37 @@ def test_poll_a_real_zero_is_returned_as_zero(app, client, login, world, monkeyp
     assert body["status"] == "graded"
     assert body["auto_score"] == 0.0
     assert (body["tests_passed"], body["tests_total"]) == (0, 3)
+
+
+# ---------- max_points in the poll payload (US-22) ----------
+
+def test_poll_queued_submission_reports_the_question_points(client, login, world, monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    body = client.get(f"/api/submissions/{submission_id}").get_json()
+    assert body["max_points"] == 10.0
+    assert body["auto_score"] is None
+
+
+def test_poll_graded_submission_reports_the_full_mark(app, client, login, world,
+                                                       monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    run_sql(app, "UPDATE questions SET points = 15 WHERE id = %s", (world["question"],))
+    mark_graded(app, submission_id)
+    response = client.get(f"/api/submissions/{submission_id}")
+    body = response.get_json()
+    assert body["max_points"] == 15.0        # read from the question, not hard-coded
+    assert body["auto_score"] == 7.5
+    text = response.get_data(as_text=True)
+    assert HIDDEN_EXPECTED not in text
+    assert VISIBLE_STDOUT not in text
+
+
+def test_poll_unscored_submission_still_reports_the_question_points(app, client, login, world,
+                                                                    monkeypatch):
+    submission_id = queued_submission(client, login, world, monkeypatch)
+    run_sql(app, "UPDATE submissions SET status = 'error', auto_score = NULL,"
+                 " tests_passed = NULL, tests_total = NULL WHERE id = %s", (submission_id,))
+    body = client.get(f"/api/submissions/{submission_id}").get_json()
+    assert body["status"] == "error"
+    assert body["max_points"] == 10.0
+    assert body["auto_score"] is None

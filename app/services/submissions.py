@@ -51,34 +51,25 @@ def submit_answers(session, answers):
             for question_id, code in parsed.items()]
 
 
-def _open_questions(session):
-    """Questions the student has not submitted one by one yet, numbered 1..N."""
-    questions = Question.list_for_exam(session.exam_id)
-    return [(number, question) for number, question in enumerate(questions, start=1)
-            if not Submission.exists_for(session.id, question.id)]
-
-
 def submit_exam(session, answers):
     """Save every answer and end the session together (US-18).
 
-    Every question must be submitted on its own first: the exam cannot be ended while a
-    question is still open. The answers and the status change commit as one transaction:
-    a failure leaves the session active and nothing half-saved.
+    "Submit Exam submits unsubmitted questions with their latest saved code, then ends the
+    session": the code sent here is submitted, and any question that was neither sent nor
+    submitted before gets its latest auto-saved code (as the US-19 timeout does). A question
+    never touched has nothing to submit and scores 0. The answers and the status change
+    commit as one transaction: a failure leaves the session active and nothing half-saved.
     """
+    from app.services.auto_submit import queue_latest_snapshots
+
     question_ids = {question.id for question in Question.list_for_exam(session.exam_id)}
     parsed = _parse_answers(answers, question_ids)
-    open_questions = _open_questions(session)
-    if open_questions:
-        still_open = ", ".join(f"Q{number} ({question.title})"
-                               for number, question in open_questions)
-        raise SubmissionError(
-            "Submit every question before ending the exam. Still open: " + still_open + ".",
-            status=409)
     now = clock.now()
     db = session.db()
     with db.transaction():
         saved = [Submission.create(session.id, question_id, code, now)
                  for question_id, code in parsed.items()]
+        queue_latest_snapshots(db, session.id, session.exam_id, now)
         db.execute(
             """UPDATE exam_sessions SET status = 'submitted', submitted_at = %s
                WHERE id = %s""",

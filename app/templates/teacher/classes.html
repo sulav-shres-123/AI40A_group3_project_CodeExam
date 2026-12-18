@@ -1,0 +1,43 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Classes &amp; Roster · CodeExam{% endblock %}
+{% block teacher_content %}
+<div class="dash-head">
+  <div>
+    <h1>Classes &amp; Roster</h1>
+    <p class="muted">The classes assigned to you and the students enrolled in each.</p>
+  </div>
+</div>
+{% if classes %}
+<div class="main-col">
+  {% for school_class in classes %}
+  <section class="card">
+    <div class="sec-head">
+      <div>
+        <h2>{{ school_class.name }} – {{ school_class.section }}</h2>
+        <p class="muted" style="margin:2px 0 0">{{ school_class.students|length }} student{{ '' if school_class.students|length == 1 else 's' }}</p>
+      </div>
+    </div>
+    {% if school_class.students %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Email</th></tr></thead>
+        <tbody>
+          {% for student in school_class.students %}
+          <tr><td><span class="user-cell"><img class="avatar" src="{{ url_for('main.avatar', user_id=student.id) }}" alt="" width="28" height="28">{{ student.name }}</span></td><td>{{ student.email }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted" style="margin:12px 0 0">No students in this class yet.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">
+  <p>You don't have any classes yet.</p>
+  <p class="muted">Ask an administrator to assign a class to you.</p>
+</div>
+{% endif %}
+{% endblock %}

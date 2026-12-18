@@ -4,14 +4,19 @@ Admins create and delete classes and choose who is in them. A teacher can see
 only the classes they teach ("My Classes"); an admin can see every class.
 Every change writes an audit_log row in the same transaction.
 Replies, lookups, transactions and the audit row come from BaseController.
+
+Since 17 Dec the person affected gets an email after the commit (app/services/mailer.py):
+the teacher of a new class, and a student added to or moved into a class. "email_sent" in the
+reply says whether it went out; a failed email never undoes the change.
 """
 import pymysql
-from flask import request
+from flask import current_app, jsonify, request
 
 from app.controllers.api.helpers import parse_number
 from app.controllers.base_controller import BaseController
 from app.models.school_class import SchoolClass
 from app.models.user import User
+from app.services import mailer
 from app.services.roster import RosterError, enroll, parse_roster
 
 MAX_NAME = 120
@@ -86,7 +91,9 @@ class ClassApiController(BaseController):
             # Someone else created the same name + section a moment ago.
             return self.error("A class with this name and section already exists.",
                               fields={"section": "Already exists."})
-        return self.created(school_class.to_dict())
+        body = school_class.to_dict()
+        body["email_sent"] = mailer.send(mailer.class_added_message(teacher, school_class))
+        return self.created(body)
 
     def delete(self, class_id):
         school_class, failure = self.find_or_404(SchoolClass, class_id, CLASS_NOT_FOUND)
@@ -122,12 +129,16 @@ class ClassApiController(BaseController):
             return self.invalid(errors)
 
         with self.transaction():
-            if school_class.add_student(student_id):     # False if already in the class
+            added = school_class.add_student(student_id)     # False if already in the class
+            if added:
                 self.audit("class.student_added", "class", school_class.id,
                            {"student_id": student_id})
 
         body = SchoolClass.find_by_id(school_class.id).to_dict()
         body["students"] = school_class.students()
+        # Only a real change is announced: adding someone twice sends nothing.
+        body["email_sent"] = (mailer.send(mailer.class_added_message(student, school_class))
+                              if added else False)
         return self.ok(body)
 
     def remove_student(self, class_id, student_id):
@@ -154,9 +165,13 @@ class ClassApiController(BaseController):
                               fields={"file": "Choose a CSV file."})
         if not upload.filename.lower().endswith(".csv"):
             return self.error("Upload a .csv file.", fields={"file": "Upload a .csv file."})
+        # MAX_CONTENT_LENGTH is larger for profile photos; the roster keeps its own 1 MB cap.
+        raw = upload.read(current_app.config["ROSTER_MAX_BYTES"] + 1)
+        if len(raw) > current_app.config["ROSTER_MAX_BYTES"]:
+            return jsonify(error="too_large", message="Upload a file smaller than 1 MB."), 413
         try:
             # utf-8-sig drops the BOM that Excel puts at the start of a saved CSV.
-            text = upload.read().decode("utf-8-sig")
+            text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             return self.error("The file must be UTF-8 text.",
                               fields={"file": "The file must be UTF-8 text."})
@@ -191,10 +206,13 @@ class ClassApiController(BaseController):
 
         with self.transaction():
             from_class.remove_student(student_id)
-            to_class.add_student(student_id)      # no duplicate if already there
+            added = to_class.add_student(student_id)      # no duplicate if already there
             self.audit("class.student_moved", "class", to_class.id,
                        {"student_id": student_id, "from": from_class.id, "to": to_class.id})
 
         body = SchoolClass.find_by_id(to_class.id).to_dict()
         body["students"] = to_class.students()
+        student = User.find_by_id(student_id)
+        body["email_sent"] = (mailer.send(mailer.class_added_message(student, to_class))
+                              if added and student else False)
         return self.ok(body)

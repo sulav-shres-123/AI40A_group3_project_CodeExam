@@ -21,7 +21,8 @@ def _wants_json():
 
 # What a user with a temporary password may still open (US-11): the page to set their own
 # password, logout, login (so someone else can sign in on this browser) and static files.
-PASSWORD_CHANGE_ALLOWED = {"auth.change_password", "auth.logout", "auth.login", "static"}
+PASSWORD_CHANGE_ALLOWED = {"auth.change_password", "auth.logout", "auth.login", "main.avatar",
+                           "static"}
 
 
 def require_password_change():
