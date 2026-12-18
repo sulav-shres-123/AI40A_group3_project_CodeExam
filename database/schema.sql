@@ -12,6 +12,8 @@ CREATE TABLE users (
     active        TINYINT(1) NOT NULL DEFAULT 1,
     -- 1 = signed in with a temporary password and must set their own first (US-11, added 2 Dec)
     must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+    -- Uploaded profile photo filename inside AVATAR_UPLOAD_DIR; NULL = generated initials avatar
+    profile_photo VARCHAR(255) NULL,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
