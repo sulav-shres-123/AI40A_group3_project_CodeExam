@@ -671,7 +671,7 @@
   function announceGrade(number, data) {
     if (data.status === "graded") {
       const points = QUESTIONS[number - 1].points;
-      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " pts.",
+      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " marks.",
         "success");
     } else {
       showToast("Q" + number + " could not be graded. Your code was still saved.", "error");
@@ -1167,7 +1167,7 @@
       const row = el("span", "question-row");
       row.append(el("span", "question-num", String(question.number)));
       row.append(el("span", "question-title", question.title));
-      row.append(el("span", "question-points", question.points + " pts"));
+      row.append(el("span", "question-points", question.points + " marks"));
       item.append(row);
       item.append(el("span",
         "question-status status-" + state.status.replace(/_/g, "-"),
@@ -1199,11 +1199,11 @@
       $("currentQuestionTitle").textContent = question.title;
     }
     if ($("currentQuestionPoints")) {
-      $("currentQuestionPoints").textContent = question.points + " pts";
+      $("currentQuestionPoints").textContent = question.points + " marks";
     }
     if ($("totalPoints")) {
       const total = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
-      $("totalPoints").textContent = total + " pts total";
+      $("totalPoints").textContent = total + " marks total";
     }
 
     $("problemTitle").textContent = question.number + ". " + question.title;
@@ -1213,8 +1213,8 @@
       : question.difficulty === "Hard" ? "pill-red" : "pill-blue";
     badge.className = "pill " + badgeColour;
     badge.textContent = question.difficulty
-      ? question.difficulty + " · " + question.points + " pts"
-      : question.points + " pts";
+      ? question.difficulty + " · " + question.points + " marks"
+      : question.points + " marks";
 
     if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
     if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
