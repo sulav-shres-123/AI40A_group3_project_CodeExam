@@ -102,13 +102,8 @@
     <section class="ws-problem" aria-label="Problem description">
       <div class="qnav">
         <div class="qnav-head">
-<<<<<<< HEAD
-          <span class="qnav-title">Midterm Assessment</span>
-          <span class="qnav-pts" id="totalPoints">100 marks total</span>
-=======
           <span class="qnav-title">{{ icon("terminal") }} {{ 'Practice question' if is_practice else 'Midterm Assessment' }}</span>
-          <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_practice else '45 pts total' }}</span>
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
+          <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_practice else '45 marks total' }}</span>
         </div>
 
         <div class="qnav-current">
@@ -117,38 +112,15 @@
             <strong id="currentQuestionLabel">{{ 'Practice question' if is_practice else 'Q1 of 3' }}</strong>
             <span id="currentQuestionTitle">{{ 'Loading practice question…' if is_practice else 'Reverse Singly Linked List' }}</span>
           </div>
-<<<<<<< HEAD
-          <span class="pill pill-blue" id="currentQuestionPoints">10 marks</span>
-=======
-          <span class="pill pill-blue" id="currentQuestionPoints">{{ '–' if is_practice else '10 pts' }}</span>
+          <span class="pill pill-blue" id="currentQuestionPoints">{{ '–' if is_practice else '10 marks' }}</span>
         </div>
-
-        {% if not is_practice %}
-        <div class="qnav-actions">
-          <button type="button" class="btn btn-quiet" data-question-nav="prev">
-            {{ icon("arrow-left") }} Prev
-          </button>
-          <button type="button" class="btn btn-quiet" data-question-nav="next">
-            Next {{ icon("arrow-right") }}
-          </button>
-          <button type="button" class="btn btn-warn" id="markQuestion" aria-pressed="false">
-            {{ icon("bookmark") }} Mark
-          </button>
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
-        </div>
-        {% endif %}
       </div>
 
       <div class="problem-scroll">
         <header class="problem-head">
           <div class="problem-title-row">
-<<<<<<< HEAD
-            <h1 id="problemTitle">1. Reverse a Singly Linked List</h1>
-            <span class="pill pill-blue" id="problemBadge">Easy · 10 marks</span>
-          </div>
-=======
             <h1 id="problemTitle">{{ 'Loading practice question…' if is_practice else '1. Reverse a Singly Linked List' }}</h1>
-            <span class="pill pill-blue" id="problemBadge">{{ 'Practice' if is_practice else 'Easy · 10 pts' }}</span>
+            <span class="pill pill-blue" id="problemBadge">{{ 'Practice' if is_practice else 'Easy · 10 marks' }}</span>
           </div>
           <p class="problem-meta">
             <span id="timeLimitMeta"{% if is_practice %} hidden{% endif %}>Time limit <strong id="problemTimeLimit">{{ '–' if is_practice else '1.0 s' }}</strong></span>
@@ -157,7 +129,6 @@
             <span aria-hidden="true"{% if is_practice %} hidden{% endif %}>·</span>
             <span>Judge <strong>Judge0</strong></span>
           </p>
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
         </header>
 
         <hr class="rule">
@@ -212,20 +183,6 @@
           <p class="sample-note" id="hiddenTestsNote" hidden></p>
         </section>
       </div>
-<<<<<<< HEAD
-=======
-
-      <footer class="problem-foot">
-        {% if is_practice %}
-        <span class="honor">{{ icon("shield") }} Practice mode · No timer · Unlimited runs</span>
-        {% else %}
-        <button type="button" class="btn btn-quiet" id="flagReview">
-          {{ icon("flag") }} Flag for review
-        </button>
-        <span class="honor">{{ icon("shield") }} Honor code pledge</span>
-        {% endif %}
-      </footer>
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
     </section>
 
     <!-- ============================================================ -->
@@ -242,7 +199,6 @@
           </label>
           {% if not is_practice %}
           <span class="autosave" id="autosave" role="status" aria-live="polite">Auto-save on</span>
-<<<<<<< HEAD
           <div class="qcategory" id="questionCategory" role="group" aria-label="Current question category">
             <button type="button" class="qcat" data-q-category="completed" aria-pressed="false"
                     title="Completed — click to set this question completed">Completed</button>
@@ -251,9 +207,7 @@
             <button type="button" class="qcat" data-q-category="marked" aria-pressed="false"
                     title="Marked — toggle this question for review">Marked</button>
           </div>
-=======
           {% endif %}
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
         </div>
 
         <div class="editor-actions">
@@ -269,13 +223,12 @@
         </div>
       </div>
 
-<<<<<<< HEAD
       <div class="editor-navbar" aria-label="Question navigation">
         <div class="editor-nav-info">
           <span class="editor-nav-kicker">Question</span>
-          <span class="editor-nav-label" id="editorNavLabel">Q1 of 12</span>
+          <span class="editor-nav-label" id="editorNavLabel">{{ 'Practice' if is_practice else 'Q1 of 12' }}</span>
           <span class="editor-nav-sep" aria-hidden="true">·</span>
-          <span class="editor-nav-title" id="editorNavTitle">Reverse Singly Linked List</span>
+          <span class="editor-nav-title" id="editorNavTitle">{{ 'Loading practice question…' if is_practice else 'Reverse Singly Linked List' }}</span>
         </div>
         <div class="editor-nav-actions">
           <button type="button" class="btn qnav-step qnav-prev" data-question-nav="prev">
@@ -285,11 +238,6 @@
             <span>Next</span> {{ icon("arrow-right") }}
           </button>
         </div>
-=======
-      <div class="lockdown">
-        {{ icon("lock") }}
-        <span>{{ 'Practice editor' if is_practice else 'Exam editor' }}: syntax colours only. Autocomplete, hints and error underlines are off.</span>
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
       </div>
 
       <div class="editor-body">
@@ -327,11 +275,7 @@
 
         <div class="console-body" id="consoleBody">
           <div class="results" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab">
-<<<<<<< HEAD
-            <p class="notice">Run code or Run tests to see results here.</p>
-=======
             <p class="notice">{{ 'Write your solution, then press Run code or Submit attempt.' if is_practice else 'Write your solution, then press Run code or Run tests.' }}</p>
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
           </div>
 
           <div class="console-panel" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
@@ -426,8 +370,6 @@
           <div><dt>Last status</dt><dd id="lastStatus"><span class="pill pill-amber">Partial</span></dd></div>
           <div><dt>Score</dt><dd id="lastScore">7.5 / 10</dd></div>
         </dl>
-<<<<<<< HEAD
-=======
         <p class="side-note">Only the last submission before the deadline is graded.</p>
       </section>
       {% endif %}
@@ -445,7 +387,6 @@
           {{ icon("shield") }} Each test runs in an isolated Judge0 container. Infinite loops and
           fork bombs are killed without affecting other submissions.
         </p>
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
       </section>
     </aside>
   </main>
