@@ -1,4 +1,4 @@
-"""URLs for teacher pages → TeacherController. Only teachers can open them."""
+"""URLs for teacher pages → TeacherController. Only teachers and admins can open them."""
 from app.controllers.teacher_controller import TeacherController
 from app.routes.base_routes import BaseRoutes
 
@@ -14,4 +14,13 @@ class TeacherRoutes(BaseRoutes):
                  self.controller.dashboard_extension, roles=("teacher",))
         self.add("/teacher/exams/<int:exam_id>/monitor", "exam_monitor",
                  self.controller.exam_monitor, roles=("teacher", "admin"))
+        self.add("/teacher/exams/<int:exam_id>/results", "exam_results",
+                 self.controller.exam_results, roles=("teacher", "admin"))
+        self.add("/teacher/exams/<int:exam_id>/export.csv", "exam_results_export",
+                 self.controller.exam_results_export, roles=("teacher", "admin"))
+        self.add("/teacher/submissions/<int:submission_id>", "submission_review",
+                 self.controller.submission_review, roles=("teacher", "admin"))
+        self.add("/teacher/submissions/<int:submission_id>/override",
+                 "override_submission_score", self.controller.override_submission_score,
+                 roles=("teacher", "admin"), methods=["POST"])
         return self.bp
