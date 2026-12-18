@@ -465,7 +465,7 @@ function examTable(list) {
       return `<tr data-id="${e.id}">
       <td><strong>${esc(e.title)}</strong></td><td>${esc(classes)}</td>
       <td>${start ? fmt(start) : "Not set"}</td><td>${e.duration_minutes} min</td>
-      <td>${e.question_count} · ${Number(e.total_points) || 0} pts</td>
+      <td>${e.question_count} · ${Number(e.total_points) || 0} marks</td>
       <td><span class="pill ${s}">${s}</span></td>
       <td>${e.status === "archived"
         ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
@@ -804,7 +804,7 @@ async function initExtensionPage() {
 }
 
 /* ================= routing between the pages ================= */
-const VIEWS = { dashboard: "dashView", exams: "dashView", create: "examView", question: "questionView" };
+const VIEWS = { dashboard: "dashView", create: "examView", question: "questionView" };
 function route() {
   if (onExtensionPage()) return;
   let view = location.hash.slice(1) || "dashboard";
@@ -812,30 +812,18 @@ function route() {
   if (!VIEWS[view]) view = "dashboard";
   ["dashView", "examView", "questionView", "extensionsView"].forEach((id) => ($(id).hidden = id !== VIEWS[view]));
   const onDashboard = view === "dashboard";
-  const onExams = view === "exams";
   $("navDashboard").classList.toggle("is-active", onDashboard);
   if (onDashboard) $("navDashboard").setAttribute("aria-current", "page");
   else $("navDashboard").removeAttribute("aria-current");
-  const navExams = $("navExams");
-  if (navExams) {
-    navExams.classList.toggle("is-active", onExams);
-    if (onExams) navExams.setAttribute("aria-current", "page");
-    else navExams.removeAttribute("aria-current");
-  }
   const sideCreate = $("sideCreate");
   if (sideCreate) sideCreate.classList.toggle("is-active", view === "create" || view === "question");
-  if (view === "dashboard" || view === "exams") loadExams();
+  if (view === "dashboard") loadExams();
   if (view === "create") {
     renderRows();
     loadClasses();   // fresh list each time the form opens; the ticks are kept in selectedClassIds
     $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam";
   }
-  if (onExams) {
-    const title = $("examsTitle");
-    if (title) title.scrollIntoView();
-  } else {
-    window.scrollTo(0, 0);
-  }
+  window.scrollTo(0, 0);
 }
 if (onExtensionPage()) {
   initExtensionPage();
