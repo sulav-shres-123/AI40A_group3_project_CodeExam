@@ -495,11 +495,15 @@
     return meta ? meta.content : "";
   }
 
-  // US-27: report monitored signals to the teacher's live monitor. Fire-and-forget so a
-  // failed event POST never interrupts the editor or autosave.
+  // US-27/US-17: report monitored signals to the teacher's live monitor. Fire-and-forget:
+  // a failed POST is queued and retried when the browser comes back online, and it never
+  // interrupts the editor or autosave.
+  const pendingEvents = [];
+
   function recordIntegrityEvent(eventType, detail) {
-    if (!SESSION_ID) return;
-    fetch("/api/sessions/" + SESSION_ID + "/events", {
+    if (!SESSION_ID) return Promise.resolve();
+    const event = { event_type: eventType, detail: detail || null };
+    return fetch("/api/sessions/" + SESSION_ID + "/events", {
       method: "POST",
       credentials: "same-origin",
       keepalive: true,
@@ -508,8 +512,12 @@
         "Content-Type": "application/json",
         "X-CSRFToken": csrfToken()
       },
-      body: JSON.stringify({ event_type: eventType, detail: detail || null })
-    }).catch(() => {});
+      body: JSON.stringify(event)
+    }).then((response) => {
+      if (!response.ok) throw new Error("Integrity event not stored.");
+    }).catch(() => {
+      pendingEvents.push(event);
+    });
   }
 
   function startIntegrityMonitor() {
@@ -2015,6 +2023,8 @@
     if (SESSION_ID) {
       try {
         await bootSession();
+        // US-17: reopening an existing session is reported as a reconnect (not awaited).
+        recordIntegrityEvent("reconnect");
       } catch (err) {
         showToast(err.message, "error");
       }
@@ -2133,6 +2143,15 @@
         event.preventDefault();
         onRunTests();
       }
+    });
+
+    // US-17: when the connection returns, report the reconnect and retry any signals that
+    // could not be stored while it was down.
+    window.addEventListener("online", () => {
+      if (!SESSION_ID) return;
+      recordIntegrityEvent("reconnect");
+      const queued = pendingEvents.splice(0);
+      queued.forEach((event) => recordIntegrityEvent(event.event_type, event.detail));
     });
 
     // US-16: a crash or reload should not lose the last few keystrokes.
