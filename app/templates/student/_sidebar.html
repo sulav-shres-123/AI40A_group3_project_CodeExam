@@ -25,10 +25,15 @@
       <span class="side-nav-badge">3</span>
       <span class="side-nav-dot" aria-hidden="true"></span>
     </a>
-    <a class="side-nav-link{% if active_page == 'practice' %} is-active{% endif %}" href="{{ url_for('student.practice') }}"{% if active_page == 'practice' %} aria-current="page"{% endif %}>
+    <a class="side-nav-link{% if active_page == 'practice' %} is-active{% endif %}" href="{{ url_for('student.practice_bank') }}"{% if active_page == 'practice' %} aria-current="page"{% endif %}>
       <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 5-2 14"/></svg></span>
       <span class="side-nav-label">Practice &amp; Homework</span>
       <span class="side-nav-badge is-accent">80%</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'practice_history' %} is-active{% endif %}" href="{{ url_for('student.practice_history') }}"{% if active_page == 'practice_history' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
+      <span class="side-nav-label">Practice History</span>
       <span class="side-nav-dot" aria-hidden="true"></span>
     </a>
     <a class="side-nav-link{% if active_page == 'submissions' %} is-active{% endif %}" href="{{ url_for('student.submissions') }}"{% if active_page == 'submissions' %} aria-current="page"{% endif %}>

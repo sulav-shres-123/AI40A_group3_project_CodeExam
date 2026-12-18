@@ -1,0 +1,30 @@
+/* US-30: the filterable student practice bank. */
+.practice-page { max-width: 1040px; margin: 0 auto; padding: 24px 0 48px; }
+.practice-head h1 { margin: 0 0 6px; font-size: 1.8rem; }
+.practice-kicker { margin: 0 0 4px; color: var(--color-primary); font-size: .78rem;
+                   font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.practice-head .muted { margin: 0 0 22px; }
+
+.practice-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px;
+                    padding: 16px; margin-bottom: 22px; background: var(--color-surface);
+                    border: 1px solid var(--color-border); border-radius: var(--radius); }
+.practice-filters label { margin: 0; flex: 1 1 180px; font-size: .88rem; }
+.practice-filters select { width: 100%; margin-top: 6px; }
+.practice-filters .btn { margin: 0; }
+
+.practice-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+                 gap: 16px; }
+.practice-card { display: flex; flex-direction: column; gap: 10px; padding: 18px;
+                 background: var(--color-surface); border: 1px solid var(--color-border);
+                 border-radius: var(--radius); }
+.practice-card h2 { margin: 0; font-size: 1.05rem; }
+.practice-card .practice-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+                                margin: 0; color: var(--color-muted); font-size: .84rem; }
+.practice-card .practice-points { margin: 0; font-size: .86rem; color: var(--color-muted); }
+.practice-card .btn { margin: 6px 0 0; align-self: flex-start; text-decoration: none; }
+
+.practice-pill { display: inline-block; padding: 2px 8px; border-radius: 999px;
+                 font-size: .76rem; font-weight: 600; }
+.practice-pill.is-easy { background: #ecfdf3; color: #067647; }
+.practice-pill.is-medium { background: #fffaeb; color: #b54708; }
+.practice-pill.is-hard { background: #fef3f2; color: #b42318; }

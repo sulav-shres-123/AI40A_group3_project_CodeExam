@@ -90,8 +90,9 @@ def test_student_sidebar_links_to_the_student_pages(client, login):
     login(STUDENT)
     page = client.get("/student/dashboard").data
     for href in (b'href="/student/dashboard"', b'href="/student/exams"',
-                 b'href="/student/classes"', b'href="/student/practice"',
-                 b'href="/student/submissions"', b'href="/student/discussion"'):
+                 b'href="/student/classes"', b'href="/practice"',
+                 b'href="/practice/history"', b'href="/student/submissions"',
+                 b'href="/student/discussion"'):
         assert href in page
     assert b'href="#"' not in page
 
@@ -308,6 +309,9 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/css/teacher_dashboard.css",
     "/static/css/student_dashboard.css",
     "/static/css/student_exams.css",
+    "/static/css/practice_bank.css",
+    "/static/css/practice_history.css",
+    "/static/css/teacher_practice.css",
     "/static/css/exam_instructions.css",
     "/static/css/roster.css",
     "/static/css/profile_photo.css",
@@ -318,6 +322,9 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/js/teacher_dashboard.js",
     "/static/js/student_dashboard.js",
     "/static/js/student_exams.js",
+    "/static/js/practice_bank.js",
+    "/static/js/practice_history.js",
+    "/static/js/teacher_practice.js",
     "/static/js/exam_instructions.js",
     "/static/js/admin_roster.js",
     "/static/js/live_monitor.js",

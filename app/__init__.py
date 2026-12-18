@@ -39,6 +39,7 @@ def _register_routes(app):
     from app.routes.api.class_api_routes import ClassApiRoutes
     from app.routes.api.exam_api_routes import ExamApiRoutes
     from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
+    from app.routes.api.practice_api_routes import PracticeApiRoutes
     from app.routes.api.question_api_routes import QuestionApiRoutes
     from app.routes.api.run_api_routes import RunApiRoutes
     from app.routes.api.session_api_routes import SessionApiRoutes
@@ -55,7 +56,7 @@ def _register_routes(app):
     # Add one line per routes class as stories are built.
     for routes in (AuthRoutes(), MainRoutes(), TeacherRoutes(), StudentRoutes(), AdminRoutes(),
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
-                   AdminApiRoutes(), ClassApiRoutes(), RunApiRoutes(),
+                   AdminApiRoutes(), ClassApiRoutes(), RunApiRoutes(), PracticeApiRoutes(),
                    StudentExamApiRoutes(), SessionQuestionApiRoutes(),
                    SessionSubmissionApiRoutes(), SessionApiRoutes(),
                    MonitoringApiRoutes(), SubmissionsApiRoutes()):
