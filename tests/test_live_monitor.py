@@ -213,11 +213,50 @@ def test_monitor_page_access_and_content(client, login, world, app):
     assert "Time remaining" in page
     assert "Flag count" in page
     assert "live_monitor.js" in page
+    assert 'id="sideNav"' in page
+    assert "teacher_dashboard.css" in page
+    assert "live_monitor.css" in page
     assert client.get("/teacher/exams/999999/monitor").status_code == 404
     client.post("/logout")
 
     login(ADMIN)
     assert client.get(url).status_code == 200
+
+
+def test_monitor_exam_switcher_lists_teacher_exams_across_classes(
+        client, login, world, app):
+    with app.app_context():
+        other_exam = Exam.create(world["teacher"], "Algorithms Final", 90,
+                                 opens_at=OPENS, closes_at=CLOSES, status="published")
+        other_class = SchoolClass.create("CS300", "B", world["teacher"])
+        other_class.add_student(world["student"])
+        other_exam.set_classes([other_class.id])
+        Exam.create(world["other_teacher"], "Other Teacher Exam", 30,
+                    opens_at=OPENS, closes_at=CLOSES, status="published")
+
+    login(TEACHER)
+    page = client.get(monitor_page_url(world)).get_data(as_text=True)
+    assert 'id="examSwitcher"' in page
+    assert "Switch exam" in page
+    assert "Data Structures Midterm" in page
+    assert "CS200 (A)" in page
+    assert "Algorithms Final" in page
+    assert "CS300 (B)" in page
+    assert f"/teacher/exams/{other_exam.id}/monitor" in page
+    assert f"/teacher/exams/{world['exam']}/monitor" in page
+    assert "Other Teacher Exam" not in page
+
+
+def test_monitor_exam_switcher_admin_lists_every_exam(client, login, world, app):
+    with app.app_context():
+        other_exam = Exam.create(world["other_teacher"], "Other Teacher Exam", 45,
+                                 opens_at=OPENS, closes_at=CLOSES, status="published")
+
+    login(ADMIN)
+    page = client.get(monitor_page_url(world)).get_data(as_text=True)
+    assert "Data Structures Midterm" in page
+    assert "Other Teacher Exam" in page
+    assert f"/teacher/exams/{other_exam.id}/monitor" in page
 
 
 # ---------- student integrity events ----------
@@ -320,6 +359,8 @@ def test_live_monitor_script_polls_breaks_down_flags_and_sorts(client):
         "flagSort",
         "aria-sort",
         "Not started",
+        "examSwitcher",
+        "window.location.href = examSwitcher.value",
     ):
         assert token in js
     css = client.get("/static/css/live_monitor.css").get_data(as_text=True)

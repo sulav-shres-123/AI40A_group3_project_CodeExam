@@ -6,6 +6,7 @@ from app.controllers.base_controller import BaseController
 from app.database import get_db
 from app.models.exam import Exam
 from app.models.school_class import SchoolClass
+from app.models.user import User
 
 
 class TeacherController(BaseController):
@@ -28,7 +29,42 @@ class TeacherController(BaseController):
             abort(404)
         if not exam.is_owned_by(self.current_user):
             abort(403)
-        return self.render("teacher/live_monitor.html", exam=exam)
+        monitor_exams = self._monitor_exam_options(exam)
+        if self.current_user.role == "admin":
+            nav = {"users": len(User.list_all()), "classes": len(SchoolClass.list_all())}
+            return self.render("admin/live_monitor.html", exam=exam,
+                               monitor_exams=monitor_exams,
+                               active_page="monitor", nav=nav)
+        return self.render("teacher/live_monitor.html", exam=exam,
+                           monitor_exams=monitor_exams,
+                           active_page="monitor")
+
+    def _monitor_exam_options(self, current_exam):
+        """Exams this user can switch to from the live monitor, labelled with their classes."""
+        owner_id = None if self.is_admin else self.current_user.id
+        options = []
+        seen = set()
+        for item in Exam.list_overview(teacher_id=owner_id):
+            label = self._monitor_exam_label(item["title"], item.get("classes") or [])
+            if self.is_admin and item.get("teacher_name"):
+                label += f" · {item['teacher_name']}"
+            options.append({"id": item["id"], "label": label})
+            seen.add(item["id"])
+        if current_exam.id not in seen:
+            classes = [SchoolClass.find_by_id(class_id)
+                       for class_id in current_exam.class_ids()]
+            class_rows = [{"name": c.name, "section": c.section}
+                          for c in classes if c is not None]
+            label = self._monitor_exam_label(current_exam.title, class_rows)
+            options.insert(0, {"id": current_exam.id,
+                               "label": f"{label} · {current_exam.status}"})
+        return options
+
+    @staticmethod
+    def _monitor_exam_label(title, classes):
+        names = [c["name"] + (f" ({c['section']})" if c.get("section") else "")
+                 for c in classes]
+        return f"{title} · {', '.join(names) if names else 'No class'}"
 
     def question_bank(self):
         """Every question across the teacher's own exams, with its test-case count."""

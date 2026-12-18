@@ -88,7 +88,7 @@ function renderExamRow(exam) {
   const points = Number(exam.total_points) || 0;
   main.append(node("p", "exam-meta",
     exam.duration_minutes + " min · " + exam.question_count + " questions · " +
-    points + " pts"));
+    points + " marks"));
   main.append(node("p", "exam-window", examWindow(exam)));
 
   const side = node("div", "exam-side");
