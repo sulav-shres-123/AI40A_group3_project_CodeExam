@@ -6,12 +6,16 @@ ignored. No question content is returned here: US-13 serves questions.
 """
 from app.controllers.base_controller import BaseController
 from app.models.base_model import BaseModel
+from app.models.code_snapshot import CodeSnapshot
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
+from app.models.question import Question
+from app.models.submission import Submission
 from app.services import clock
 from app.services.auto_submit import finalise_expired
 from app.services.exam_access import check_student_access
-from app.services.sessions import SessionRefused, exam_state, seconds_left, start_session
+from app.services.sessions import (SessionRefused, exam_state, question_status,
+                                   seconds_left, start_session)
 
 # What the exam screen watches (best effort, NFR-06). Shown to the student before they start.
 MONITORED = ["tab switches", "full-screen exits", "paste attempts"]
@@ -43,6 +47,30 @@ def _session_body(session, now):
         "server_now": iso(now),
         "seconds_left": seconds_left(session, now),
     }
+
+
+def _resume_question(session, number, question):
+    """One question with the code the student should get back when the workspace reopens.
+
+    Only Question.to_student_dict() is used, so hidden tests never leave the server. The
+    saved code is the final submission when there is one, else the newest auto-save.
+    """
+    body = question.to_student_dict()
+    body["number"] = number
+    body["status"] = question_status(session, question)
+
+    submission = Submission.find_final_for(session.id, question.id)
+    if submission is not None:
+        body["saved_code"] = submission.code
+        body["saved_at"] = Submission.iso(submission.submitted_at)
+        body["submission"] = submission.to_progress_dict()
+        return body
+
+    latest = CodeSnapshot.latest_for(session.id, question.id)
+    body["saved_code"] = latest.code if latest else None
+    body["saved_at"] = latest.iso(latest.saved_at) if latest else None
+    body["submission"] = None
+    return body
 
 
 class StudentExamApiController(BaseController):
@@ -103,4 +131,27 @@ class StudentExamApiController(BaseController):
         now = clock.now()
         body = session.to_dict()
         body.update(server_now=iso(now), seconds_left=seconds_left(session, now))
+        return self.ok(body)
+
+    def resume(self, session_id):
+        """Everything the workspace needs to reopen an interrupted session (US-17).
+
+        The session clock is untouched: this only reads. Questions are numbered from 1,
+        and each carries the student's latest code (final submission, else newest
+        snapshot) plus only its visible sample tests.
+        """
+        session, failure = self.active_session(session_id)
+        if failure:
+            return failure
+        exam = Exam.find_by_id(session.exam_id)
+        body = _session_body(session, clock.now())
+        body.update(
+            status=session.status,
+            exam_title=exam.title if exam else "Exam",
+            questions=[
+                _resume_question(session, number, question)
+                for number, question in enumerate(
+                    Question.list_for_exam(session.exam_id), start=1)
+            ],
+        )
         return self.ok(body)
