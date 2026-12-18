@@ -163,6 +163,7 @@ def test_roster_page_needs_login(client):
     "/static/css/exam_instructions.css",
     "/static/css/roster.css",
     "/static/css/live_monitor.css",
+    "/static/css/results.css",
     "/static/js/login.js",
     "/static/js/landing.js",
     "/static/js/teacher_dashboard.js",
@@ -171,6 +172,7 @@ def test_roster_page_needs_login(client):
     "/static/js/exam_instructions.js",
     "/static/js/admin_roster.js",
     "/static/js/live_monitor.js",
+    "/static/js/results.js",
     "/static/images/logo.png",
 ])
 def test_static_files_exist(client, path):
