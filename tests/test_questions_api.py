@@ -45,6 +45,51 @@ def test_teacher_can_add_a_question(client, login):
     assert question["author_id"]
 
 
+def test_question_metadata_defaults_when_omitted(client, login):
+    login(TEACHER)
+    exam_id = _create_exam(client)
+    question = client.post(f"/api/exams/{exam_id}/questions", json=QUESTION).get_json()
+    assert question["topic"] == "General"
+    assert question["difficulty"] == "Medium"
+
+
+def test_teacher_can_add_question_with_topic_and_difficulty(client, login):
+    login(TEACHER)
+    exam_id = _create_exam(client)
+    body = {**QUESTION, "topic": "Arrays", "difficulty": "Hard"}
+    response = client.post(f"/api/exams/{exam_id}/questions", json=body)
+    assert response.status_code == 201
+    question = response.get_json()
+    assert question["topic"] == "Arrays"
+    assert question["difficulty"] == "Hard"
+
+
+@pytest.mark.parametrize("body,field", [
+    ({**QUESTION, "difficulty": "Impossible"}, "difficulty"),
+    ({**QUESTION, "difficulty": 3}, "difficulty"),
+    ({**QUESTION, "topic": 3}, "topic"),
+    ({**QUESTION, "topic": "x" * 121}, "topic"),
+])
+def test_question_metadata_validation(client, login, body, field):
+    login(TEACHER)
+    exam_id = _create_exam(client)
+    response = client.post(f"/api/exams/{exam_id}/questions", json=body)
+    assert response.status_code == 400
+    assert field in response.get_json()["fields"]
+
+
+def test_teacher_can_edit_topic_and_difficulty(client, login):
+    login(TEACHER)
+    exam_id = _create_exam(client)
+    question = client.post(f"/api/exams/{exam_id}/questions", json=QUESTION).get_json()
+    response = client.patch(f"/api/questions/{question['id']}",
+                            json={"topic": "Dynamic Programming", "difficulty": "Easy"})
+    assert response.status_code == 200
+    updated = response.get_json()
+    assert updated["topic"] == "Dynamic Programming"
+    assert updated["difficulty"] == "Easy"
+
+
 def test_questions_get_sequential_positions(client, login):
     login(TEACHER)
     exam_id = _create_exam(client)

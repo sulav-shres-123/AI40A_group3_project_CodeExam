@@ -14,6 +14,10 @@ class QuestionApiRoutes(BaseRoutes):
         c = self.controller
         self.add("/exams/<int:exam_id>/questions", "create_question", c.create, roles=TEACHERS,
                  methods=["POST"])
+        self.add("/teacher/practice/questions", "list_practice", c.list_practice,
+                 roles=TEACHERS, methods=["GET"])
+        self.add("/teacher/practice/questions", "create_practice", c.create_practice,
+                 roles=TEACHERS, methods=["POST"])
         self.add("/questions/<int:question_id>", "update_question", c.update, roles=TEACHERS,
                  methods=["PATCH", "PUT"])
         self.add("/questions/<int:question_id>", "delete_question", c.delete, roles=TEACHERS,

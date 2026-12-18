@@ -1,0 +1,54 @@
+{% extends "student/_layout.html" %}
+{% block title %}Practice history · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_history.css') }}">
+{% endblock %}
+
+{% block student_content %}
+<div class="practice-history">
+  <header class="history-head">
+    <p class="history-kicker">Practice</p>
+    <h1>Practice history</h1>
+    <p class="muted">Every submitted practice attempt is saved here, newest first.</p>
+    <a class="btn btn-secondary" href="{{ url_for('student.practice_bank') }}">Back to practice bank</a>
+  </header>
+
+  <section class="history-summary" aria-label="Practice summary">
+    <article class="history-stat">
+      <h2>Attempts</h2>
+      <p class="history-number" id="summaryAttempts">–</p>
+    </article>
+    <article class="history-stat">
+      <h2>Fully passed</h2>
+      <p class="history-number" id="summaryPassed">–</p>
+    </article>
+    <article class="history-stat">
+      <h2>Pass rate</h2>
+      <p class="history-number"><span id="summaryRate">–</span><small id="summaryRateUnit"></small></p>
+    </article>
+  </section>
+
+  <p class="muted" id="historyLoading">Loading your practice history…</p>
+  <p class="form-error" id="historyError" role="alert" hidden></p>
+  <p class="muted" id="historyEmpty" hidden>You have not submitted a practice attempt yet.</p>
+  <div class="history-table-wrap" id="historyTableWrap" hidden>
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th scope="col">Question</th>
+          <th scope="col">Topic</th>
+          <th scope="col">Difficulty</th>
+          <th scope="col">Result</th>
+          <th scope="col">Tests</th>
+          <th scope="col">Attempted</th>
+        </tr>
+      </thead>
+      <tbody id="historyRows"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/practice_history.js') }}"></script>
+{% endblock %}

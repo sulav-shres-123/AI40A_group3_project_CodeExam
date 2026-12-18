@@ -24,6 +24,25 @@ class StudentController(BaseController):
         GET /api/student/exams; opening this page never starts a timer."""
         return self.render("student/exams.html", active_page="exams")
 
+    def practice_bank(self):
+        """The filterable practice bank (US-30). The page is untimed and creates no session."""
+        return self.render("practice/bank.html", active_page="practice")
+
+    def practice_history(self):
+        """The student's own practice attempts and pass rate (US-30)."""
+        return self.render("practice/history.html", active_page="practice_history")
+
+    def practice_attempt(self, question_id):
+        """The untimed practice editor (US-30). It never starts an exam session or timer."""
+        from flask import abort
+        from app.models.question import Question
+
+        question = Question.find_practice_for_student(question_id, self.current_user.id)
+        if question is None:
+            abort(404)
+        return self._workspace_page(workspace_mode="practice", question_id=question.id,
+                                    session_id=None, seconds_left=None, exam_title="")
+
     def classes(self):
         """My Classes: the classes the student is enrolled in, with each teacher."""
         from app.models.school_class import SchoolClass
@@ -142,6 +161,8 @@ class StudentController(BaseController):
         # come from.
         from app.models.exam import Exam
         from app.models.exam_session import ExamSession
+        from app.models.practice_attempt import PracticeAttempt
+        from app.models.question import Question
         from app.models.school_class import SchoolClass
         from app.services import clock
         from app.services.auto_submit import finalise_expired
@@ -164,5 +185,8 @@ class StudentController(BaseController):
             "student": {"name": student.name},
             "courses": courses,
             "upcomingExams": upcoming,
-            "practice": {"solved": 0, "total": 0},
+            "practice": {
+                "solved": PracticeAttempt.solved_count_for_student(student.id),
+                "total": Question.count_practice(student.id),
+            },
         })
