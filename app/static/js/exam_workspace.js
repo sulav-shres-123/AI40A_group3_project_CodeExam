@@ -1281,11 +1281,9 @@
     }
     if ($("totalPoints")) {
       const total = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
-<<<<<<< HEAD
-      $("totalPoints").textContent = total + " marks total";
-=======
-      $("totalPoints").textContent = PRACTICE_MODE ? "Untimed" : total + " pts total";
->>>>>>> dfe259aa73df9a43e8cf7c8da649f8902e58bacd
+      $("totalPoints").textContent = PRACTICE_MODE
+        ? "Untimed"
+        : total + " marks total";
     }
 
     $("problemTitle").textContent = (PRACTICE_MODE ? "" : question.number + ". ") + question.title;
