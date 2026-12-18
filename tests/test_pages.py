@@ -25,12 +25,14 @@ def test_teacher_lands_on_teacher_dashboard(client, login):
 def test_teacher_dashboard_sidebar_lists_teacher_sections(client, login):
     login(TEACHER)
     page = client.get("/teacher/dashboard").data
-    for label in (b"Dashboard", b"My Exams", b"Question Bank", b"Live Monitor",
+    for label in (b"Dashboard", b"Question Bank", b"Live Monitor",
                   b"Grading &amp; Overrides", b"Classes &amp; Roster"):
         assert label in page
+    assert b"My Exams" not in page
+    assert b'id="navExams"' not in page
     assert b'id="navMonitor"' in page
     assert b'id="newExamBtn"' in page
-    assert b"4 active" in page
+    assert b"4 active" not in page
     assert b"3 pending" in page
 
 
@@ -46,10 +48,11 @@ def test_teacher_header_shows_only_logo_and_account(client, login):
 def test_teacher_sidebar_links_to_the_teacher_pages(client, login):
     login(TEACHER)
     page = client.get("/teacher/dashboard").data
-    for href in (b'href="/teacher/dashboard"', b'href="/teacher/dashboard#exams"',
+    for href in (b'href="/teacher/dashboard"',
                  b'href="/teacher/question-bank"', b'href="/teacher/grading"',
                  b'href="/teacher/classes"'):
         assert href in page
+    assert b'href="/teacher/dashboard#exams"' not in page
     assert b'href="#"' not in page
 
 
