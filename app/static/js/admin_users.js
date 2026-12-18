@@ -103,7 +103,7 @@ function renderUsers() {
   $("usersTitle").textContent = `${filter ? ROLE_NAMES[filter] + "s" : "Everyone"} (${shown.length})`;
   $("users").innerHTML = shown.length
     ? shown.map((u) => `<tr>
-        <td>${esc(u.name)}</td>
+        <td><span class="user-cell"><img class="avatar" src="/avatars/${Number(u.id)}.svg" alt="" width="28" height="28">${esc(u.name)}</span></td>
         <td>${esc(u.email)}</td>
         <td>${esc(ROLE_NAMES[u.role] || u.role)}</td>
         <td>${u.active ? '<span class="pill p-ok">Active</span>' : '<span class="pill p-bad">Inactive</span>'}</td>

@@ -1,5 +1,5 @@
 """App factory: builds the Flask app. The website, the worker and the tests all call create_app()."""
-from flask import Flask, g, jsonify, render_template
+from flask import Flask, g, jsonify, render_template, request
 from flask_wtf.csrf import CSRFProtect
 
 import config
@@ -77,5 +77,9 @@ def _register_error_pages(app):
 
     @app.errorhandler(413)
     def request_entity_too_large(error):
-        # MAX_CONTENT_LENGTH refused the upload (US-07); answer in JSON, not an HTML page.
+        if request.path == "/account/photo" and g.get("user") is not None:
+            from app.controllers.auth_controller import render_profile_photo_page
+            return render_profile_photo_page(
+                g.user, "That photo is too large. Choose an image under 32 MB."), 413
+        # MAX_CONTENT_LENGTH refused the upload; answer in JSON, not an HTML page.
         return jsonify(error="too_large", message="Upload a file smaller than 1 MB."), 413

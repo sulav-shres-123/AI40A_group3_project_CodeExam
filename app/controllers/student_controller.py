@@ -22,7 +22,7 @@ class StudentController(BaseController):
     def exams(self):
         """My exams (US-12). The list is drawn by student_exams.js from
         GET /api/student/exams; opening this page never starts a timer."""
-        return self.render("student/exams.html")
+        return self.render("student/exams.html", active_page="exams")
 
     def classes(self):
         """My Classes: the classes the student is enrolled in, with each teacher."""

@@ -280,6 +280,24 @@ def test_roster_page_needs_login(client):
     assert "/login" in response.headers["Location"]
 
 
+def test_avatar_route_returns_initials_svg(client, user_id):
+    response = client.get(f"/avatars/{user_id(TEACHER)}.svg")
+    assert response.status_code == 200
+    assert response.mimetype == "image/svg+xml"
+    assert response.data.startswith(b"<svg")
+    assert b">TT</text>" in response.data
+
+
+def test_avatar_route_unknown_user_is_404(client):
+    assert client.get("/avatars/999999.svg").status_code == 404
+
+
+def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
+    login(TEACHER)
+    page = client.get("/teacher/dashboard").data
+    assert f"/avatars/{user_id(TEACHER)}.svg".encode() in page
+
+
 @pytest.mark.parametrize("path", [
     "/static/css/app.css",
     "/static/css/login.css",
@@ -289,6 +307,8 @@ def test_roster_page_needs_login(client):
     "/static/css/student_exams.css",
     "/static/css/exam_instructions.css",
     "/static/css/roster.css",
+    "/static/css/profile_photo.css",
+    "/static/js/profile_photo.js",
     "/static/css/live_monitor.css",
     "/static/js/login.js",
     "/static/js/landing.js",

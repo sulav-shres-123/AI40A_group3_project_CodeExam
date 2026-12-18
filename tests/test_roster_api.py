@@ -201,6 +201,17 @@ def test_oversized_upload_is_a_json_413(client, login, new_class, app):
     assert response.is_json
 
 
+def test_roster_over_1mb_is_still_rejected(client, login, new_class):
+    class_id = new_class()
+    big_csv = b"name,email\n" + b"x" * (1024 * 1024)
+    response = client.post(f"/api/classes/{class_id}/roster",
+                           data={"file": (BytesIO(big_csv), "roster.csv")},
+                           content_type="multipart/form-data")
+    assert response.status_code == 413
+    assert response.is_json
+    assert response.get_json()["error"] == "too_large"
+
+
 # ---------- who may upload ----------
 
 def test_teacher_cannot_upload_even_to_their_own_class(client, login, new_class):

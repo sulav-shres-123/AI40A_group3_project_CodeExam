@@ -9,4 +9,5 @@ class MainRoutes(BaseRoutes):
 
     def register(self):
         self.add("/", "home", self.controller.home)
+        self.add("/avatars/<int:user_id>.svg", "avatar", self.controller.avatar)
         return self.bp

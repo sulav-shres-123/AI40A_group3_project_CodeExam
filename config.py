@@ -64,8 +64,17 @@ MAIL_OUTBOX_DIR = os.getenv("MAIL_OUTBOX_DIR",
                             os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                          "instance", "mail_outbox"))
 
-# Uploads (US-07): a class roster is a small CSV, so anything over 1 MB is refused.
-MAX_CONTENT_LENGTH = 1024 * 1024
+# Uploads: profile photos can be large before the server compresses them, so the request
+# limit is 32 MB. The roster API still enforces its own 1 MB cap (ROSTER_MAX_BYTES).
+MAX_CONTENT_LENGTH = 32 * 1024 * 1024
+ROSTER_MAX_BYTES = 1024 * 1024
+# Every saved profile photo is resized and compressed to at most 1 MB.
+MAX_PROFILE_PHOTO_BYTES = 1024 * 1024
+# Uploaded profile photos (instance/ is ignored by git). Generated initials avatars
+# are served instead when a user has not uploaded a photo.
+AVATAR_UPLOAD_DIR = os.getenv("AVATAR_UPLOAD_DIR",
+                              os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                           "instance", "avatars"))
 
 # Session cookie safety (US-11: HttpOnly, Secure, SameSite=Lax)
 SESSION_COOKIE_HTTPONLY = True

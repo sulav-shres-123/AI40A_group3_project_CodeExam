@@ -23,7 +23,7 @@
         <thead><tr><th>Name</th><th>Email</th></tr></thead>
         <tbody>
           {% for student in school_class.students %}
-          <tr><td>{{ student.name }}</td><td>{{ student.email }}</td></tr>
+          <tr><td><span class="user-cell"><img class="avatar" src="{{ url_for('main.avatar', user_id=student.id) }}" alt="" width="28" height="28">{{ student.name }}</span></td><td>{{ student.email }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

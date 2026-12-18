@@ -27,7 +27,10 @@ body { margin: 0; font-family: var(--font); color: var(--color-text); background
 .nav-brand { display: flex; align-items: center; font-weight: 700; color: var(--color-primary); text-decoration: none; }
 .nav-brand img { height: 36px; width: auto; display: block; }
 .nav-left, .nav-links { display: flex; align-items: center; gap: calc(var(--space) * 2); }
-.nav-user { font-weight: 700; color: var(--color-text); }
+.nav-user { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--color-text); text-decoration: none; }
+.nav-user:hover { text-decoration: underline; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; vertical-align: middle; }
+.user-cell { display: inline-flex; align-items: center; gap: 8px; }
 .nav-user-student { margin-left: auto; }
 .inline-form { display: inline; }
 

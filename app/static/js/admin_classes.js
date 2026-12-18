@@ -94,7 +94,7 @@ function renderStudents(detail) {
         const others = classes.filter((c) => c.id !== detail.id)
           .map((c) => `<option value="${c.id}">${esc(c.name)} · ${esc(c.section)}</option>`).join("");
         return `<tr>
-          <td>${esc(s.name)}</td>
+          <td><span class="user-cell"><img class="avatar" src="/avatars/${Number(s.id)}.svg" alt="" width="28" height="28">${esc(s.name)}</span></td>
           <td>${esc(s.email)}</td>
           <td>${others ? `<select data-move-select="${Number(s.id)}"><option value="">Choose class…</option>${others}</select>` : '<span class="muted">No other class</span>'}</td>
           <td>
