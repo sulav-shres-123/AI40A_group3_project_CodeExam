@@ -275,7 +275,36 @@
   font-size: 1.05rem;
 }
 
-.code-block,
+.code-lines {
+  margin: 0;
+  padding: 12px 12px 12px 0;
+  border-radius: var(--radius);
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: var(--font-code);
+  font-size: .82rem;
+  line-height: 1.5;
+  list-style: none;
+  overflow-x: auto;
+  counter-reset: code-line;
+}
+
+.code-lines li {
+  display: grid;
+  grid-template-columns: 3.25em minmax(0, 1fr);
+  counter-increment: code-line;
+}
+
+.code-lines li::before {
+  content: counter(code-line);
+  padding-right: 1em;
+  color: #64748b;
+  text-align: right;
+  user-select: none;
+}
+
+.code-lines code { font: inherit; color: inherit; white-space: pre; }
+
 .output-block {
   margin: 0;
   padding: 12px;
