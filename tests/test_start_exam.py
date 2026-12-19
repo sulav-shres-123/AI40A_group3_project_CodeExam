@@ -64,7 +64,8 @@ def world(app, user_id, make_user):
         with db.transaction():
             db.execute("INSERT INTO exam_classes (exam_id, class_id) VALUES (%s, %s)",
                        (exam.id, class_a.id))
-    return {"exam": exam.id, "student": student, "outsider": outsider, "teacher": teacher}
+    return {"exam": exam.id, "student": student, "outsider": outsider, "teacher": teacher,
+            "class_a": class_a.id}
 
 
 def login_outsider(client, app, world):
@@ -120,6 +121,7 @@ def test_my_exams_lists_the_exam_with_its_state(client, login, world, monkeypatc
         "id": world["exam"], "title": "Midterm", "duration_minutes": DURATION,
         "opens_at": iso(OPENS), "closes_at": iso(CLOSES), "question_count": 2,
         "total_points": 25.0, "state": state, "session_id": None,
+        "classes": [{"id": world["class_a"], "name": "CS200", "section": "A"}],
     }
 
 

@@ -85,6 +85,7 @@ class StudentExamApiController(BaseController):
         student_id = self.current_user.id
         finalise_expired(student_id)
         now = clock.now()
+        classes_by_exam = Exam.classes_for_student(student_id)
         items = []
         for exam in Exam.list_published_for_student(student_id):
             check_student_access(exam, student_id)
@@ -100,6 +101,7 @@ class StudentExamApiController(BaseController):
                 "total_points": total_points,
                 "state": exam_state(exam, session, now),
                 "session_id": session.id if session else None,
+                "classes": classes_by_exam.get(exam.id, []),
             })
         return self.ok(items)
 
