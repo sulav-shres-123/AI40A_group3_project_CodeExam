@@ -64,6 +64,18 @@ button { cursor: pointer; }
 
 .workspace { height: 100vh; display: flex; flex-direction: column; background: var(--surface); }
 
+/* US-17: shown when an interrupted exam is reopened with its saved code. */
+.resume-notice {
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--blue-line);
+  border-radius: var(--radius);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 /* ---------- Top bar ---------- */
 .ws-topbar {
   height: var(--topbar);
