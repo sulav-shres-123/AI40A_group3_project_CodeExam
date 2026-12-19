@@ -62,6 +62,39 @@
     </div>
   </section>
 
+  {% if history_submissions %}
+  <section class="review-history" aria-label="Submissions for this question">
+    <div class="review-history-head">
+      <h2>Submissions for this question</h2>
+      <p class="muted">Earlier attempts remain available for review.</p>
+    </div>
+    <ul class="history-list">
+      {% for item in history_submissions %}
+      <li class="history-item{{ ' is-current' if item.is_current else '' }}">
+        <div class="history-who">
+          {% if item.is_current %}
+          <span class="history-current">Current submission</span>
+          {% else %}
+          <a class="history-link"
+             href="{{ url_for('teacher.submission_review', submission_id=item.id) }}">Submission #{{ item.id }}</a>
+          {% endif %}
+          {% if item.is_final %}<span class="history-tag">Final</span>{% endif %}
+        </div>
+        <span class="history-meta">{{ item.submitted_at }}</span>
+        <span class="history-meta">{{ item.status }}</span>
+        <span class="history-score">
+          {% if item.auto_score is not none %}
+            {{ '%.2f'|format(item.auto_score|float) }}
+          {% else %}
+            —
+          {% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <div class="review-grid">
     <section class="review-card" aria-label="Submitted code">
       <h2>Submitted code</h2>
