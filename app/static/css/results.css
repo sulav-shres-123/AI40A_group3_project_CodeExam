@@ -550,7 +550,16 @@
   justify-self: start;
 }
 
+@media (max-width: 900px) {
+  .history-item { grid-template-columns: 1fr 1fr; }
+  .history-who { grid-column: 1 / -1; }
+  .history-score { text-align: left; }
+}
+
 @media (max-width: 760px) {
   .review-grid { grid-template-columns: 1fr; }
   .override-form { grid-template-columns: 1fr; }
+  .test-fields { grid-template-columns: 1fr; }
+  .history-item { grid-template-columns: 1fr; }
+  .code-lines { padding-right: 8px; }
 }
