@@ -12,6 +12,7 @@ import pytest
 from app.database import get_db
 from app.models.exam import Exam
 from app.models.question import Question
+from app.models.school_class import SchoolClass
 from tests.conftest import STUDENT, TEACHER
 
 COOP = "Cross-Origin-Opener-Policy"
@@ -116,3 +117,23 @@ def test_pyodide_location_comes_from_the_config(app, client, login, session_id):
 def test_teachers_still_cannot_open_the_workspace(client, login):
     login(TEACHER)
     assert client.get("/student/exam-workspace").status_code in (302, 403)
+
+
+def test_workspace_shows_the_real_class_exam_and_limits(app, client, login, user_id,
+                                                             session_id):
+    app.config.update(JUDGE0_CPU_TIME_LIMIT=3.0, JUDGE0_WALL_TIME_LIMIT=7.5,
+                      JUDGE0_MEMORY_LIMIT_KB=256000, JUDGE0_MAX_PROCESSES=12)
+    with app.app_context():
+        exam = Exam.find_one_where(title="Midterm")
+        mine = SchoolClass.create("AI400", "A", user_id(TEACHER))
+        mine.add_student(user_id(STUDENT))
+        not_mine = SchoolClass.create("SE300", "B", user_id(TEACHER))
+        exam.set_classes([mine.id, not_mine.id])
+    login(STUDENT)
+    html = client.get(f"/student/sessions/{session_id}/workspace").get_data(as_text=True)
+    assert "AI400 – A</span>" in html and "SE300" not in html
+    assert 'id="examTitle">Midterm</span>' in html
+    assert "CS204" not in html and "Spring 2026" not in html
+    for limit in ("3 s", "7.5 s", "256 MB", "12"):
+        assert f"<dd>{limit}</dd>" in html
+    assert 'id="examDialog"' in html

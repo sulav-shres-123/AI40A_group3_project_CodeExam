@@ -544,16 +544,91 @@
       if (!document.hidden) noteTabBlur("Exam window lost focus");
     });
     document.addEventListener("fullscreenchange", () => {
-      if (!document.fullscreenElement) recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
+      if (document.fullscreenElement || workspaceIsLocked) return;
+      recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
+      askForFullscreen("You left full screen, and this was recorded. Your code and timer are "
+        + "not affected.");
     });
+
+    function inEditor(target) {
+      return Boolean(target && typeof target.closest === "function"
+        && target.closest("#editor, #code, .monaco-editor"));
+    }
+    // Capture phase: the editor must not see the event before it is cancelled here.
     document.addEventListener("paste", (event) => {
-      const target = event.target;
-      const inEditor = target && typeof target.closest === "function"
-        && (target.closest("#editor") || target.closest("#code")
-            || target.closest(".monaco-editor"));
+      const editorPaste = inEditor(event.target);
+      if (editorPaste) blockInsert(event);
       recordIntegrityEvent("paste_attempt",
-        "Paste attempted in " + (inEditor ? "code editor" : "exam page"));
+        "Paste attempted in " + (editorPaste ? "code editor" : "exam page"));
     }, true);
+    document.addEventListener("drop", (event) => {
+      if (!inEditor(event.target)) return;
+      blockInsert(event);
+      recordIntegrityEvent("paste_attempt", "Text dropped into code editor");
+    }, true);
+
+    function blockInsert(event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      showToast("Pasting is turned off during the exam. Please type your code.", "error");
+    }
+
+    askForFullscreen("This exam is meant to be taken in full screen. Leaving full screen is "
+      + "recorded for your teacher. Your timer is already running.");
+  }
+
+  // Ask with the page's own dialog. Resolves true for the confirm button, otherwise false.
+  let closeExamDialog = () => {};
+
+  function askInPage(options) {
+    closeExamDialog();          // one question at a time; the older one counts as "no"
+    const dialog = $("examDialog");
+    const confirmButton = $("examDialogConfirm");
+    const cancelButton = $("examDialogCancel");
+    $("examDialogTitle").textContent = options.title;
+    $("examDialogText").textContent = options.message;
+    confirmButton.textContent = options.confirmLabel;
+    cancelButton.textContent = options.cancelLabel;
+
+    return new Promise((resolve) => {
+      function close(answer) {
+        dialog.hidden = true;
+        dialog.onkeydown = confirmButton.onclick = cancelButton.onclick = null;
+        closeExamDialog = () => {};
+        resolve(answer);
+      }
+      closeExamDialog = () => close(false);
+      confirmButton.onclick = () => close(true);
+      cancelButton.onclick = () => close(false);
+      dialog.onkeydown = (event) => {
+        event.stopPropagation();       // no page shortcuts (Run tests) behind the dialog
+        if (event.key === "Escape") close(false);
+        if (event.key === "Tab") {     // keep the keyboard inside the dialog
+          event.preventDefault();
+          (document.activeElement === confirmButton ? cancelButton : confirmButton).focus();
+        }
+      };
+      dialog.hidden = false;
+      confirmButton.focus();
+    });
+  }
+
+  // US-25: browsers only allow full screen after a click, so the page asks. A student who
+  // says no, or whose browser has no full screen, carries on with the exam.
+  async function askForFullscreen(message) {
+    if (workspaceIsLocked || document.fullscreenElement || !document.fullscreenEnabled) return;
+    const accepted = await askInPage({
+      title: "Full-screen exam",
+      message: message,
+      confirmLabel: "Enter full screen",
+      cancelLabel: "Continue without it"
+    });
+    if (!accepted || workspaceIsLocked) return;
+    try {
+      await document.documentElement.requestFullscreen();
+    } catch (error) {
+      showToast("Full screen is not available. You can continue the exam.", "error");
+    }
   }
 
   // US-15: every run names the exam session, so the server refuses runs after the deadline
@@ -2133,6 +2208,7 @@
   function lockWorkspace(options) {
     const markSubmitted = !options || options.markSubmitted !== false;
     workspaceIsLocked = true;
+    closeExamDialog();
     if (python && python.running) python.stop();   // US-15: a live run ends with the exam
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
     stopAllPolling();
@@ -2177,7 +2253,14 @@
     const warning = pending.length
       ? "You haven't submitted " + listed + " yet. Their current code will be submitted as it is.\n\n"
       : "";
-    if (!window.confirm(warning + "Submit the exam now? You cannot reopen it after submitting.")) {
+    const confirmed = await askInPage({
+      title: "Submit exam",
+      message: warning + "Submit the exam now? You cannot reopen it after submitting.",
+      confirmLabel: "Submit exam",
+      cancelLabel: "Keep working"
+    });
+    if (workspaceIsLocked) return;      // time ran out while the question was open
+    if (!confirmed) {
       if (pending.length) selectQuestion(pending[0].number);
       return;
     }

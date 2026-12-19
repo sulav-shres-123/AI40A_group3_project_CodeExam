@@ -51,9 +51,9 @@
         <img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam">
       </a>
       <div class="ws-course">
-        <span class="ws-course-name">CS204: Data Structures &amp; Algorithms</span>
+        <span class="ws-course-name">{{ 'Practice' if is_practice else course_name|default('') or 'CodeExam' }}</span>
         <span class="ws-sep">/</span>
-        <span class="ws-exam-badge" id="examTitle">{{ 'Practice · Untimed' if is_practice else 'Midterm Exam · Spring 2026' }}</span>
+        <span class="ws-exam-badge" id="examTitle">{{ 'Practice · Untimed' if is_practice else exam_title or 'Exam' }}</span>
       </div>
     </div>
 
@@ -102,7 +102,7 @@
     <section class="ws-problem" aria-label="Problem description">
       <div class="qnav">
         <div class="qnav-head">
-          <span class="qnav-title">{{ icon("terminal") }} {{ 'Practice question' if is_practice else 'Midterm Assessment' }}</span>
+          <span class="qnav-title">{{ icon("terminal") }} {{ 'Practice question' if is_practice else 'Exam questions' }}</span>
           <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_practice else '45 marks total' }}</span>
         </div>
 
@@ -377,10 +377,10 @@
       <section class="side-block sandbox">
         <h2>Sandbox limits</h2>
         <dl class="facts">
-          <div><dt>CPU time</dt><dd>1.0 s</dd></div>
-          <div><dt>Wall time</dt><dd>2.0 s</dd></div>
-          <div><dt>Memory</dt><dd>128 MB</dd></div>
-          <div><dt>Processes</dt><dd>30</dd></div>
+          <div><dt>CPU time</dt><dd>{{ '%g'|format(config.JUDGE0_CPU_TIME_LIMIT) }} s</dd></div>
+          <div><dt>Wall time</dt><dd>{{ '%g'|format(config.JUDGE0_WALL_TIME_LIMIT) }} s</dd></div>
+          <div><dt>Memory</dt><dd>{{ (config.JUDGE0_MEMORY_LIMIT_KB / 1000)|round|int }} MB</dd></div>
+          <div><dt>Processes</dt><dd>{{ config.JUDGE0_MAX_PROCESSES }}</dd></div>
           <div><dt>Network</dt><dd class="off">Disabled</dd></div>
         </dl>
         <p class="side-note">
@@ -440,6 +440,23 @@
     </dl>
   </div>
 </div>
+
+{% if not is_practice %}
+{# Full-screen prompt and "Submit exam?" question. A browser confirm() box would end full
+   screen and be logged against the student, so the page asks with its own dialog. #}
+<div class="ws-modal" id="examDialog" hidden>
+  <div class="ws-modal-backdrop"></div>
+  <div class="ws-modal-card" role="dialog" aria-modal="true"
+       aria-labelledby="examDialogTitle" aria-describedby="examDialogText">
+    <header class="ws-modal-head"><h2 id="examDialogTitle"></h2></header>
+    <p class="ws-modal-text" id="examDialogText"></p>
+    <div class="ws-modal-actions">
+      <button type="button" class="btn btn-quiet" id="examDialogCancel"></button>
+      <button type="button" class="btn btn-primary" id="examDialogConfirm"></button>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 {% endblock %}
