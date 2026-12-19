@@ -15,6 +15,7 @@ from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.submission import Submission
 from app.models.submission_result import SubmissionResult
+from app.models.test_case import TestCase
 from app.models.user import User
 from app.services import clock
 from app.services.results import build_results
@@ -32,6 +33,27 @@ def _csv_filename(title):
         safe = safe.encode("ascii", "ignore").decode()
         safe = re.sub(r"\s+", " ", safe).strip().strip(".") or "exam"
     return f"{safe}_{date_text}.csv"
+
+
+def _review_results(submission_id):
+    """Join stored results with current test-case data for teacher review (US-23)."""
+    rows = []
+    for result in SubmissionResult.for_submission(submission_id):
+        test_case = (TestCase.find_by_id(result.test_case_id)
+                     if result.test_case_id is not None else None)
+        rows.append({
+            "position": result.position,
+            "is_hidden": result.is_hidden,
+            "status": result.status,
+            "stdin": test_case.stdin if test_case is not None else None,
+            "expected_stdout": test_case.expected_stdout if test_case is not None else None,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "time_ms": result.time_ms,
+            "memory_kb": result.memory_kb,
+            "test_missing": test_case is None,
+        })
+    return rows
 
 
 class TeacherController(BaseController):
@@ -208,7 +230,7 @@ class TeacherController(BaseController):
             "question": question,
             "submission": submission,
             "override": override,
-            "results": SubmissionResult.for_submission(submission.id),
+            "results": _review_results(submission.id),
             "manual_value": manual_value,
             "comment_value": comment_value,
             "error": error,
