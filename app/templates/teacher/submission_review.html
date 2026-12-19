@@ -108,43 +108,41 @@
     <section class="review-card" aria-label="Per-test results">
       <h2>Test results</h2>
       {% if results %}
-      <div class="review-table-wrap">
-        <table class="review-table">
-          <thead>
-            <tr>
-              <th scope="col">Test</th>
-              <th scope="col">Type</th>
-              <th scope="col">Status</th>
-              <th scope="col">Time</th>
-              <th scope="col">Memory</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for result in results %}
-            <tr>
-              <td>{{ result.position }}</td>
-              <td>{{ "Hidden" if result.is_hidden else "Visible" }}</td>
-              <td><span class="test-status">{{ result.status }}</span></td>
-              <td>{{ result.time_ms if result.time_ms is not none else "—" }}{% if result.time_ms is not none %} ms{% endif %}</td>
-              <td>{{ result.memory_kb if result.memory_kb is not none else "—" }}{% if result.memory_kb is not none %} KB{% endif %}</td>
-            </tr>
-            {% if result.stdout or result.stderr %}
-            <tr class="test-output-row">
-              <td colspan="5">
-                {% if result.stdout %}
-                <div class="output-label">stdout</div>
-                <pre class="output-block">{{ result.stdout }}</pre>
-                {% endif %}
-                {% if result.stderr %}
-                <div class="output-label">stderr</div>
-                <pre class="output-block is-error">{{ result.stderr }}</pre>
-                {% endif %}
-              </td>
-            </tr>
-            {% endif %}
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="test-results">
+        {% for result in results %}
+        <article class="test-card" aria-label="Test {{ result.position }}">
+          <header class="test-card-head">
+            <h3>Test {{ result.position }}</h3>
+            <span class="test-kind">{{ "Hidden" if result.is_hidden else "Visible" }}</span>
+            <span class="test-status">{{ result.status }}</span>
+          </header>
+          {% if result.test_missing %}
+          <p class="test-missing">The test case for this result is no longer available.</p>
+          {% endif %}
+          <dl class="test-fields">
+            <div class="test-field">
+              <dt>Input</dt>
+              <dd><pre class="io-block">{{ result.stdin if result.stdin is not none else "Unavailable" }}</pre></dd>
+            </div>
+            <div class="test-field">
+              <dt>Expected output</dt>
+              <dd><pre class="io-block">{{ result.expected_stdout if result.expected_stdout is not none else "Unavailable" }}</pre></dd>
+            </div>
+            <div class="test-field">
+              <dt>Actual output</dt>
+              <dd><pre class="io-block">{{ result.stdout if result.stdout is not none else "No output" }}</pre></dd>
+            </div>
+            <div class="test-field">
+              <dt>Console / error output</dt>
+              <dd><pre class="io-block is-error">{{ result.stderr if result.stderr is not none else "No error output" }}</pre></dd>
+            </div>
+          </dl>
+          <footer class="test-meta">
+            <span>Time: {{ result.time_ms if result.time_ms is not none else "—" }}{% if result.time_ms is not none %} ms{% endif %}</span>
+            <span>Memory: {{ result.memory_kb if result.memory_kb is not none else "—" }}{% if result.memory_kb is not none %} KB{% endif %}</span>
+          </footer>
+        </article>
+        {% endfor %}
       </div>
       {% else %}
       <p class="muted">No per-test results have been stored for this submission yet.</p>
