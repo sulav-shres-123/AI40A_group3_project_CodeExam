@@ -65,7 +65,11 @@
   <div class="review-grid">
     <section class="review-card" aria-label="Submitted code">
       <h2>Submitted code</h2>
-      <pre class="code-block"><code>{{ submission.code }}</code></pre>
+      <ol class="code-lines" aria-label="Submitted code with line numbers">
+        {% for line in submission.code.splitlines() %}
+        <li><code>{{ line }}</code></li>
+        {% endfor %}
+      </ol>
     </section>
 
     <section class="review-card" aria-label="Per-test results">
