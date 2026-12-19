@@ -17,8 +17,6 @@ function renderOverview(d) {
   const courses = d.courses || [];
   const p = d.practice || { solved: 0, total: 0 };
 
-  $("subtitle").textContent = [d.term, d.student && d.student.name].filter(Boolean).join(" · ");
-
   // "courses" are the classes the admin put me in, each with its teacher.
   $("courseCount").textContent = courses.length;
   $("courseList").textContent = courses.length
@@ -90,7 +88,7 @@ function renderExamRow(exam) {
   const points = Number(exam.total_points) || 0;
   main.append(node("p", "exam-meta",
     exam.duration_minutes + " min · " + exam.question_count + " questions · " +
-    points + " pts"));
+    points + " marks"));
   main.append(node("p", "exam-window", examWindow(exam)));
 
   const side = node("div", "exam-side");

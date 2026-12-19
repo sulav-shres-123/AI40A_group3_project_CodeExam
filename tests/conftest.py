@@ -40,7 +40,7 @@ def _reset_test_database():
 
 
 @pytest.fixture
-def app():
+def app(tmp_path):
     _reset_test_database()
     app = create_app({
         "TESTING": True,
@@ -49,6 +49,7 @@ def app():
         "SESSION_COOKIE_SECURE": False,
         "MAIL_BACKEND": "memory",       # emails land in app.extensions["mail_outbox"]
         "APP_BASE_URL": "http://codeexam.test",
+        "AVATAR_UPLOAD_DIR": str(tmp_path / "avatars"),
     })
     with app.app_context():
         User.create(TEACHER["name"], TEACHER["email"], TEACHER["password"], "teacher")

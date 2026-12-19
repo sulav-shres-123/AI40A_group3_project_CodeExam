@@ -17,12 +17,82 @@ def _overview_label(opens_at, state, now):
 
 class StudentController(BaseController):
     def dashboard(self):
-        return self.render("student/dashboard.html")
+        return self.render("student/dashboard.html", active_page="dashboard")
 
     def exams(self):
         """My exams (US-12). The list is drawn by student_exams.js from
         GET /api/student/exams; opening this page never starts a timer."""
-        return self.render("student/exams.html")
+        return self.render("student/exams.html", active_page="exams")
+
+    def practice_bank(self):
+        """The filterable practice bank (US-30). The page is untimed and creates no session."""
+        return self.render("practice/bank.html", active_page="practice")
+
+    def practice_history(self):
+        """The student's own practice attempts and pass rate (US-30)."""
+        return self.render("practice/history.html", active_page="practice_history")
+
+    def practice_attempt(self, question_id):
+        """The untimed practice editor (US-30). It never starts an exam session or timer."""
+        from flask import abort
+        from app.models.question import Question
+
+        question = Question.find_practice_for_student(question_id, self.current_user.id)
+        if question is None:
+            abort(404)
+        return self._workspace_page(workspace_mode="practice", question_id=question.id,
+                                    session_id=None, seconds_left=None, exam_title="")
+
+    def classes(self):
+        """My Classes: the classes the student is enrolled in, with each teacher."""
+        from app.models.school_class import SchoolClass
+
+        return self.render("student/classes.html", active_page="classes",
+                           classes=SchoolClass.list_for_student(self.current_user.id))
+
+    def practice(self):
+        """Practice & Homework. The practice/homework bank is not built yet, so the page
+        explains that nothing is assigned."""
+        return self.render("student/practice.html", active_page="practice")
+
+    def discussion(self):
+        """Discussion boards for the student's classes (not built yet)."""
+        return self.render("student/discussion.html", active_page="discussion")
+
+    def submissions(self):
+        """Submissions & Feedback: the student's final exam submissions and their results."""
+        from app.database import get_db
+
+        rows = get_db().fetch_all(
+            """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
+                      s.tests_total, q.title AS question_title, q.points, e.title AS exam_title
+               FROM submissions s
+               JOIN exam_sessions es ON es.id = s.session_id
+               JOIN questions q ON q.id = s.question_id
+               JOIN exams e ON e.id = q.exam_id
+               WHERE es.student_id = %s AND s.is_final = 1
+               ORDER BY s.submitted_at DESC, s.id DESC""",
+            (self.current_user.id,))
+        status_labels = {"queued": "Grading in progress", "running": "Grading in progress",
+                         "graded": "Graded", "error": "Grading failed"}
+        submissions = []
+        for row in rows:
+            points = float(row["points"] or 0)
+            score_text = "—"
+            if row["status"] == "graded" and row["auto_score"] is not None:
+                score_text = f"{float(row['auto_score']):g} / {points:g}"
+            submissions.append({
+                "exam": row["exam_title"],
+                "question": row["question_title"],
+                "submitted_at": (row["submitted_at"].strftime("%Y-%m-%d %H:%M")
+                                 if hasattr(row["submitted_at"], "strftime")
+                                 else str(row["submitted_at"] or "")),
+                "status": row["status"],
+                "status_label": status_labels.get(row["status"], row["status"]),
+                "score_text": score_text,
+            })
+        return self.render("student/submissions.html", active_page="submissions",
+                           submissions=submissions)
 
     def exam_workspace(self):
         """The exam workspace page (US-13), opened after starting an exam.
@@ -93,6 +163,8 @@ class StudentController(BaseController):
         # come from.
         from app.models.exam import Exam
         from app.models.exam_session import ExamSession
+        from app.models.practice_attempt import PracticeAttempt
+        from app.models.question import Question
         from app.models.school_class import SchoolClass
         from app.services import clock
         from app.services.auto_submit import finalise_expired
@@ -115,5 +187,8 @@ class StudentController(BaseController):
             "student": {"name": student.name},
             "courses": courses,
             "upcomingExams": upcoming,
-            "practice": {"solved": 0, "total": 0},
+            "practice": {
+                "solved": PracticeAttempt.solved_count_for_student(student.id),
+                "total": Question.count_practice(student.id),
+            },
         })

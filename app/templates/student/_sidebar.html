@@ -1,0 +1,51 @@
+<aside class="side-nav" id="sideNav" aria-label="Navigation">
+  <div class="side-nav-head">
+    <span class="side-nav-kicker">Navigation</span>
+    <button type="button" class="side-nav-toggle" id="navToggle"
+            aria-label="Collapse navigation" aria-expanded="true" aria-controls="sideNav"
+            title="Collapse navigation">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+  </div>
+  <nav class="side-nav-links">
+    <a class="side-nav-link{% if active_page == 'dashboard' %} is-active{% endif %}" href="{{ url_for('student.dashboard') }}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>
+      <span class="side-nav-label">Dashboard</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'exams' %} is-active{% endif %}" href="{{ url_for('student.exams') }}"{% if active_page == 'exams' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 3h6"/></svg></span>
+      <span class="side-nav-label">My Exams</span>
+      <span class="side-nav-badge">2</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'classes' %} is-active{% endif %}" href="{{ url_for('student.classes') }}"{% if active_page == 'classes' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2.5z"/></svg></span>
+      <span class="side-nav-label">My Classes</span>
+      <span class="side-nav-badge">3</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'practice' %} is-active{% endif %}" href="{{ url_for('student.practice_bank') }}"{% if active_page == 'practice' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 5-2 14"/></svg></span>
+      <span class="side-nav-label">Practice &amp; Homework</span>
+      <span class="side-nav-badge is-accent">80%</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'practice_history' %} is-active{% endif %}" href="{{ url_for('student.practice_history') }}"{% if active_page == 'practice_history' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
+      <span class="side-nav-label">Practice History</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'submissions' %} is-active{% endif %}" href="{{ url_for('student.submissions') }}"{% if active_page == 'submissions' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+      <span class="side-nav-label">Submissions &amp; Feedback</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'discussion' %} is-active{% endif %}" href="{{ url_for('student.discussion') }}"{% if active_page == 'discussion' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6l3-2h5a2 2 0 0 0 2-2z"/><path d="M18 8a2 2 0 0 1 2 2v6l-3-2h-3a2 2 0 0 1-2-2v-1"/></svg></span>
+      <span class="side-nav-label">Discussion</span>
+      <span class="side-nav-badge">3</span>
+      <span class="side-nav-dot" aria-hidden="true"></span>
+    </a>
+  </nav>
+</aside>

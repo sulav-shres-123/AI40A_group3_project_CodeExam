@@ -1,0 +1,36 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Grading &amp; Overrides · CodeExam{% endblock %}
+{% block teacher_content %}
+<div class="dash-head">
+  <div>
+    <h1>Grading &amp; Overrides</h1>
+    <p class="muted">Final submissions from students in your exams, newest first.</p>
+  </div>
+</div>
+{% if submissions %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Student</th><th>Exam</th><th>Question</th><th>Submitted</th><th>Status</th><th>Score</th></tr>
+    </thead>
+    <tbody>
+      {% for item in submissions %}
+      <tr>
+        <td>{{ item.student }}</td>
+        <td>{{ item.exam }}</td>
+        <td>{{ item.question }}</td>
+        <td>{{ item.submitted_at }}</td>
+        <td><span class="pill">{{ item.status_label }}</span></td>
+        <td>{{ item.score_text }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">
+  <p>No submissions yet.</p>
+  <p class="muted">Student answers for your exams will appear here once they submit.</p>
+</div>
+{% endif %}
+{% endblock %}

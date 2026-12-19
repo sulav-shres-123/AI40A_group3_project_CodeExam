@@ -9,18 +9,22 @@ from app.models.test_case import TestCase
 
 class Question(BaseModel):
     TABLE = "questions"
-    COLUMNS = ("id", "exam_id", "position", "title", "statement", "starter_code", "points",
-               "cpu_limit", "memory_limit", "author_id", "source", "approved_at")
-    EDITABLE = ("position", "title", "statement", "starter_code", "points",
-                "cpu_limit", "memory_limit")  # update() is inherited and uses this
+    COLUMNS = ("id", "exam_id", "position", "title", "topic", "difficulty", "statement",
+               "starter_code", "points", "cpu_limit", "memory_limit", "author_id", "source",
+               "approved_at")
+    EDITABLE = ("position", "title", "topic", "difficulty", "statement", "starter_code",
+                "points", "cpu_limit", "memory_limit")  # update() is inherited and uses this
     SOURCES = ("teacher", "student")
+    DIFFICULTIES = ("Easy", "Medium", "Hard")
 
-    def __init__(self, id, exam_id, position, title, statement, starter_code, points,
-                 cpu_limit, memory_limit, author_id, source, approved_at):
+    def __init__(self, id, exam_id, position, title, topic, difficulty, statement,
+                 starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at):
         self.id = id
         self.exam_id = exam_id
         self.position = position
         self.title = title
+        self.topic = topic
+        self.difficulty = difficulty
         self.statement = statement
         self.starter_code = starter_code
         self.points = points
@@ -40,6 +44,76 @@ class Question(BaseModel):
     def next_position(cls, exam_id):
         return cls._next_position(exam_id=exam_id)
 
+    @staticmethod
+    def _practice_scope(student_id):
+        """SQL + params for the practice bank (US-30).
+
+        Without a student this is only exam-less questions. With a student it also
+        includes questions from closed/archived exams assigned to that student's classes.
+        Draft and published exams never enter the practice bank.
+        """
+        if student_id is None:
+            return "exam_id IS NULL", ()
+        return (
+            "(exam_id IS NULL OR exam_id IN ("
+            "SELECT e.id FROM exams e"
+            " JOIN exam_classes ec ON ec.exam_id = e.id"
+            " JOIN class_students cs ON cs.class_id = ec.class_id"
+            " WHERE cs.student_id = %s AND e.status IN ('closed', 'archived')))",
+            (student_id,),
+        )
+
+    @classmethod
+    def list_practice(cls, topic=None, difficulty=None, student_id=None):
+        """Practice-bank questions, optionally filtered by topic and difficulty."""
+        scope, scope_params = cls._practice_scope(student_id)
+        conditions = [scope]
+        params = list(scope_params)
+        if topic:
+            conditions.append("topic = %s")
+            params.append(topic)
+        if difficulty:
+            if difficulty not in cls.DIFFICULTIES:
+                raise ValueError(f"Unknown question difficulty: {difficulty}")
+            conditions.append("difficulty = %s")
+            params.append(difficulty)
+        rows = cls.db().fetch_all(
+            "SELECT * FROM questions WHERE " + " AND ".join(conditions)
+            + " ORDER BY topic, title, id", tuple(params))
+        return cls.from_rows(rows)
+
+    @classmethod
+    def find_practice_for_student(cls, question_id, student_id):
+        """One accessible practice-bank question for a student, or None."""
+        scope, scope_params = cls._practice_scope(student_id)
+        row = cls.db().fetch_one(
+            "SELECT * FROM questions WHERE id = %s AND " + scope,
+            (question_id,) + scope_params)
+        return cls.from_row(row)
+
+    @classmethod
+    def list_authored_practice(cls, teacher_id):
+        """A teacher's own exam-less practice questions (US-30), newest first."""
+        rows = cls.db().fetch_all(
+            "SELECT * FROM questions WHERE exam_id IS NULL AND author_id = %s"
+            " ORDER BY id DESC", (teacher_id,))
+        return cls.from_rows(rows)
+
+    @classmethod
+    def practice_topics(cls, student_id=None):
+        scope, params = cls._practice_scope(student_id)
+        rows = cls.db().fetch_all(
+            "SELECT DISTINCT topic FROM questions WHERE " + scope + " ORDER BY topic",
+            params)
+        return [row["topic"] for row in rows]
+
+    @classmethod
+    def count_practice(cls, student_id=None):
+        scope, params = cls._practice_scope(student_id)
+        row = cls.db().fetch_one(
+            "SELECT COUNT(*) AS n FROM questions WHERE " + scope, params)
+        return int(row["n"])
+
     @classmethod
     def delete_and_renumber(cls, question_id, exam_id):
         """Delete a question, then number the exam's remaining questions 1, 2, 3...
@@ -53,15 +127,17 @@ class Question(BaseModel):
     @classmethod
     def create(cls, exam_id, author_id, title, statement, starter_code="",
                points=10, cpu_limit=1.0, memory_limit=262144, position=None,
-               source="teacher"):
+               source="teacher", topic="General", difficulty="Medium"):
         if source not in cls.SOURCES:
             raise ValueError(f"Unknown question source: {source}")
+        if difficulty not in cls.DIFFICULTIES:
+            raise ValueError(f"Unknown question difficulty: {difficulty}")
         if position is None:
             position = cls.next_position(exam_id)
-        return cls.insert(exam_id=exam_id, position=position, title=title, statement=statement,
-                          starter_code=starter_code, points=points, cpu_limit=cpu_limit,
-                          memory_limit=memory_limit, author_id=author_id, source=source,
-                          approved_at=None)
+        return cls.insert(exam_id=exam_id, position=position, title=title, topic=topic,
+                          difficulty=difficulty, statement=statement, starter_code=starter_code,
+                          points=points, cpu_limit=cpu_limit, memory_limit=memory_limit,
+                          author_id=author_id, source=source, approved_at=None)
 
     def to_dict(self):
         return {
@@ -69,6 +145,8 @@ class Question(BaseModel):
             "exam_id": self.exam_id,
             "position": self.position,
             "title": self.title,
+            "topic": self.topic,
+            "difficulty": self.difficulty,
             "statement": self.statement,
             "starter_code": self.starter_code,
             "points": float(self.points),
@@ -84,6 +162,8 @@ class Question(BaseModel):
         return {
             "id": self.id,
             "title": self.title,
+            "topic": self.topic,
+            "difficulty": self.difficulty,
             "statement": self.statement,
             "starter_code": self.starter_code,
             "points": float(self.points),

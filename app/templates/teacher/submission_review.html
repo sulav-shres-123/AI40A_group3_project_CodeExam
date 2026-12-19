@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Submission review · {{ exam.title }} · CodeExam{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">
+{% endblock %}
+{% block content %}
+<div class="review-page" id="reviewRoot" data-submission-id="{{ submission.id }}">
+  <header class="results-head">
+    <div>
+      <a class="results-back"
+         href="{{ url_for('teacher.exam_results', exam_id=exam.id) }}">← Back to results</a>
+      <h1>Submission review</h1>
+      <p class="results-sub">
+        {{ exam.title }} · {{ student.name }} · {{ student.email }}
+        · Q{{ question.position }} {{ question.title }}
+      </p>
+    </div>
+  </header>
+
+  <section class="review-meta" aria-label="Submission summary">
+    <div class="meta-card">
+      <span class="meta-label">Submitted</span>
+      <strong>{{ submission.submitted_at }}</strong>
+    </div>
+    <div class="meta-card">
+      <span class="meta-label">Grading status</span>
+      <strong>{{ submission.status }}</strong>
+    </div>
+    <div class="meta-card">
+      <span class="meta-label">Automatic score</span>
+      <strong>
+        {% if submission.auto_score is not none %}
+          {{ '%.2f'|format(submission.auto_score|float) }} / {{ '%.2f'|format(question.points|float) }}
+        {% else %}
+          Not scored
+        {% endif %}
+      </strong>
+    </div>
+    <div class="meta-card">
+      <span class="meta-label">Tests passed</span>
+      <strong>
+        {% if submission.tests_total is not none %}
+          {{ submission.tests_passed or 0 }} / {{ submission.tests_total }}
+        {% else %}
+          —
+        {% endif %}
+      </strong>
+    </div>
+    <div class="meta-card{{ ' is-overridden' if override else '' }}">
+      <span class="meta-label">Final score</span>
+      <strong>
+        {% if override %}
+          {{ '%.2f'|format(override.manual_score|float) }} / {{ '%.2f'|format(question.points|float) }}
+          <span class="override-badge">Overridden</span>
+        {% elif submission.auto_score is not none %}
+          {{ '%.2f'|format(submission.auto_score|float) }} / {{ '%.2f'|format(question.points|float) }}
+        {% else %}
+          —
+        {% endif %}
+      </strong>
+    </div>
+  </section>
+
+  <div class="review-grid">
+    <section class="review-card" aria-label="Submitted code">
+      <h2>Submitted code</h2>
+      <pre class="code-block"><code>{{ submission.code }}</code></pre>
+    </section>
+
+    <section class="review-card" aria-label="Per-test results">
+      <h2>Test results</h2>
+      {% if results %}
+      <div class="review-table-wrap">
+        <table class="review-table">
+          <thead>
+            <tr>
+              <th scope="col">Test</th>
+              <th scope="col">Type</th>
+              <th scope="col">Status</th>
+              <th scope="col">Time</th>
+              <th scope="col">Memory</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for result in results %}
+            <tr>
+              <td>{{ result.position }}</td>
+              <td>{{ "Hidden" if result.is_hidden else "Visible" }}</td>
+              <td><span class="test-status">{{ result.status }}</span></td>
+              <td>{{ result.time_ms if result.time_ms is not none else "—" }}{% if result.time_ms is not none %} ms{% endif %}</td>
+              <td>{{ result.memory_kb if result.memory_kb is not none else "—" }}{% if result.memory_kb is not none %} KB{% endif %}</td>
+            </tr>
+            {% if result.stdout or result.stderr %}
+            <tr class="test-output-row">
+              <td colspan="5">
+                {% if result.stdout %}
+                <div class="output-label">stdout</div>
+                <pre class="output-block">{{ result.stdout }}</pre>
+                {% endif %}
+                {% if result.stderr %}
+                <div class="output-label">stderr</div>
+                <pre class="output-block is-error">{{ result.stderr }}</pre>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No per-test results have been stored for this submission yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="review-card override-card" aria-label="Manual score override">
+    <h2>Manual score override</h2>
+    <p class="override-help">
+      Overrides are stored separately. The automatic score
+      {% if submission.auto_score is not none %}
+        ({{ '%.2f'|format(submission.auto_score|float) }})
+      {% else %}
+        (not scored)
+      {% endif %}
+      is never overwritten.
+      Maximum for this question: <strong>{{ '%.2f'|format(question.points|float) }}</strong>.
+    </p>
+    {% if override %}
+    <p class="current-override">
+      Current override: <strong>{{ '%.2f'|format(override.manual_score|float) }}</strong>
+      {% if override.comment %}— “{{ override.comment }}”{% endif %}
+    </p>
+    {% endif %}
+    {% if error %}
+    <p class="review-error" role="alert">{{ error }}</p>
+    {% endif %}
+    <form method="post"
+          action="{{ url_for('teacher.override_submission_score', submission_id=submission.id) }}"
+          class="override-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-field">
+        <label for="manualScore">Manual score</label>
+        <input id="manualScore" name="manual_score" type="number" step="0.01" min="0"
+               max="{{ '%.2f'|format(question.points|float) }}" value="{{ manual_value }}"
+               required>
+      </div>
+      <div class="form-field">
+        <label for="overrideComment">Comment</label>
+        <textarea id="overrideComment" name="comment" rows="3"
+                  maxlength="{{ max_comment }}">{{ comment_value }}</textarea>
+      </div>
+      <button type="submit" class="override-save" id="saveOverride">Save override</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

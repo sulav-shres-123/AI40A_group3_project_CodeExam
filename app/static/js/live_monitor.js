@@ -215,6 +215,13 @@
     renderRows();
   });
 
+  const examSwitcher = $("examSwitcher");
+  if (examSwitcher) {
+    examSwitcher.addEventListener("change", () => {
+      if (examSwitcher.value) window.location.href = examSwitcher.value;
+    });
+  }
+
   $("refreshBtn").addEventListener("click", () => refresh());
   renderSortState();
   refresh();

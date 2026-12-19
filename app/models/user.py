@@ -12,11 +12,13 @@ from app.models.base_model import BaseModel
 
 class User(BaseModel):
     TABLE = "users"
-    COLUMNS = ("id", "name", "email", "password_hash", "role", "active", "must_change_password")
+    COLUMNS = ("id", "name", "email", "password_hash", "role", "active",
+               "must_change_password", "profile_photo")
     DEFAULT_ORDER = "role, name, id"          # list_all() is inherited and uses this
     ROLES = ("student", "teacher", "admin")
 
-    def __init__(self, id, name, email, password_hash, role, active, must_change_password=False):
+    def __init__(self, id, name, email, password_hash, role, active,
+                 must_change_password=False, profile_photo=None):
         self.id = id
         self.name = name
         self.email = email
@@ -24,6 +26,7 @@ class User(BaseModel):
         self.role = role
         self.active = bool(active)
         self.must_change_password = bool(must_change_password)
+        self.profile_photo = profile_photo
 
     # from_row, find_by_id, list_all, delete: inherited from BaseModel
 

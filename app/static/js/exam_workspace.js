@@ -11,6 +11,9 @@
 
   const $ = (id) => document.getElementById(id);
   const workspaceRoot = $("workspaceRoot");
+  // US-30: the same workspace renders exam sessions and single-question practice.
+  const PRACTICE_MODE = workspaceRoot ? workspaceRoot.dataset.mode === "practice" : false;
+  const PRACTICE_QUESTION_ID = workspaceRoot ? workspaceRoot.dataset.questionId || "" : "";
   const SESSION_ID = workspaceRoot ? workspaceRoot.dataset.sessionId : "";
   const SESSION_SECONDS = workspaceRoot && workspaceRoot.dataset.secondsLeft !== ""
     ? Number(workspaceRoot.dataset.secondsLeft)
@@ -394,6 +397,9 @@
     }
   ];
 
+  // US-30: practice must never fall back to the demo exam questions.
+  if (PRACTICE_MODE) QUESTIONS = [];
+
   const STATUS_LABELS = {
     not_started: "Not started",
     in_progress: "In progress",
@@ -495,6 +501,14 @@
     return meta ? meta.content : "";
   }
 
+  function submitButton() {
+    return $(PRACTICE_MODE ? "submitAttempt" : "submitSolution");
+  }
+
+  function submitLabel() {
+    return $(PRACTICE_MODE ? "submitAttemptLabel" : "submitSolutionLabel");
+  }
+
   // US-27/US-17: report monitored signals to the teacher's live monitor. Fire-and-forget:
   // a failed POST is queued and retried when the browser comes back online, and it never
   // interrupts the editor or autosave.
@@ -566,7 +580,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401) {
-      location.href = "/login?next=/student/exam-workspace";
+      location.href = "/login?next=" + encodeURIComponent(location.pathname);
       throw new Error("Please log in again.");
     }
     if (!response.ok) {
@@ -679,7 +693,7 @@
   function announceGrade(number, data) {
     if (data.status === "graded") {
       const points = QUESTIONS[number - 1].points;
-      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " pts.",
+      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " marks.",
         "success");
     } else {
       showToast("Q" + number + " could not be graded. Your code was still saved.", "error");
@@ -837,6 +851,68 @@
     // US-17: one call restores the whole workspace: every question with its saved code.
     const data = await getJson("/api/sessions/" + sessionId + "/resume");
     return (data.questions || []).map((item) => sessionQuestionFromApi(item, item));
+  }
+
+  // US-30: one practice-bank question, loaded through the practice API only.
+  function practiceQuestionFromApi(detail) {
+    const samples = (detail.sample_tests || []).map((test, index) => ({
+      title: "Sample " + (index + 1),
+      input: test.stdin || "(no input)",
+      output: test.expected_output || "(no output)",
+      rawInput: test.stdin || "",
+      rawOutput: test.expected_output || "",
+      note: ""
+    }));
+    return {
+      id: detail.id,
+      number: 1,
+      title: detail.title,
+      topic: detail.topic || "",
+      points: Number(detail.points),
+      difficulty: detail.difficulty || "",
+      timeLimit: "",
+      memory: "",
+      statement: detail.statement || "",
+      signature: "",
+      starter: detail.starter_code || "",
+      constraints: [],
+      samples: samples,
+      hiddenTestCount: Number(detail.hidden_test_count) || 0,
+      savedCode: null,
+      savedAt: null,
+      status: "not_started",
+      submissionId: null,
+      gradeStatus: null,
+      autoScore: null,
+      testsPassed: null,
+      testsTotal: null
+    };
+  }
+
+  async function bootPractice() {
+    if (!PRACTICE_QUESTION_ID) throw new Error("This practice question is unavailable.");
+    const detail = await getJson("/api/practice/questions/" +
+      encodeURIComponent(PRACTICE_QUESTION_ID));
+    QUESTIONS = [practiceQuestionFromApi(detail)];
+    indexQuestionState();
+    currentQuestion = 1;
+    editor.open(currentQuestion, currentState().code);
+  }
+
+  function failPractice(message) {
+    const text = message || "Could not load this practice question.";
+    if ($("problemTitle")) $("problemTitle").textContent = "Practice question unavailable";
+    if ($("currentQuestionTitle")) $("currentQuestionTitle").textContent = "Unavailable";
+    if ($("problemBadge")) $("problemBadge").hidden = true;
+    if ($("problemStatement")) $("problemStatement").textContent = text;
+    if ($("problemSamples")) {
+      $("problemSamples").replaceChildren(el("p", "notice", "No sample tests loaded."));
+    }
+    ["runCode", "runTests", "resetCode", "submitAttempt"].forEach((id) => {
+      const button = $(id);
+      if (button) button.disabled = true;
+    });
+    showToast(text, "error");
   }
 
   async function bootSession() {
@@ -1173,7 +1249,7 @@
       const row = el("span", "question-row");
       row.append(el("span", "question-num", String(question.number)));
       row.append(el("span", "question-title", question.title));
-      row.append(el("span", "question-points", question.points + " pts"));
+      row.append(el("span", "question-points", question.points + " marks"));
       item.append(row);
       item.append(el("span",
         "question-status status-" + state.status.replace(/_/g, "-"),
@@ -1199,28 +1275,32 @@
     const question = currentQuestionData();
 
     if ($("currentQuestionLabel")) {
-      $("currentQuestionLabel").textContent = "Q" + question.number + " of " + QUESTIONS.length;
+      $("currentQuestionLabel").textContent = PRACTICE_MODE
+        ? "Practice question"
+        : "Q" + question.number + " of " + QUESTIONS.length;
     }
     if ($("currentQuestionTitle")) {
       $("currentQuestionTitle").textContent = question.title;
     }
     if ($("currentQuestionPoints")) {
-      $("currentQuestionPoints").textContent = question.points + " pts";
+      $("currentQuestionPoints").textContent = question.points + " marks";
     }
     if ($("totalPoints")) {
       const total = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
-      $("totalPoints").textContent = total + " pts total";
+      $("totalPoints").textContent = PRACTICE_MODE
+        ? "Untimed"
+        : total + " marks total";
     }
 
-    $("problemTitle").textContent = question.number + ". " + question.title;
+    $("problemTitle").textContent = (PRACTICE_MODE ? "" : question.number + ". ") + question.title;
     const badge = $("problemBadge");
     const badgeColour = question.difficulty === "Easy" ? "pill-green"
       : question.difficulty === "Medium" ? "pill-amber"
       : question.difficulty === "Hard" ? "pill-red" : "pill-blue";
     badge.className = "pill " + badgeColour;
     badge.textContent = question.difficulty
-      ? question.difficulty + " · " + question.points + " pts"
-      : question.points + " pts";
+      ? question.difficulty + " · " + question.points + " marks"
+      : question.points + " marks";
 
     if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
     if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
@@ -1264,8 +1344,10 @@
         : "";
     }
 
-    if ($("submitSolutionLabel")) {
-      $("submitSolutionLabel").textContent = "Submit solution (Q" + question.number + ")";
+    if (submitLabel()) {
+      submitLabel().textContent = PRACTICE_MODE
+        ? "Submit attempt"
+        : "Submit solution (Q" + question.number + ")";
     }
 
     document.querySelectorAll("[data-question-nav]").forEach((button) => {
@@ -1808,7 +1890,9 @@
     consoleLog = [];
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Code reset. Write your solution and press Run tests.");
+    resetResultsPanel(PRACTICE_MODE
+      ? "Code reset. Write your solution, then run or submit your attempt."
+      : "Code reset. Write your solution and press Run tests.");
     renderQuestionSidebar();
     renderSubmissionFacts();
     if (sessionReady) saveCode(currentQuestion);
@@ -1838,6 +1922,142 @@
     stdinLines = [];
     updateQueuedInput();
     if (stdinLine) stdinLine.focus();
+  }
+
+  // ── US-30: practice results and attempt submit ────────────────────────────
+  function practiceTestResult(result) {
+    const ok = result.status === "Accepted";
+    const item = el("div", "sample-result " + (ok ? "is-pass" : "is-fail"));
+    const head = el("div", "sample-result-head");
+    head.append(el("h3", null, "Test " + result.position +
+      (result.is_hidden ? " · Hidden" : "")));
+    head.append(el("span", "verdict " + (ok ? "verdict-pass" : "verdict-fail"),
+      ok ? "PASS" : "FAIL"));
+    item.append(head);
+
+    const facts = el("div", "result-card" + (ok ? "" : " is-fail"));
+    const left = el("div");
+    const name = el("span", "result-name");
+    name.append(el("span", "mark " + (ok ? "pass" : "fail"), ok ? "✓" : "✗"));
+    name.append(document.createTextNode(" " + result.status));
+    left.append(name);
+    if (!result.is_hidden) {
+      left.append(el("span", "result-time", "(" + numberOrDash(result.time_ms) + " ms)"));
+    }
+    facts.append(left);
+    facts.append(el("span", "pill " + (ok ? "pill-green" : "pill-red"),
+      ok ? "PASS" : "FAIL"));
+    item.append(facts);
+
+    if (result.is_hidden) {
+      item.append(el("p", "sample-note", "Hidden test output is not shown."));
+    } else {
+      const details = el("dl");
+      details.append(sampleRow("Output",
+        result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"));
+      details.append(sampleRow("Errors",
+        result.stderr ? result.stderr.replace(/\n$/, "") : "(none)"));
+      item.append(details);
+    }
+    return item;
+  }
+
+  function renderPracticeAttempt(body) {
+    const attempt = body.attempt || {};
+    const passed = attempt.tests_passed;
+    const total = attempt.tests_total;
+    const fullPass = attempt.status === "completed" && total > 0 && passed === total;
+    const verdict = fullPass ? "PASS" : (passed > 0 ? "PARTIAL" : "FAIL");
+    const banner = el("div", "run-summary " + (fullPass ? "is-pass" : "is-fail"));
+    banner.append(el("span", "run-summary-verdict", verdict));
+    banner.append(el("span", "run-summary-text",
+      numberOrDash(passed) + " of " + numberOrDash(total) + " tests passed"));
+    banner.append(el("span", "run-summary-time", "Attempt saved"));
+
+    const nodes = [banner];
+    (body.results || []).forEach((result) => nodes.push(practiceTestResult(result)));
+    resultsPanel.replaceChildren(...nodes);
+
+    passCount.textContent = numberOrDash(passed) + "/" + numberOrDash(total);
+    passCount.classList.toggle("all-pass", fullPass);
+    passCount.classList.toggle("has-fail", !fullPass);
+    runtimeMeta.textContent = "Attempt saved to practice history";
+    activateTab("results");
+
+    const lines = [
+      "$ submit practice attempt",
+      "Status:  " + (attempt.status || "completed"),
+      "Tests:   " + numberOrDash(passed) + " / " + numberOrDash(total) + " passed"
+    ];
+    (body.results || []).forEach((result) => {
+      lines.push("", "Test " + result.position + (result.is_hidden ? " (hidden)" : "") +
+        ": " + result.status);
+      if (!result.is_hidden) {
+        lines.push("  stdout: " + (result.stdout || "(no output)"));
+        if (result.stderr) lines.push("  stderr: " + result.stderr);
+      }
+    });
+    consoleLog.push("\n$ submit practice attempt");
+    finishRun(lines.join("\n"));
+  }
+
+  async function onSubmitAttempt() {
+    const source = editor.getValue();
+    if (!source.trim()) {
+      showToast("Write some code before submitting.", "error");
+      return;
+    }
+    if (!PRACTICE_QUESTION_ID || running) return;
+
+    running = true;
+    currentState().code = source;
+    markInProgress();
+    const button = submitButton();
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/practice/questions/" +
+        encodeURIComponent(PRACTICE_QUESTION_ID) + "/attempts", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ code: source })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        location.href = "/login?next=" + encodeURIComponent(location.pathname);
+        throw new Error("Please log in again.");
+      }
+      if (!response.ok) {
+        throw new Error(body.message || "The attempt could not be submitted.");
+      }
+
+      currentState().attempts += 1;
+      renderPracticeAttempt(body);
+      const attempt = body.attempt || {};
+      const passed = attempt.tests_passed;
+      const total = attempt.tests_total;
+      const fullPass = attempt.status === "completed" && total > 0 && passed === total;
+      showToast(fullPass
+        ? "Attempt saved: all tests passed."
+        : "Attempt saved: " + numberOrDash(passed) + " / " + numberOrDash(total) +
+          " tests passed.", "success");
+    } catch (error) {
+      resultsPanel.replaceChildren(el("p", "notice", error.message));
+      passCount.textContent = "–";
+      passCount.classList.remove("all-pass", "has-fail");
+      runtimeMeta.textContent = "Runtime: –";
+      consoleLog.push("\n$ submit practice attempt");
+      finishRun("$ submit practice attempt\nError: " + error.message);
+      activateTab("results");
+      showToast(error.message, "error");
+    } finally {
+      running = false;
+      if (button) button.disabled = false;
+    }
   }
 
   // ── Event: Submit solution ────────────────────────────────────────────────
@@ -2012,13 +2232,22 @@
   document.addEventListener("DOMContentLoaded", async () => {
     // US-14: create the locked-down editor first; everything below uses it.
     // If Monaco cannot load (CDN blocked or slow), this returns the plain textarea instead.
-    editor = await CodeExamEditor.create({ host: $("editor"), fallback: code, mode: "exam" });
+    editor = await CodeExamEditor.create({
+      host: $("editor"), fallback: code, mode: PRACTICE_MODE ? "practice" : "exam"
+    });
     window.__examEditor = editor;   // for the US-14 console check (guide 6.3)
     if (editor.kind === "textarea") {
       showToast("Simple editor in use (syntax colours unavailable).", "error");
     }
 
-    if (SESSION_ID) {
+    if (PRACTICE_MODE) {
+      try {
+        await bootPractice();
+      } catch (err) {
+        failPractice(err.message);
+        return;
+      }
+    } else if (SESSION_ID) {
       try {
         await bootSession();
         // US-17: reopening an existing session is reported as a reconnect (not awaited).
@@ -2032,7 +2261,9 @@
     editor.open(currentQuestion, currentState().code);
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel("Write your solution, then press Run tests.");
+    resetResultsPanel(PRACTICE_MODE
+      ? "Write your solution, then press Run code or Submit attempt."
+      : "Write your solution, then press Run tests.");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -2080,7 +2311,7 @@
     const runBtn = $("runCode");
     const runTestsBtn = $("runTests");
     const resetBtn = $("resetCode");
-    const submitBtn = $("submitSolution");
+    const submitBtn = submitButton();
     const submitExamBtn = $("submitExam");
     const resultsTab = $("resultsTab");
     const consoleTab = $("consoleTab");
@@ -2088,7 +2319,9 @@
     if (runBtn) runBtn.addEventListener("click", onRunCode);
     if (runTestsBtn) runTestsBtn.addEventListener("click", onRunTests);
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
-    if (submitBtn) submitBtn.addEventListener("click", onSubmitSolution);
+    if (submitBtn) {
+      submitBtn.addEventListener("click", PRACTICE_MODE ? onSubmitAttempt : onSubmitSolution);
+    }
     if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
 
     if (resultsTab) resultsTab.addEventListener("click", () => activateTab("results"));

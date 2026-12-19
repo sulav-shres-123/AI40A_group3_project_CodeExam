@@ -44,6 +44,8 @@ function showApiError(err) {
 function questionBody(q) {
   return {
     title: q.title,
+    topic: (q.topic || "").trim() || "General",
+    difficulty: q.difficulty || "Medium",
     statement: q.body,
     starter_code: q.starter,
     points: Number(q.points),
@@ -55,6 +57,8 @@ function applyServerQuestion(q, data) {
   q.id = data.id;
   q.server = true;
   q.title = data.title;
+  q.topic = data.topic || "General";
+  q.difficulty = data.difficulty || "Medium";
   q.body = data.statement;
   q.starter = data.starter_code;
   q.points = Number(data.points);
@@ -162,7 +166,7 @@ let nextId = 0;
 
 const blankTest = () => ({ input: "", output: "", hidden: false });
 function newQuestion() {
-  return { id: ++nextId, title: "", topic: "", points: 10, body: "", cpu: 1000, mem: 256, lang: "Python",
+  return { id: ++nextId, title: "", topic: "", difficulty: "Medium", points: 10, body: "", cpu: 1000, mem: 256, lang: "Python",
     starter: LANGS.Python.tpl, tests: [blankTest()], split: false };
 }
 const goodTests = (q) => q.tests.filter((t) => t.input.trim() && t.output.trim());
@@ -291,6 +295,9 @@ function renderEditor() {
       <div>
         <input class="titlein" data-f="title" value="${esc(q.title)}" placeholder="Question title" aria-label="Question title" maxlength="100">
         <input class="topicin" data-f="topic" value="${esc(q.topic)}" placeholder="Topic, e.g. Data Structures &amp; Space-Time Tradeoffs" aria-label="Topic">
+        <select class="topicin" data-f="difficulty" aria-label="Difficulty">
+          ${["Easy", "Medium", "Hard"].map((level) => `<option value="${level}" ${q.difficulty === level ? "selected" : ""}>${level}</option>`).join("")}
+        </select>
       </div>
       <label class="pointsbox">Points: <input type="number" data-f="points" min="1" max="100" value="${q.points}"></label>
     </div>
@@ -465,11 +472,11 @@ function examTable(list) {
       return `<tr data-id="${e.id}">
       <td><strong>${esc(e.title)}</strong></td><td>${esc(classes)}</td>
       <td>${start ? fmt(start) : "Not set"}</td><td>${e.duration_minutes} min</td>
-      <td>${e.question_count} · ${Number(e.total_points) || 0} pts</td>
+      <td>${e.question_count} · ${Number(e.total_points) || 0} marks</td>
       <td><span class="pill ${s}">${s}</span></td>
       <td>${e.status === "archived"
         ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
-        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published"
+        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><a class="btn small" href="/teacher/exams/${Number(e.id)}/results">Results</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published"
             ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" class="btn small" data-act="archive">Archive</button><button type="button" class="btn small danger" data-act="del">Delete</button>`}</td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
@@ -655,7 +662,8 @@ $("showArchived").addEventListener("change", (e) => {
 });
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")) startNewExam(); });
 $("newExamBtn").addEventListener("click", startNewExam);
-$("sideCreate").addEventListener("click", startNewExam);
+const sideCreate = $("sideCreate");
+if (sideCreate) sideCreate.addEventListener("click", startNewExam);
 $("toDash").addEventListener("click", () => {
   if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
   location.hash = "dashboard";
@@ -814,7 +822,8 @@ function route() {
   $("navDashboard").classList.toggle("is-active", onDashboard);
   if (onDashboard) $("navDashboard").setAttribute("aria-current", "page");
   else $("navDashboard").removeAttribute("aria-current");
-  $("sideCreate").classList.toggle("is-active", view === "create" || view === "question");
+  const sideCreate = $("sideCreate");
+  if (sideCreate) sideCreate.classList.toggle("is-active", view === "create" || view === "question");
   if (view === "dashboard") loadExams();
   if (view === "create") {
     renderRows();

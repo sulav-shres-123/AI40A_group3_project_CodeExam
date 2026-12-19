@@ -116,6 +116,19 @@ class Submission(BaseModel):
             (session_id, question_id)))
 
     @classmethod
+    def list_final_for_exam(cls, exam_id):
+        """Every final submission for an exam, oldest id first (latest id wins)."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT s.*
+            FROM submissions s
+            JOIN exam_sessions es ON es.id = s.session_id
+            WHERE es.exam_id = %s AND s.is_final = 1
+            ORDER BY s.id
+            """, (exam_id,))
+        return [cls.from_row(row) for row in rows]
+
+    @classmethod
     def count_submitted_for_exam(cls, exam_id):
         """{session_id: number of distinct questions answered} for an exam (US-27)."""
         rows = cls.db().fetch_all(

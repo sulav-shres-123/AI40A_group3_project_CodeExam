@@ -1,15 +1,54 @@
-"""Login, logout and setting your own password.
+"""Login, logout, setting your own password and changing your profile photo.
 
 There is no public sign-up: only admins create accounts (changed 1 Dec). An account made by an
 admin starts with a temporary password that the user must replace at first login (US-11).
 """
-from flask import redirect, request, session
+import os
+import secrets
+
+from flask import current_app, redirect, render_template, request, session, url_for
 
 from app.controllers.base_controller import BaseController
+from app.models.school_class import SchoolClass
 from app.models.user import User
+from app.services.profile_photo import PhotoError, prepare_profile_photo
 
 GENERIC_LOGIN_ERROR = "Wrong email or password."
 MIN_PASSWORD_LENGTH = 8
+
+
+def _photo_path(filename):
+    return os.path.join(current_app.config["AVATAR_UPLOAD_DIR"], os.path.basename(filename))
+
+
+def _remove_photo_file(filename):
+    if not filename:
+        return
+    try:
+        os.remove(_photo_path(filename))
+    except FileNotFoundError:
+        pass
+
+
+def render_profile_photo_page(user, error=None):
+    """Render the photo page inside the user's dashboard shell so the sidebar stays visible."""
+    role = user.role
+    template = (f"auth/profile_photo_{role}.html"
+                if role in ("student", "teacher", "admin") else "auth/profile_photo.html")
+    dashboards = {
+        "student": "student.dashboard",
+        "teacher": "teacher.dashboard",
+        "admin": "admin.dashboard",
+    }
+    context = {
+        "error": error,
+        "active_page": "profile",
+        "dashboard_url": url_for(dashboards.get(role, "main.home")),
+    }
+    if role == "admin":
+        context["nav"] = {"users": len(User.list_all()),
+                          "classes": len(SchoolClass.list_all())}
+    return render_template(template, **context)
 
 
 class AuthController(BaseController):
@@ -66,4 +105,51 @@ class AuthController(BaseController):
             self.audit("user.password_changed", "user", user.id)
         self.flash_message("Your new password is saved.")
         return self.redirect_to("main.home")
+
+    def profile_photo(self):
+        """Upload or remove the logged-in user's own profile photo."""
+        user = self.current_user
+        if request.method == "GET":
+            return render_profile_photo_page(user)
+
+        if self.form_value("action") == "remove":
+            old_photo = user.profile_photo
+            with self.transaction():
+                user.save(profile_photo=None)
+                self.audit("user.profile_photo_removed", "user", user.id)
+            _remove_photo_file(old_photo)
+            self.flash_message("Your profile photo was removed.")
+            return self.redirect_to("auth.profile_photo")
+
+        upload = request.files.get("photo")
+        if upload is None or not upload.filename:
+            return render_profile_photo_page(
+                user, "Choose a photo to upload first."), 400
+
+        data = upload.read()
+        try:
+            data = prepare_profile_photo(
+                data, max_bytes=current_app.config["MAX_PROFILE_PHOTO_BYTES"])
+        except PhotoError as problem:
+            return render_profile_photo_page(user, str(problem)), 400
+
+        upload_dir = current_app.config["AVATAR_UPLOAD_DIR"]
+        os.makedirs(upload_dir, exist_ok=True)
+        filename = f"user-{user.id}-{secrets.token_hex(8)}.jpg"
+        path = os.path.join(upload_dir, filename)
+        with open(path, "wb") as photo_file:
+            photo_file.write(data)
+
+        old_photo = user.profile_photo
+        try:
+            with self.transaction():
+                user.save(profile_photo=filename)
+                self.audit("user.profile_photo_updated", "user", user.id)
+        except Exception:
+            _remove_photo_file(filename)
+            raise
+        if old_photo and old_photo != filename:
+            _remove_photo_file(old_photo)
+        self.flash_message("Your profile photo is saved.")
+        return self.redirect_to("auth.profile_photo")
 
