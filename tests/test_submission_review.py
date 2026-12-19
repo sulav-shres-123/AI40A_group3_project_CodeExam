@@ -1,10 +1,11 @@
 """Submission review details for teachers: numbered code, test data and history (US-23)."""
 from app.database import get_db
+from app.models.submission import Submission
 from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase as CaseRow
 from app.services import sandbox
 from tests.conftest import TEACHER
-from tests.test_results import create_students, review_url, seed_exam
+from tests.test_results import NOW, create_students, review_url, seed_exam
 
 
 def test_review_shows_numbered_code_and_per_test_details(app, client, login, user_id):
@@ -43,3 +44,29 @@ def test_review_shows_numbered_code_and_per_test_details(app, client, login, use
     css = client.get("/static/css/results.css").get_data(as_text=True)
     assert "counter-increment: code-line" in css
     assert "content: counter(code-line)" in css
+
+
+def test_review_links_earlier_submissions_for_same_question(app, client, login, user_id):
+    teacher = user_id(TEACHER)
+    world = seed_exam(app, teacher, create_students(app, 1), question_count=2)
+    first = world["submissions"][(0, 0)]
+    other_question = world["submissions"][(0, 1)]
+    with app.app_context():
+        second = Submission.create(first.session_id, first.question_id, "print(99)", NOW)
+
+    login(TEACHER)
+    page = client.get(review_url(second.id)).get_data(as_text=True)
+
+    assert "Submissions for this question" in page
+    assert f'href="{review_url(first.id)}"' in page
+    assert f'href="{review_url(second.id)}"' not in page
+    assert f"Submission #{first.id}" in page
+    assert "Current submission" in page
+    assert f'href="{review_url(other_question.id)}"' not in page
+
+    earlier = client.get(review_url(first.id))
+    assert earlier.status_code == 200
+    earlier_page = earlier.get_data(as_text=True)
+    assert "<li><code>print(0)</code></li>" in earlier_page
+    assert f'href="{review_url(second.id)}"' in earlier_page
+    assert "Current submission" in earlier_page
