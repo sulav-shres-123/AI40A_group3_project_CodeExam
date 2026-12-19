@@ -87,14 +87,22 @@ EXTRA_EXAMS = [
             {
                 "title": "Reverse a Singly Linked List",
                 "points": 10,
-                "statement": "Given the head of a singly linked list, reverse it and return it.",
-                "starter_code": "# Q1\nclass Solution:\n    def reverseList(self, head):\n        pass\n",
+                "statement": "Read the values of a linked list, separated by spaces, from "
+                             "standard input. Reverse the list and print its values, "
+                             "separated by spaces.",
+                "starter_code": "values = input().split()\n# Write your code here\n",
+                "tests": [("1 2 3 4 5\n", "5 4 3 2 1\n", False), ("7\n", "7\n", False),
+                          ("10 -3 8\n", "8 -3 10\n", True), ("4 4 2 9\n", "9 2 4 4\n", True)],
             },
             {
                 "title": "Valid Parentheses",
                 "points": 15,
-                "statement": "Return True if the brackets close in the right order.",
-                "starter_code": "# Q2\nclass Solution:\n    def isValid(self, s):\n        pass\n",
+                "statement": "Read one line containing only the brackets ()[]{}. Print True if "
+                             "every bracket closes in the right order, otherwise print False.",
+                "starter_code": "text = input()\n# Write your code here\n",
+                "tests": [("()[]{}\n", "True\n", False), ("(]\n", "False\n", False),
+                          ("{[()]}\n", "True\n", True), ("([)]\n", "False\n", True),
+                          ("((\n", "False\n", True)],
             },
         ],
     },
@@ -198,8 +206,20 @@ def seed_questions(exam, teacher):
     return len(QUESTIONS)
 
 
+def questions_missing_tests(exam, spec):
+    """(question, demo spec) for demo questions an older seed left without any test.
+    Without tests a question can't be submitted or graded."""
+    items = {item["title"]: item for item in spec["questions"] if item.get("tests")}
+    return [(question, items[question.title]) for question in Question.list_for_exam(exam.id)
+            if question.title in items and not TestCase.all_for_question(question.id)]
+
+
 def seed_extra_exam(exam, teacher, spec):
     if Question.list_for_exam(exam.id):
+        for question, item in questions_missing_tests(exam, spec):
+            question.update(statement=item["statement"], starter_code=item["starter_code"])
+            for stdin, expected, is_hidden in item["tests"]:
+                TestCase.create(question.id, stdin, expected, is_hidden=is_hidden)
         return 0
     for position, item in enumerate(spec["questions"], start=1):
         question = Question.create(
@@ -324,7 +344,8 @@ def _demo_data_present():
         if Exam.find_one_where(title=title, teacher_id=teacher.id) is None:
             return False
     for spec in EXTRA_EXAMS:
-        if Exam.find_one_where(title=spec["title"], teacher_id=teacher.id) is None:
+        exam = Exam.find_one_where(title=spec["title"], teacher_id=teacher.id)
+        if exam is None or questions_missing_tests(exam, spec):
             return False
     expected_questions = (len(EXAMS) * len(QUESTIONS)
                           + sum(len(spec["questions"]) for spec in EXTRA_EXAMS))
