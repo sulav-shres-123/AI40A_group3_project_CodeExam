@@ -3,9 +3,11 @@
 Run from the project root, with the venv on:   python -m database.seed_demo
 
 Creates (idempotently, so running it again adds nothing twice):
-  * 6 classes: SE, Ethical and AI, each with Section A and Section B
-  * 30-40 students per class with Nepali names (password: student-pass-123)
-  * 6 exams, one per class, each with 2 questions and visible + hidden tests
+  * 8 classes: SE, Ethical and AI each with Section A and Section B, plus CS200 A
+    and SE301A A (demo classes)
+  * 215 accounts: 1 admin, 1 teacher and 213 students (password: student-pass-123)
+  * 8 exams: 6 section midterms, Demo Midterm (workspace test) and demo1
+  * 15 questions across those exams, including sample and hidden test cases
 
 For your own laptop only. Never run this on the real server.
 """
@@ -49,6 +51,17 @@ CLASSES = [
     ("AI", "A"), ("AI", "B"),
 ]
 
+# Demo classes from older local data; members are linked explicitly below.
+EXTRA_CLASSES = [
+    ("CS200", "A"),
+    ("SE301A", "A"),
+]
+
+EXTRA_STUDENTS = [
+    ("Rohan Sharma", "rohan@student.local"),
+    ("Susmit Pokhrel", "sasmit@gmail.com"),
+]
+
 # exam title, class, status, opens relative to now, closes relative to now
 EXAMS = [
     ("SE Section A Midterm Exam", ("SE", "A"), "published", -1, 5),
@@ -57,6 +70,48 @@ EXAMS = [
     ("Ethical Section B Midterm Exam", ("Ethical", "B"), "published", 1, 6),
     ("AI Section A Midterm Exam", ("AI", "A"), "published", -1, 5),
     ("AI Section B Midterm Exam", ("AI", "B"), "draft", 2, 7),
+]
+
+EXTRA_EXAMS = [
+    {
+        "title": "Demo Midterm (workspace test)",
+        "class": ("CS200", "A"),
+        "status": "published",
+        "duration_minutes": 60,
+        "opens_days": -1,
+        "closes_days": 5,
+        "questions": [
+            {
+                "title": "Reverse a Singly Linked List",
+                "points": 10,
+                "statement": "Given the head of a singly linked list, reverse it and return it.",
+                "starter_code": "# Q1\nclass Solution:\n    def reverseList(self, head):\n        pass\n",
+            },
+            {
+                "title": "Valid Parentheses",
+                "points": 15,
+                "statement": "Return True if the brackets close in the right order.",
+                "starter_code": "# Q2\nclass Solution:\n    def isValid(self, s):\n        pass\n",
+            },
+        ],
+    },
+    {
+        "title": "demo1",
+        "class": ("AI", "A"),
+        "status": "published",
+        "duration_minutes": 5,
+        "opens_days": -1,
+        "closes_days": 1,
+        "questions": [
+            {
+                "title": "loop",
+                "points": 10,
+                "statement": "what is loop",
+                "starter_code": "def solve():\n    # TODO: write your solution\n    pass\n",
+                "tests": [("1", "2", True)],
+            },
+        ],
+    },
 ]
 
 QUESTIONS = [
@@ -140,46 +195,105 @@ def seed_questions(exam, teacher):
     return len(QUESTIONS)
 
 
-app = create_app()
-with app.app_context():
-    ensure_user("Suman Adhikari", "admin@codeexam.local", "admin-pass-123", "admin")
-    teacher = ensure_user("Ramesh Bhattarai", "teacher@codeexam.local",
-                          "teacher-pass-123", "teacher")
+def seed_extra_exam(exam, teacher, spec):
+    if Question.list_for_exam(exam.id):
+        return 0
+    for position, item in enumerate(spec["questions"], start=1):
+        question = Question.create(
+            exam.id, teacher.id, item["title"], item["statement"],
+            starter_code=item["starter_code"], points=item["points"],
+            position=position,
+        )
+        for stdin, expected, is_hidden in item.get("tests", []):
+            TestCase.create(question.id, stdin, expected, is_hidden=is_hidden)
+    return len(spec["questions"])
 
-    all_users = User.list_all()
-    used_emails = {user.email.lower() for user in all_users}
-    used_names = {user.name.lower() for user in all_users}
-    shared_hash = generate_password_hash(STUDENT_PASSWORD)
 
-    classes = {}
-    for name, section in CLASSES:
-        school_class = SchoolClass.find_by_name_section(name, section)
-        if school_class is None:
-            school_class = SchoolClass.create(name, section, teacher.id)
-            print(f"Created class: {name} Section {section}")
-        classes[(name, section)] = school_class
+def seed_demo():
+    app = create_app()
+    with app.app_context():
+        ensure_user("Suman Adhikari", "admin@codeexam.local", "admin-pass-123", "admin")
+        teacher = ensure_user("Ramesh Bhattarai", "teacher@codeexam.local",
+                              "teacher-pass-123", "teacher")
 
-    for (name, section), school_class in classes.items():
-        total, added = seed_students(school_class, teacher, used_emails, used_names, shared_hash)
-        print(f"Class {name} Section {section}: {total} students ({added} added)")
+        all_users = User.list_all()
+        used_emails = {user.email.lower() for user in all_users}
+        used_names = {user.name.lower() for user in all_users}
+        shared_hash = generate_password_hash(STUDENT_PASSWORD)
 
-    now = clock.now()
-    for title, key, status, opens_days, closes_days in EXAMS:
-        exam = Exam.find_one_where(title=title, teacher_id=teacher.id)
-        if exam is None:
-            exam = Exam.create(
-                teacher.id, title, 90, language="python",
-                opens_at=now + timedelta(days=opens_days),
-                closes_at=now + timedelta(days=closes_days),
-                status=status,
-            )
-            print(f"Created exam: {title} ({status})")
-        school_class = classes[key]
-        if school_class.id not in exam.class_ids():
-            exam.set_classes(list(exam.class_ids()) + [school_class.id])
-        questions_added = seed_questions(exam, teacher)
-        if questions_added:
-            print(f"  Added {questions_added} questions to: {title}")
+        extra_students = {}
+        for name, email in EXTRA_STUDENTS:
+            user = User.find_by_email(email)
+            if user is None:
+                user = User.insert(name=name, email=email.strip().lower(),
+                                   password_hash=shared_hash, role="student",
+                                   active=1, must_change_password=1)
+            extra_students[email] = user
+            used_emails.add(email.lower())
+            used_names.add(name.lower())
 
-    print(f"\nDone. Demo students password: {STUDENT_PASSWORD}")
-    print(f"Teacher login: teacher@codeexam.local / teacher-pass-123")
+        classes = {}
+        for name, section in CLASSES + EXTRA_CLASSES:
+            school_class = SchoolClass.find_by_name_section(name, section)
+            if school_class is None:
+                school_class = SchoolClass.create(name, section, teacher.id)
+                print(f"Created class: {name} Section {section}")
+            classes[(name, section)] = school_class
+
+        for (name, section), school_class in classes.items():
+            if (name, section) not in CLASSES:
+                continue
+            total, added = seed_students(school_class, teacher, used_emails, used_names,
+                                         shared_hash)
+            print(f"Class {name} Section {section}: {total} students ({added} added)")
+
+        sita = ensure_user("Sita Sharma", "student@codeexam.local",
+                           STUDENT_PASSWORD, "student")
+        demo_class = classes[("CS200", "A")]
+        for student in (sita, extra_students["rohan@student.local"],
+                        extra_students["sasmit@gmail.com"]):
+            demo_class.add_student(student.id)
+
+        now = clock.now()
+        for title, key, status, opens_days, closes_days in EXAMS:
+            exam = Exam.find_one_where(title=title, teacher_id=teacher.id)
+            if exam is None:
+                exam = Exam.create(
+                    teacher.id, title, 90, language="python",
+                    opens_at=now + timedelta(days=opens_days),
+                    closes_at=now + timedelta(days=closes_days),
+                    status=status,
+                )
+                print(f"Created exam: {title} ({status})")
+            school_class = classes[key]
+            if school_class.id not in exam.class_ids():
+                exam.set_classes(list(exam.class_ids()) + [school_class.id])
+            questions_added = seed_questions(exam, teacher)
+            if questions_added:
+                print(f"  Added {questions_added} questions to: {title}")
+
+        for spec in EXTRA_EXAMS:
+            exam = Exam.find_one_where(title=spec["title"], teacher_id=teacher.id)
+            if exam is None:
+                exam = Exam.create(
+                    teacher.id, spec["title"], spec["duration_minutes"],
+                    language="python",
+                    opens_at=now + timedelta(days=spec["opens_days"]),
+                    closes_at=now + timedelta(days=spec["closes_days"]),
+                    status=spec["status"],
+                )
+                print(f"Created exam: {spec['title']} ({spec['status']})")
+            school_class = classes[spec["class"]]
+            if school_class.id not in exam.class_ids():
+                exam.set_classes(list(exam.class_ids()) + [school_class.id])
+            questions_added = seed_extra_exam(exam, teacher, spec)
+            if questions_added:
+                print(f"  Added {questions_added} questions to: {spec['title']}")
+
+        print(f"\nDone. Demo students password: {STUDENT_PASSWORD}")
+        print("Teacher login: teacher@codeexam.local / teacher-pass-123")
+        print("Admin login: admin@codeexam.local / admin-pass-123")
+
+
+if __name__ == "__main__":
+    seed_demo()
