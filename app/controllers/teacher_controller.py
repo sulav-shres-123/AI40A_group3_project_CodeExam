@@ -223,6 +223,14 @@ class TeacherController(BaseController):
                             if override is not None else "")
         if comment_value is None:
             comment_value = override.comment or "" if override is not None else ""
+        history_submissions = [{
+            "id": item.id,
+            "submitted_at": item.submitted_at,
+            "status": item.status,
+            "auto_score": item.auto_score,
+            "is_final": bool(item.is_final),
+            "is_current": item.id == submission.id,
+        } for item in Submission.list_for_session_question(session.id, submission.question_id)]
         return {
             "exam": exam,
             "session": session,
@@ -231,6 +239,7 @@ class TeacherController(BaseController):
             "submission": submission,
             "override": override,
             "results": _review_results(submission.id),
+            "history_submissions": history_submissions,
             "manual_value": manual_value,
             "comment_value": comment_value,
             "error": error,
