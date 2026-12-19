@@ -45,6 +45,13 @@ WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = APP_ENV != "production"
 
+# Local development bootstrap: on python run.py, add missing schema patches and seed the
+# demo classes/users/exams/questions if they are not already in the local database.
+# Ignored in production and in tests. Set AUTO_SEED_DEMO=false to switch it off.
+AUTO_SEED_DEMO = os.getenv(
+    "AUTO_SEED_DEMO",
+    "true" if APP_ENV != "production" else "false").strip().lower() in ("1", "true", "yes", "on")
+
 # Account emails (US-07 / US-29, added 17 Dec): new accounts get their sign-in details by
 # email, and students/teachers get a notice when an admin adds them to a class.
 # See app/services/mailer.py. With no MAIL_SERVER, development writes each email to
