@@ -14,13 +14,14 @@ MAX_CODE = 20000
 
 class PracticeApiController(BaseController):
     @staticmethod
-    def _summary(question):
+    def _summary(question, completed=False):
         return {
             "id": question.id,
             "title": question.title,
             "topic": question.topic,
             "difficulty": question.difficulty,
             "points": float(question.points),
+            "completed": completed,
         }
 
     def list_questions(self):
@@ -38,8 +39,10 @@ class PracticeApiController(BaseController):
         questions = Question.list_practice(topic=topic or None,
                                            difficulty=difficulty or None,
                                            student_id=student_id)
+        completed_ids = PracticeAttempt.completed_question_ids(student_id)
         return self.ok({
-            "questions": [self._summary(question) for question in questions],
+            "questions": [self._summary(question, question.id in completed_ids)
+                          for question in questions],
             "topics": Question.practice_topics(student_id=student_id),
             "difficulties": list(Question.DIFFICULTIES),
         })

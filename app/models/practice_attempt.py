@@ -68,6 +68,18 @@ class PracticeAttempt(BaseModel):
         return int(row["n"])
 
     @classmethod
+    def completed_question_ids(cls, student_id):
+        """Question ids the student has fully passed at least once."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT DISTINCT question_id
+            FROM practice_attempts
+            WHERE student_id = %s AND status = 'completed'
+              AND tests_total > 0 AND tests_passed = tests_total
+            """, (student_id,))
+        return {row["question_id"] for row in rows}
+
+    @classmethod
     def history_for_student(cls, student_id):
         """The student's attempts, newest first, with the question's bank details."""
         rows = cls.db().fetch_all(

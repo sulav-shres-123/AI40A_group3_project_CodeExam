@@ -61,7 +61,7 @@
 
     {% if is_practice %}
     <div class="ws-top-actions">
-      <a class="btn btn-quiet btn-sm" href="{{ url_for('student.practice_bank') }}">{{ icon("code") }} Practice bank</a>
+      <a class="btn btn-quiet btn-sm ws-back" href="{{ url_for('student.practice_bank') }}">{{ icon("arrow-left") }} Back to practice bank</a>
       <a class="btn btn-quiet btn-sm" href="{{ url_for('student.practice_history') }}">{{ icon("refresh") }} History</a>
       <div class="ws-avatar" title="{{ current_user.name if current_user else 'Student' }}">
         <span>{{ current_user.name[:2]|upper if current_user else "ST" }}</span>

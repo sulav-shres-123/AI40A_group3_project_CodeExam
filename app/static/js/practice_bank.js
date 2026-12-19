@@ -41,21 +41,58 @@
     clearButton.disabled = !hasFilters();
   }
 
-  function renderCard(question) {
-    var card = element("article", "practice-card");
-    card.appendChild(element("h2", null, question.title));
-
-    var meta = element("p", "practice-meta");
-    meta.appendChild(element("span", null, question.topic));
+  function renderRow(question) {
+    var row = element("article", "practice-row");
     var level = question.difficulty.toLowerCase();
-    meta.appendChild(element("span", "practice-pill is-" + level, question.difficulty));
-    card.appendChild(meta);
+    var done = question.completed === true;
+    row.dataset.difficulty = level;
+    if (done) row.classList.add("is-completed");
 
-    card.appendChild(element("p", "practice-points", question.points + " points"));
-    var link = element("a", "btn btn-primary", "Practice");
+    var main = element("div", "practice-row-main");
+    main.appendChild(element("h3", null, question.title));
+    var meta = element("p", "practice-meta");
+    meta.appendChild(element("span", "practice-pill is-" + level, question.difficulty));
+    meta.appendChild(element("span", "practice-points", question.points + " points"));
+    if (done) meta.appendChild(element("span", "practice-done", "✓ Completed"));
+    main.appendChild(meta);
+    row.appendChild(main);
+
+    var link = element("a", "btn " + (done ? "btn-secondary" : "btn-primary"),
+      done ? "Practice again" : "Practice");
     link.href = "/practice/" + question.id;
-    card.appendChild(link);
-    return card;
+    row.appendChild(link);
+    return row;
+  }
+
+  function renderChapters(questions) {
+    var chapters = [];
+    var byTopic = {};
+    questions.forEach(function (question) {
+      var topic = question.topic || "General";
+      if (!byTopic[topic]) {
+        byTopic[topic] = { title: topic, questions: [] };
+        chapters.push(byTopic[topic]);
+      }
+      byTopic[topic].questions.push(question);
+    });
+
+    var fragment = document.createDocumentFragment();
+    chapters.forEach(function (chapter) {
+      var section = element("section", "practice-chapter");
+      var head = element("div", "practice-chapter-head");
+      head.appendChild(element("h2", null, chapter.title));
+      head.appendChild(element("span", "practice-chapter-count",
+        chapter.questions.length + (chapter.questions.length === 1 ? " question" : " questions")));
+      section.appendChild(head);
+
+      var rows = element("div", "practice-chapter-list");
+      chapter.questions.forEach(function (question) {
+        rows.appendChild(renderRow(question));
+      });
+      section.appendChild(rows);
+      fragment.appendChild(section);
+    });
+    list.appendChild(fragment);
   }
 
   function render(questions) {
@@ -68,11 +105,7 @@
       return;
     }
     empty.hidden = true;
-    var fragment = document.createDocumentFragment();
-    questions.forEach(function (question) {
-      fragment.appendChild(renderCard(question));
-    });
-    list.appendChild(fragment);
+    renderChapters(questions);
   }
 
   function queryString() {
@@ -105,7 +138,7 @@
     }).then(function (body) {
       if (!body) return;
       loading.hidden = true;
-      setOptions(topicSelect, body.topics || [], "All topics");
+      setOptions(topicSelect, body.topics || [], "All chapters");
       setOptions(difficultySelect, body.difficulties || DIFFICULTIES, "All difficulties");
       syncClearButton();
       render(body.questions || []);
