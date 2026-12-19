@@ -70,3 +70,38 @@ def test_review_links_earlier_submissions_for_same_question(app, client, login, 
     assert "<li><code>print(0)</code></li>" in earlier_page
     assert f'href="{review_url(second.id)}"' in earlier_page
     assert "Current submission" in earlier_page
+
+
+def test_review_escapes_code_and_outputs_and_handles_deleted_test(app, client, login, user_id):
+    teacher = user_id(TEACHER)
+    world = seed_exam(app, teacher, create_students(app, 1), with_test_result=True)
+    submission = world["submissions"][(0, 0)]
+    code = '<script>alert("x")</script>\nprint(2)'
+    with app.app_context():
+        submission.save(code=code)
+        result = SubmissionResult.for_submission(submission.id)[0]
+        test_case = CaseRow.find_by_id(result.test_case_id)
+        with get_db().transaction():
+            get_db().execute(
+                """UPDATE submission_results
+                   SET stdout = %s, stderr = %s, status = %s
+                   WHERE id = %s""",
+                ("<img src=x onerror=alert(1)>", "<b>boom</b>",
+                 sandbox.RUNTIME_ERROR, result.id))
+        CaseRow.delete(test_case.id)
+
+    login(TEACHER)
+    response = client.get(review_url(submission.id))
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+
+    assert "&lt;script&gt;alert(" in page
+    assert '<script>alert("x")</script>' not in page
+    assert "&lt;img src=x onerror=alert(1)&gt;" in page
+    assert "<img src=x onerror=alert(1)>" not in page
+    assert "&lt;b&gt;boom&lt;/b&gt;" in page
+    assert "<b>boom</b>" not in page
+    assert "The test case for this result is no longer available." in page
+    assert "Unavailable" in page
+    assert "<li><code>print(2)</code></li>" in page
+    assert sandbox.RUNTIME_ERROR in page
