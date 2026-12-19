@@ -117,6 +117,26 @@ def _ensure_columns(db, changes):
         _ensure_column(db, table, column, definition, changes)
 
 
+def _column_default(db, table, column):
+    row = db.fetch_one(
+        "SELECT COLUMN_DEFAULT AS default_value "
+        "FROM information_schema.columns WHERE table_schema = DATABASE() "
+        "AND table_name = %s AND column_name = %s",
+        (table, column))
+    return row["default_value"] if row else None
+
+
+def _ensure_submission_defaults(db, changes):
+    defaults = [
+        ("is_final", "TINYINT(1) NOT NULL DEFAULT 1"),
+        ("status", "VARCHAR(20) NOT NULL DEFAULT 'queued'"),
+    ]
+    for column, definition in defaults:
+        if _column_default(db, "submissions", column) is None:
+            db.execute(f"ALTER TABLE submissions MODIFY `{column}` {definition}")
+            changes.append(f"submissions.{column} default")
+
+
 def _ensure_submission_types(db, changes):
     code = _column_info(db, "submissions", "code")
     if code is not None and str(code["data_type"]).lower() != "mediumtext":
@@ -169,6 +189,7 @@ def ensure_local_schema():
     changes = []
     _ensure_tables(db, changes)
     _ensure_columns(db, changes)
+    _ensure_submission_defaults(db, changes)
     _ensure_submission_types(db, changes)
     _ensure_submissions_status_check(db, changes)
     _ensure_question_difficulty_check(db, changes)
