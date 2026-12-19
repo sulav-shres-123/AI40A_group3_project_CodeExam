@@ -275,6 +275,96 @@
   font-size: 1.05rem;
 }
 
+.review-history {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.review-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+}
+
+.review-history-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.review-history-head .muted {
+  margin: 0;
+  font-size: .85rem;
+}
+
+.history-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) minmax(90px, .7fr) 60px;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: .88rem;
+}
+
+.history-item.is-current {
+  border-color: #b9d4f5;
+  background: #f3f8ff;
+}
+
+.history-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.history-link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.history-link:hover { text-decoration: underline; }
+
+.history-current { font-weight: 700; }
+
+.history-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e3eefc;
+  color: #164a96;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+
+.history-meta {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.history-score {
+  font-weight: 700;
+  text-align: right;
+}
+
 .code-lines {
   margin: 0;
   padding: 12px 12px 12px 0;
