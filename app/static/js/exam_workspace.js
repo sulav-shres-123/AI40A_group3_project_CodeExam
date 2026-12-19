@@ -45,7 +45,7 @@
   let liveRun = null;     // the live run in progress: { number, block, pendingInput }
 
   // US-13: the sidebar is demo data here and is replaced by the session API
-  // (/api/sessions/<id>/questions) when the page is opened for a real session.
+  // (/api/sessions/<id>/resume) when the page is opened for a real session.
   let QUESTIONS = [
     {
       number: 1,
@@ -834,11 +834,9 @@
   }
 
   async function loadSessionQuestions(sessionId) {
-    const base = "/api/sessions/" + sessionId + "/questions";
-    const list = await getJson(base);
-    const details = await Promise.all(
-      list.map((item) => getJson(base + "/" + item.id)));
-    return list.map((summary, index) => sessionQuestionFromApi(summary, details[index]));
+    // US-17: one call restores the whole workspace: every question with its saved code.
+    const data = await getJson("/api/sessions/" + sessionId + "/resume");
+    return (data.questions || []).map((item) => sessionQuestionFromApi(item, item));
   }
 
   async function bootSession() {

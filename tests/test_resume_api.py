@@ -4,6 +4,7 @@ reopen an interrupted session: the unchanged clock and every question with its s
 Hidden tests never appear here; only the visible sample tests do.
 """
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -199,3 +200,36 @@ def test_teachers_and_admins_cannot_resume(client, login, world, person, monkeyp
 def test_a_visitor_is_401(client, world, monkeypatch):
     set_now(monkeypatch, NOW)
     assert client.get(f"/api/sessions/{world['session']}/resume").status_code == 401
+
+
+# ---------- workspace page (US-17 6/7): restored code + resumed notice ----------
+
+JS_FILE = Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "exam_workspace.js"
+
+
+def test_workspace_page_for_an_active_session_shows_the_resumed_notice(
+        app, client, login, world, monkeypatch):
+    set_now(monkeypatch, NOW)
+    login(STUDENT)
+    response = client.get(f"/student/sessions/{world['session']}/workspace")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert 'id="resumeNotice"' in html
+    assert "Session resumed" in html
+    assert 'data-resumed="1"' in html
+
+
+def test_placeholder_workspace_has_no_resumed_notice(client, login):
+    login(STUDENT)
+    response = client.get("/student/exam-workspace")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "Session resumed" not in html
+    assert "resumeNotice" not in html
+    assert "data-resumed" not in html
+
+
+def test_workspace_js_loads_the_whole_session_from_resume():
+    source = JS_FILE.read_text(encoding="utf-8")
+    assert '"/resume"' in source
+    assert '"/questions"' not in source

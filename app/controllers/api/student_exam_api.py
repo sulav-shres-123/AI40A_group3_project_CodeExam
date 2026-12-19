@@ -58,6 +58,8 @@ def _resume_question(session, number, question):
     body = question.to_student_dict()
     body["number"] = number
     body["status"] = question_status(session, question)
+    body["cpu_limit"] = float(question.cpu_limit)
+    body["memory_limit"] = question.memory_limit
 
     submission = Submission.find_final_for(session.id, question.id)
     if submission is not None:
