@@ -108,7 +108,8 @@ class StudentController(BaseController):
 
         session = ExamSession.find_active_for_student(self.current_user.id, clock.now())
         if session is None:
-            return self._workspace_page(session_id=None, seconds_left=None, exam_title="")
+            return self._workspace_page(session_id=None, seconds_left=None, exam_title="",
+                                        resumed=False)
         return self.exam_workspace_session(session.id)
 
     def _workspace_page(self, **context):
@@ -145,6 +146,7 @@ class StudentController(BaseController):
             session_id=session.id,
             seconds_left=seconds_left(session, clock.now()),
             exam_title=exam.title if exam else "Exam",
+            resumed=True,
         )
 
     def exam_instructions(self, exam_id):

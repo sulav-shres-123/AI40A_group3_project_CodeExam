@@ -48,7 +48,7 @@
   let liveRun = null;     // the live run in progress: { number, block, pendingInput }
 
   // US-13: the sidebar is demo data here and is replaced by the session API
-  // (/api/sessions/<id>/questions) when the page is opened for a real session.
+  // (/api/sessions/<id>/resume) when the page is opened for a real session.
   let QUESTIONS = [
     {
       number: 1,
@@ -509,11 +509,15 @@
     return $(PRACTICE_MODE ? "submitAttemptLabel" : "submitSolutionLabel");
   }
 
-  // US-27: report monitored signals to the teacher's live monitor. Fire-and-forget so a
-  // failed event POST never interrupts the editor or autosave.
+  // US-27/US-17: report monitored signals to the teacher's live monitor. Fire-and-forget:
+  // a failed POST is queued and retried when the browser comes back online, and it never
+  // interrupts the editor or autosave.
+  const pendingEvents = [];
+
   function recordIntegrityEvent(eventType, detail) {
-    if (!SESSION_ID) return;
-    fetch("/api/sessions/" + SESSION_ID + "/events", {
+    if (!SESSION_ID) return Promise.resolve();
+    const event = { event_type: eventType, detail: detail || null };
+    return fetch("/api/sessions/" + SESSION_ID + "/events", {
       method: "POST",
       credentials: "same-origin",
       keepalive: true,
@@ -522,8 +526,12 @@
         "Content-Type": "application/json",
         "X-CSRFToken": csrfToken()
       },
-      body: JSON.stringify({ event_type: eventType, detail: detail || null })
-    }).catch(() => {});
+      body: JSON.stringify(event)
+    }).then((response) => {
+      if (!response.ok) throw new Error("Integrity event not stored.");
+    }).catch(() => {
+      pendingEvents.push(event);
+    });
   }
 
   function startIntegrityMonitor() {
@@ -915,11 +923,9 @@
   }
 
   async function loadSessionQuestions(sessionId) {
-    const base = "/api/sessions/" + sessionId + "/questions";
-    const list = await getJson(base);
-    const details = await Promise.all(
-      list.map((item) => getJson(base + "/" + item.id)));
-    return list.map((summary, index) => sessionQuestionFromApi(summary, details[index]));
+    // US-17: one call restores the whole workspace: every question with its saved code.
+    const data = await getJson("/api/sessions/" + sessionId + "/resume");
+    return (data.questions || []).map((item) => sessionQuestionFromApi(item, item));
   }
 
   // US-30: one practice-bank question, loaded through the practice API only.
@@ -2327,6 +2333,8 @@
     } else if (SESSION_ID) {
       try {
         await bootSession();
+        // US-17: reopening an existing session is reported as a reconnect (not awaited).
+        recordIntegrityEvent("reconnect");
       } catch (err) {
         showToast(err.message, "error");
       }
@@ -2449,6 +2457,15 @@
         event.preventDefault();
         onRunTests();
       }
+    });
+
+    // US-17: when the connection returns, report the reconnect and retry any signals that
+    // could not be stored while it was down.
+    window.addEventListener("online", () => {
+      if (!SESSION_ID) return;
+      recordIntegrityEvent("reconnect");
+      const queued = pendingEvents.splice(0);
+      queued.forEach((event) => recordIntegrityEvent(event.event_type, event.detail));
     });
 
     // US-16: a crash or reload should not lose the last few keystrokes.

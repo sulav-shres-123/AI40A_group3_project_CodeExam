@@ -11,7 +11,7 @@
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>Student</th><th>Exam</th><th>Question</th><th>Submitted</th><th>Status</th><th>Score</th></tr>
+      <tr><th>Student</th><th>Exam</th><th>Question</th><th>Submitted</th><th>Status</th><th>Score</th><th>Review</th></tr>
     </thead>
     <tbody>
       {% for item in submissions %}
@@ -22,6 +22,7 @@
         <td>{{ item.submitted_at }}</td>
         <td><span class="pill">{{ item.status_label }}</span></td>
         <td>{{ item.score_text }}{% if item.overridden %} <span class="pill">Overridden</span>{% endif %}</td>
+        <td><a class="btn small" href="{{ url_for('teacher.submission_review', submission_id=item.id) }}">Review &amp; override</a></td>
       </tr>
       {% endfor %}
     </tbody>

@@ -43,7 +43,9 @@
      data-exam-title="{{ exam_title or '' }}"
      data-pyodide-url="{{ config.PYODIDE_INDEX_URL }}"
      data-python-worker="{{ url_for('static', filename='js/python_worker.js') }}"
-     data-run-time-limit="{{ config.JUDGE0_CPU_TIME_LIMIT }}">
+     data-run-time-limit="{{ config.JUDGE0_CPU_TIME_LIMIT }}"{% if resumed %} data-resumed="1"{% endif %}>
+
+  {% if resumed %}<div class="resume-notice" id="resumeNotice" role="status">Session resumed. Your saved code was restored and the timer kept running.</div>{% endif %}
 
   <header class="ws-topbar">
     <div class="ws-brand">

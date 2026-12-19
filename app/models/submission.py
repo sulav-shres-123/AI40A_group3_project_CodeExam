@@ -54,6 +54,15 @@ class Submission(BaseModel):
         return [cls.from_row(row) for row in rows]
 
     @classmethod
+    def list_for_session_question(cls, session_id, question_id):
+        """All submissions by one student for one question, newest first (US-23)."""
+        rows = cls.db().fetch_all(
+            """SELECT * FROM submissions
+               WHERE session_id = %s AND question_id = %s
+               ORDER BY id DESC""", (session_id, question_id))
+        return [cls.from_row(row) for row in rows]
+
+    @classmethod
     def find_final_for(cls, session_id, question_id):
         """The answer that counts: the latest final submission for this question."""
         return cls.from_row(cls.db().fetch_one(
