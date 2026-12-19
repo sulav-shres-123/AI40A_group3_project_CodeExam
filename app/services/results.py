@@ -5,6 +5,18 @@ from app.models.question import Question
 from app.models.submission import Submission
 
 
+def score_text(status, auto_score, manual_score, points):
+    """The score shown in a list: the teacher's override first (US-24), then the automatic
+    score once it is graded. An ungraded answer has no score yet, which is not a zero."""
+    if manual_score is not None:
+        score = manual_score
+    elif status == "graded" and auto_score is not None:
+        score = auto_score
+    else:
+        return "—"
+    return f"{float(score):g} / {float(points or 0):g}"
+
+
 def build_results(exam):
     """One row per assigned student, one cell per question, plus the effective total.
 
