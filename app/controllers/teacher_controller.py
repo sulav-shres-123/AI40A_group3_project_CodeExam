@@ -18,7 +18,7 @@ from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase
 from app.models.user import User
 from app.services import clock
-from app.services.results import build_results
+from app.services.results import build_results, score_text
 
 MAX_COMMENT = 2000
 SCORE_STEP = Decimal("0.01")
@@ -278,12 +278,13 @@ class TeacherController(BaseController):
         rows = get_db().fetch_all(
             """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
                       s.tests_total, q.title AS question_title, q.points,
-                      e.title AS exam_title, u.name AS student_name
+                      e.title AS exam_title, u.name AS student_name, o.manual_score
                FROM submissions s
                JOIN exam_sessions es ON es.id = s.session_id
                JOIN users u ON u.id = es.student_id
                JOIN questions q ON q.id = s.question_id
                JOIN exams e ON e.id = q.exam_id
+               LEFT JOIN grade_overrides o ON o.submission_id = s.id
                WHERE e.teacher_id = %s AND s.is_final = 1
                ORDER BY s.submitted_at DESC, s.id DESC""",
             (self.current_user.id,))
@@ -291,10 +292,6 @@ class TeacherController(BaseController):
                          "graded": "Graded", "error": "Grading failed"}
         submissions = []
         for row in rows:
-            points = float(row["points"] or 0)
-            score_text = "—"
-            if row["status"] == "graded" and row["auto_score"] is not None:
-                score_text = f"{float(row['auto_score']):g} / {points:g}"
             submissions.append({
                 "id": row["id"],
                 "student": row["student_name"],
@@ -304,7 +301,9 @@ class TeacherController(BaseController):
                                  if hasattr(row["submitted_at"], "strftime")
                                  else str(row["submitted_at"] or "")),
                 "status_label": status_labels.get(row["status"], row["status"]),
-                "score_text": score_text,
+                "score_text": score_text(row["status"], row["auto_score"],
+                                         row["manual_score"], row["points"]),
+                "overridden": row["manual_score"] is not None,
             })
         return self.render("teacher/grading.html", active_page="grading",
                            submissions=submissions)
