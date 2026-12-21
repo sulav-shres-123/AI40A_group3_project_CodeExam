@@ -909,6 +909,8 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 .ws-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ws-modal-head h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+.ws-modal-text { margin: 0 0 16px; font-size: 13px; color: #3b475c; white-space: pre-line; }
+.ws-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .shortcut-list { margin: 0; display: grid; gap: 8px; }
 .shortcut-list > div {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

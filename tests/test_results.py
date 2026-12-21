@@ -15,6 +15,7 @@ from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase as CaseRow
 from app.models.user import User
 from app.services import sandbox
+from app.services.results import score_text
 from tests.conftest import ADMIN, STUDENT, TEACHER
 
 NOW = datetime(2026, 12, 17, 10, 30)
@@ -359,3 +360,28 @@ def test_teacher_dashboard_links_to_results(client, login):
     js = client.get("/static/js/teacher_dashboard.js").get_data(as_text=True)
     assert "/results" in js
     assert "/teacher/exams/" in js
+
+
+# ---------- the score lists show the override too ----------
+
+def test_score_lists_show_the_override_and_not_the_automatic_score(app, client, login, user_id):
+    world = seed_exam(app, user_id(TEACHER), [user_id(STUDENT)], question_count=2,
+                      overrides={(0, 0): Decimal("9.00")})
+    assert world["submissions"]
+
+    for person, url, label in ((TEACHER, "/teacher/grading", "Overridden"),
+                               (STUDENT, "/student/submissions", "set by your teacher")):
+        login(person)
+        page = client.get(url).get_data(as_text=True)
+        assert "9 / 10" in page                 # Question 1: overridden
+        assert page.count("5 / 10") == 1        # Question 2: still the automatic score
+        assert page.count(label) == 1
+        assert "Rechecked by teacher" not in page
+
+
+def test_score_text_never_turns_an_ungraded_answer_into_zero():
+    assert score_text("error", None, None, 10) == "—"
+    assert score_text("queued", None, None, 10) == "—"
+    assert score_text("graded", Decimal("0"), None, 10) == "0 / 10"
+    assert score_text("error", None, Decimal("7.5"), 10) == "7.5 / 10"
+    assert score_text("graded", Decimal("5"), Decimal("0"), 10) == "0 / 10"
