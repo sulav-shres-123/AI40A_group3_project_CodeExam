@@ -18,6 +18,10 @@ class QuestionApiRoutes(BaseRoutes):
                  roles=TEACHERS, methods=["GET"])
         self.add("/teacher/practice/questions", "create_practice", c.create_practice,
                  roles=TEACHERS, methods=["POST"])
+        self.add("/teacher/practice/sets", "list_practice_sets", c.list_practice_sets,
+                 roles=TEACHERS, methods=["GET"])
+        self.add("/teacher/practice/sets", "create_practice_set", c.create_practice_set,
+                 roles=TEACHERS, methods=["POST"])
         self.add("/questions/<int:question_id>", "update_question", c.update, roles=TEACHERS,
                  methods=["PATCH", "PUT"])
         self.add("/questions/<int:question_id>", "delete_question", c.delete, roles=TEACHERS,

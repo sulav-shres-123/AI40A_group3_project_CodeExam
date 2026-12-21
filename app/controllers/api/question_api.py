@@ -9,7 +9,9 @@ grading fields lock (409); the text stays editable. Deleting renumbers the rest.
 """
 from app.controllers.api.exam_content_controller import FIELD_LOCKED_MESSAGE, ExamContentController
 from app.controllers.api.helpers import parse_number
+from app.models.practice_set import PracticeSet
 from app.models.question import Question
+from app.models.school_class import SchoolClass
 from app.models.test_case import TestCase
 
 MAX_TITLE = 255
@@ -210,6 +212,83 @@ class QuestionApiController(ExamContentController):
         created = question.to_dict()
         created["tests"] = [test.to_dict() for test in saved_tests]
         return self.created(created)
+
+    @staticmethod
+    def _set_body(practice_set):
+        body = practice_set.to_dict()
+        questions = practice_set.questions()
+        body["question_ids"] = [question.id for question in questions]
+        body["question_count"] = len(questions)
+        body["questions"] = [
+            {"id": question.id, "title": question.title, "topic": question.topic,
+             "difficulty": question.difficulty}
+            for question in questions
+        ]
+        return body
+
+    def list_practice_sets(self):
+        """Teacher authoring: the current teacher's practice sets with ordered questions."""
+        items = []
+        for practice_set in PracticeSet.list_for_teacher(self.current_user.id):
+            body = self._set_body(practice_set)
+            school_class = (SchoolClass.find_by_id(practice_set.class_id)
+                            if practice_set.class_id is not None else None)
+            body["class_name"] = (f"{school_class.name} - {school_class.section}"
+                                  if school_class else None)
+            items.append(body)
+        return self.ok({"sets": items})
+
+    def create_practice_set(self):
+        """Teacher authoring: create an ordered bundle of practice questions."""
+        data, failure = self.json_body(allow_empty=True)
+        if failure:
+            return failure
+
+        errors = {}
+        title = data.get("title")
+        if not isinstance(title, str) or not title.strip():
+            errors["title"] = "A title is required."
+        elif len(title.strip()) > MAX_TITLE:
+            errors["title"] = f"The title must be {MAX_TITLE} characters or fewer."
+
+        class_id = data.get("class_id")
+        if class_id in (None, ""):
+            class_id = None
+        elif isinstance(class_id, bool) or not isinstance(class_id, int):
+            errors["class_id"] = "Choose one of your classes."
+        else:
+            school_class = SchoolClass.find_by_id(class_id)
+            if school_class is None or not school_class.is_owned_by(self.current_user):
+                errors["class_id"] = "Choose one of your classes."
+
+        raw_ids = data.get("question_ids")
+        question_ids = []
+        if not isinstance(raw_ids, list) or not raw_ids:
+            errors["question_ids"] = "Add at least one question."
+        else:
+            for value in raw_ids:
+                if isinstance(value, bool) or not isinstance(value, int):
+                    errors["question_ids"] = "Question ids must be numbers."
+                    break
+                question = Question.find_by_id(value)
+                if question is None:
+                    errors["question_ids"] = "One of the chosen questions does not exist."
+                    break
+                if question.exam_id is not None:
+                    errors["question_ids"] = "Only practice-bank questions can be added to a set."
+                    break
+                if value not in question_ids:
+                    question_ids.append(value)
+
+        if errors:
+            return self.invalid(errors)
+
+        with self.transaction():
+            practice_set = PracticeSet.create(self.current_user.id, title.strip(), class_id)
+            practice_set.set_questions(question_ids)
+        body = practice_set.to_dict()
+        body["question_ids"] = practice_set.question_ids()
+        return self.created(body)
 
     def update(self, question_id):
         question, failure = self.owned_question(question_id)

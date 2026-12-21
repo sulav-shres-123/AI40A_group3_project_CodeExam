@@ -29,6 +29,7 @@
 .history-pill.is-passed { background: #ecfdf3; color: #067647; }
 .history-pill.is-failed { background: #fef3f2; color: #b42318; }
 .history-pill.is-error { background: #fffaeb; color: #b54708; }
+.history-pill.is-late { background: #fffaeb; color: #b54708; }
 .history-pill.is-easy { background: #ecfdf3; color: #067647; }
 .history-pill.is-medium { background: #fffaeb; color: #b54708; }
 .history-pill.is-hard { background: #fef3f2; color: #b42318; }

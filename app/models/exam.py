@@ -127,6 +127,27 @@ class Exam(BaseModel):
             ORDER BY e.opens_at IS NULL, e.opens_at, e.id
             """, (student_id,)))
 
+    @classmethod
+    def classes_for_student(cls, student_id):
+        """{exam_id: [{id, name, section}]} for published exams assigned to the student's classes."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT DISTINCT ec.exam_id, c.id, c.name, c.section
+            FROM exam_classes ec
+            JOIN classes c ON c.id = ec.class_id
+            JOIN class_students cs ON cs.class_id = ec.class_id
+            WHERE cs.student_id = %s
+            ORDER BY c.name, c.section, c.id
+            """, (student_id,))
+        by_exam = {}
+        for row in rows:
+            by_exam.setdefault(row["exam_id"], []).append({
+                "id": row["id"],
+                "name": row["name"],
+                "section": row["section"],
+            })
+        return by_exam
+
     def question_summary(self):
         """(question_count, total_points) only: no statements or code, safe for students."""
         row = self.db().fetch_one(

@@ -83,6 +83,21 @@ class Question(BaseModel):
         return cls.from_rows(rows)
 
     @classmethod
+    def list_discussion_tags(cls, class_id):
+        """Questions a class board may tag: practice questions plus closed/archived
+        exam questions assigned to this class (US-34)."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT id, title FROM questions
+            WHERE exam_id IS NULL OR exam_id IN (
+                SELECT e.id FROM exams e
+                JOIN exam_classes ec ON ec.exam_id = e.id
+                WHERE ec.class_id = %s AND e.status IN ('closed', 'archived'))
+            ORDER BY title, id
+            """, (class_id,))
+        return [{"id": row["id"], "title": row["title"]} for row in rows]
+
+    @classmethod
     def find_practice_for_student(cls, question_id, student_id):
         """One accessible practice-bank question for a student, or None."""
         scope, scope_params = cls._practice_scope(student_id)

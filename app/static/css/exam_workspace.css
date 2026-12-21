@@ -64,6 +64,18 @@ button { cursor: pointer; }
 
 .workspace { height: 100vh; display: flex; flex-direction: column; background: var(--surface); }
 
+/* US-17: shown when an interrupted exam is reopened with its saved code. */
+.resume-notice {
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--blue-line);
+  border-radius: var(--radius);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 /* ---------- Top bar ---------- */
 .ws-topbar {
   height: var(--topbar);
@@ -786,6 +798,12 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
   display: inline-flex; align-items: center; gap: 5px; padding-left: 28px;
   font: 500 9.5px var(--mono); color: #8a94a6;
 }
+.question-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-left: 28px; }
+.question-meta .question-status { padding-left: 0; }
+.question-topic {
+  font: 600 9.5px var(--mono); color: var(--blue);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .question-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .question-status.status-in-progress { color: #1d4ed8; }
 .question-status.status-submitted { color: var(--green); }
@@ -891,6 +909,8 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 .ws-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ws-modal-head h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+.ws-modal-text { margin: 0 0 16px; font-size: 13px; color: #3b475c; white-space: pre-line; }
+.ws-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .shortcut-list { margin: 0; display: grid; gap: 8px; }
 .shortcut-list > div {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -910,6 +930,7 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
 }
 .toast.is-error { background: var(--red); }
 .toast.is-success { background: var(--green); }
+.toast.is-warning { background: var(--amber); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1240px) {

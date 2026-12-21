@@ -43,6 +43,28 @@ class StudentController(BaseController):
         return self._workspace_page(workspace_mode="practice", question_id=question.id,
                                     session_id=None, seconds_left=None, exam_title="")
 
+    def practice_set(self, set_id):
+        """Open a teacher-authored practice set in the full multi-question workspace."""
+        from flask import abort
+
+        from app.models.practice_set import PracticeSet
+
+        practice_set = PracticeSet.find_by_id(set_id)
+        if practice_set is None:
+            abort(404)
+        if not practice_set.is_available_to_student(self.current_user.id):
+            abort(403)
+        question_ids = practice_set.question_ids()
+        return self._workspace_page(
+            workspace_mode="practice_set",
+            practice_set_id=practice_set.id,
+            practice_set_title=practice_set.title,
+            question_id=question_ids[0] if question_ids else None,
+            session_id=None,
+            seconds_left=None,
+            exam_title=practice_set.title,
+        )
+
     def classes(self):
         """My Classes: the classes the student is enrolled in, with each teacher."""
         from app.models.school_class import SchoolClass
@@ -51,25 +73,90 @@ class StudentController(BaseController):
                            classes=SchoolClass.list_for_student(self.current_user.id))
 
     def practice(self):
-        """Practice & Homework. The practice/homework bank is not built yet, so the page
-        explains that nothing is assigned."""
-        return self.render("student/practice.html", active_page="practice")
+        """Practice & Homework: assigned homework sets, practice sets and bank links."""
+        from app.models.homework_assignment import HomeworkAssignment
+        from app.models.practice_set import PracticeSet
+        from app.services import clock
+
+        now = clock.now()
+        homework = []
+        for item in HomeworkAssignment.list_for_student(self.current_user.id):
+            due = item.due_at
+            homework.append({
+                "id": item.id,
+                "title": item.title,
+                "due_at": due,
+                "due_text": due.strftime("%Y-%m-%d %H:%M UTC") if due else "No due date",
+                "is_late": item.is_late(now),
+                "question_count": len(item.question_ids()),
+            })
+        practice_sets = []
+        for item in PracticeSet.list_for_student(self.current_user.id):
+            practice_sets.append({
+                "id": item.id,
+                "title": item.title,
+                "question_count": len(item.question_ids()),
+            })
+        return self.render("student/practice.html", active_page="practice",
+                           homework=homework, practice_sets=practice_sets)
+
+    def homework(self, homework_id):
+        """US-32: open one homework set in the untimed practice workspace."""
+        from flask import abort
+
+        from app.models.homework_assignment import HomeworkAssignment
+        from app.services import clock
+
+        homework = HomeworkAssignment.find_by_id(homework_id)
+        if homework is None:
+            abort(404)
+        if not homework.is_assigned_to_student(self.current_user.id):
+            abort(403)
+
+        question_ids = homework.question_ids()
+        now = clock.now()
+        return self._workspace_page(
+            workspace_mode="homework",
+            homework_id=homework.id,
+            homework_title=homework.title,
+            homework_due_at=homework.due_at,
+            homework_due_iso=HomeworkAssignment.iso(homework.due_at),
+            homework_due_text=(homework.due_at.strftime("%Y-%m-%d %H:%M UTC")
+                               if homework.due_at else "No due date"),
+            homework_is_late=homework.is_late(now),
+            question_id=question_ids[0] if question_ids else None,
+            session_id=None,
+            seconds_left=None,
+            exam_title=homework.title,
+        )
 
     def discussion(self):
-        """Discussion boards for the student's classes (not built yet)."""
-        return self.render("student/discussion.html", active_page="discussion")
+        """Class discussion boards for the student's classes (US-34)."""
+        from app.models.exam_session import ExamSession
+        from app.models.school_class import SchoolClass
+        from app.services import clock
+
+        classes = [{"id": school_class.id, "name": school_class.name,
+                    "section": school_class.section}
+                   for school_class in SchoolClass.list_for_student(self.current_user.id)]
+        exam_blocked = bool(ExamSession.active_for_student(self.current_user.id, clock.now()))
+        return self.render("student/discussion.html", active_page="discussion",
+                           discussion_classes=classes, exam_blocked=exam_blocked)
 
     def submissions(self):
         """Submissions & Feedback: the student's final exam submissions and their results."""
         from app.database import get_db
+        from app.services.results import score_text
 
         rows = get_db().fetch_all(
             """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
-                      s.tests_total, q.title AS question_title, q.points, e.title AS exam_title
+                      s.tests_total, q.title AS question_title, q.points, e.title AS exam_title,
+                      o.manual_score
                FROM submissions s
                JOIN exam_sessions es ON es.id = s.session_id
                JOIN questions q ON q.id = s.question_id
                JOIN exams e ON e.id = q.exam_id
+               LEFT JOIN grade_overrides o ON o.submission_id = s.id
                WHERE es.student_id = %s AND s.is_final = 1
                ORDER BY s.submitted_at DESC, s.id DESC""",
             (self.current_user.id,))
@@ -77,10 +164,6 @@ class StudentController(BaseController):
                          "graded": "Graded", "error": "Grading failed"}
         submissions = []
         for row in rows:
-            points = float(row["points"] or 0)
-            score_text = "—"
-            if row["status"] == "graded" and row["auto_score"] is not None:
-                score_text = f"{float(row['auto_score']):g} / {points:g}"
             submissions.append({
                 "exam": row["exam_title"],
                 "question": row["question_title"],
@@ -89,7 +172,9 @@ class StudentController(BaseController):
                                  else str(row["submitted_at"] or "")),
                 "status": row["status"],
                 "status_label": status_labels.get(row["status"], row["status"]),
-                "score_text": score_text,
+                "score_text": score_text(row["status"], row["auto_score"],
+                                         row["manual_score"], row["points"]),
+                "overridden": row["manual_score"] is not None,
             })
         return self.render("student/submissions.html", active_page="submissions",
                            submissions=submissions)
@@ -107,7 +192,8 @@ class StudentController(BaseController):
 
         session = ExamSession.find_active_for_student(self.current_user.id, clock.now())
         if session is None:
-            return self._workspace_page(session_id=None, seconds_left=None, exam_title="")
+            return self._workspace_page(session_id=None, seconds_left=None, exam_title="",
+                                        resumed=False)
         return self.exam_workspace_session(session.id)
 
     def _workspace_page(self, **context):
@@ -123,6 +209,7 @@ class StudentController(BaseController):
         """The workspace for one active session (US-13). The session API supplies the
         questions; this page sets the session id and the server-clock time left."""
         from app.models.exam import Exam
+        from app.models.school_class import SchoolClass
         from app.services import clock
         from app.services.sessions import SessionRefused, require_active_session, seconds_left
 
@@ -133,10 +220,17 @@ class StudentController(BaseController):
             return self.redirect_to("student.dashboard")
 
         exam = Exam.find_by_id(session.exam_id)
+        exam_classes = set(exam.class_ids()) if exam else set()
+        course_name = ", ".join(
+            f"{school_class.name} – {school_class.section}"
+            for school_class in SchoolClass.list_for_student(self.current_user.id)
+            if school_class.id in exam_classes)
         return self._workspace_page(
+            course_name=course_name,
             session_id=session.id,
             seconds_left=seconds_left(session, clock.now()),
             exam_title=exam.title if exam else "Exam",
+            resumed=True,
         )
 
     def exam_instructions(self, exam_id):

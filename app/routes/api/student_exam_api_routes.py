@@ -18,4 +18,6 @@ class StudentExamApiRoutes(BaseRoutes):
         self.add("/exams/<int:exam_id>/start", "start_exam", c.start, roles=STUDENTS,
                  methods=["POST"])
         self.add("/sessions/<int:session_id>", "get_session", c.get_session, roles=STUDENTS)
+        self.add("/sessions/<int:session_id>/resume", "resume_session", c.resume,
+                 roles=STUDENTS)
         return self.bp

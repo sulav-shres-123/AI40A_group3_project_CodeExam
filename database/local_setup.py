@@ -112,9 +112,31 @@ def _ensure_columns(db, changes):
         ("submissions", "graded_at", "DATETIME NULL"),
         ("submissions", "error_message", "VARCHAR(255) NULL"),
         ("submission_results", "judge0_token", "VARCHAR(80) NULL"),
+        ("practice_attempts", "homework_id", "INT NULL AFTER attempted_at"),
+        ("practice_attempts", "is_late", "TINYINT(1) NOT NULL DEFAULT 0 AFTER homework_id"),
     ]
     for table, column, definition in columns:
         _ensure_column(db, table, column, definition, changes)
+
+
+def _column_default(db, table, column):
+    row = db.fetch_one(
+        "SELECT COLUMN_DEFAULT AS default_value "
+        "FROM information_schema.columns WHERE table_schema = DATABASE() "
+        "AND table_name = %s AND column_name = %s",
+        (table, column))
+    return row["default_value"] if row else None
+
+
+def _ensure_submission_defaults(db, changes):
+    defaults = [
+        ("is_final", "TINYINT(1) NOT NULL DEFAULT 1"),
+        ("status", "VARCHAR(20) NOT NULL DEFAULT 'queued'"),
+    ]
+    for column, definition in defaults:
+        if _column_default(db, "submissions", column) is None:
+            db.execute(f"ALTER TABLE submissions MODIFY `{column}` {definition}")
+            changes.append(f"submissions.{column} default")
 
 
 def _ensure_submission_types(db, changes):
@@ -155,6 +177,8 @@ def _ensure_indexes(db, changes):
         ("submissions", "idx_submissions_queue", "`status`, `id`"),
         ("submissions", "idx_submissions_session_question",
          "`session_id`, `question_id`, `id`"),
+        ("practice_attempts", "idx_practice_attempts_homework",
+         "`homework_id`, `student_id`, `question_id`"),
     ]
     for table, name, columns in indexes:
         if not _index_exists(db, table, name):
@@ -169,6 +193,7 @@ def ensure_local_schema():
     changes = []
     _ensure_tables(db, changes)
     _ensure_columns(db, changes)
+    _ensure_submission_defaults(db, changes)
     _ensure_submission_types(db, changes)
     _ensure_submissions_status_check(db, changes)
     _ensure_question_difficulty_check(db, changes)

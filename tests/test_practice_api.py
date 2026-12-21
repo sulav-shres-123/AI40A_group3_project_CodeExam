@@ -1,6 +1,7 @@
 """Practice bank list/detail API tests (US-30)."""
 from app.controllers.api import practice_api
 from app.models.exam import Exam
+from app.models.practice_attempt import PracticeAttempt
 from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.test_case import TestCase as Case
@@ -59,6 +60,20 @@ def test_practice_bank_lists_and_filters_questions(app, client, login, user_id):
     response = client.get("/api/practice/questions?topic=Graphs")
     assert response.status_code == 200
     assert response.get_json()["questions"] == []
+
+
+def test_practice_bank_marks_fully_passed_questions_completed(app, client, login, user_id):
+    with app.app_context():
+        solved = _practice(title="Solved")
+        partial = _practice(title="Partial", position=2)
+        student_id = user_id(STUDENT)
+        PracticeAttempt.create(student_id, solved.id, "pass", "completed", 2, 2)
+        PracticeAttempt.create(student_id, partial.id, "half", "completed", 1, 2)
+
+    login(STUDENT)
+    body = client.get("/api/practice/questions").get_json()
+    completed = {item["title"]: item["completed"] for item in body["questions"]}
+    assert completed == {"Solved": True, "Partial": False}
 
 
 def test_practice_bank_rejects_bad_filters(client, login):

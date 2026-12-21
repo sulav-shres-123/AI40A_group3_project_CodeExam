@@ -75,6 +75,50 @@ PRACTICE_QUESTIONS = [
             {"stdin": "4\n1 2 4 8\n3\n", "expected_stdout": "-1\n", "is_hidden": True},
         ],
     },
+    {
+        "title": "Palindrome Check",
+        "topic": "Strings",
+        "difficulty": "Easy",
+        "statement": "Read one line of text and print YES if it is a palindrome, otherwise NO.",
+        "starter_code": "text = input()\n# print YES or NO\n",
+        "tests": [
+            {"stdin": "racecar\n", "expected_stdout": "YES\n", "is_hidden": False},
+            {"stdin": "hello\n", "expected_stdout": "NO\n", "is_hidden": True},
+        ],
+    },
+    {
+        "title": "FizzBuzz",
+        "topic": "General",
+        "difficulty": "Easy",
+        "statement": "Read n and print 1 to n, one per line. Use Fizz for multiples of 3, Buzz for multiples of 5, and FizzBuzz for multiples of both.",
+        "starter_code": "n = int(input())\n# print FizzBuzz from 1 to n\n",
+        "tests": [
+            {"stdin": "5\n", "expected_stdout": "1\n2\nFizz\n4\nBuzz\n", "is_hidden": False},
+            {"stdin": "15\n", "expected_stdout": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n", "is_hidden": True},
+        ],
+    },
+    {
+        "title": "Two Sum",
+        "topic": "Arrays",
+        "difficulty": "Medium",
+        "statement": "Read n, n integers, and a target. Print the two 0-based indices that add up to the target, separated by a space. Exactly one answer exists.",
+        "starter_code": "n = int(input())\nnums = list(map(int, input().split()))\ntarget = int(input())\n# print the two indices\n",
+        "tests": [
+            {"stdin": "4\n2 7 11 15\n9\n", "expected_stdout": "0 1\n", "is_hidden": False},
+            {"stdin": "3\n3 2 4\n6\n", "expected_stdout": "1 2\n", "is_hidden": True},
+        ],
+    },
+    {
+        "title": "Factorial",
+        "topic": "General",
+        "difficulty": "Easy",
+        "statement": "Read an integer n (0 <= n <= 12) and print n factorial.",
+        "starter_code": "n = int(input())\n# print n!\n",
+        "tests": [
+            {"stdin": "5\n", "expected_stdout": "120\n", "is_hidden": False},
+            {"stdin": "0\n", "expected_stdout": "1\n", "is_hidden": True},
+        ],
+    },
 ]
 
 

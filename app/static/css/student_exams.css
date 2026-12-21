@@ -17,13 +17,13 @@
 
 /* ---------- shared ---------- */
 
-.exams-page { max-width: 720px; }
+.exams-page { max-width: 960px; }
 .instructions-page { max-width: 720px; }
 
 .exams-page h1,
 .instructions-page h1 { font-size: 1.6rem; margin: 0 0 4px; color: var(--ink); }
 .exams-page .sub,
-.instructions-page .sub { color: var(--muted); margin: 0 0 24px; }
+.instructions-page .sub { color: var(--muted); margin: 0 0 20px; }
 
 .exams-page .btn,
 .instructions-page .btn {
@@ -52,33 +52,103 @@
 
 /* ---------- my exams ---------- */
 
-.exams-page .card {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 18px 20px;
-  margin-bottom: 14px;
+.exam-groups { display: flex; flex-direction: column; gap: 22px; }
+.exam-class { display: flex; flex-direction: column; gap: 10px; }
+.exam-class-head {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 2px;
 }
-.exams-page .card h2 { font-size: 1.1rem; margin: 0; color: var(--ink); }
-.exams-page .card p { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
-.exams-page .card .meta { margin-top: 10px; color: var(--ink); }
+.exam-class-head h2 { margin: 0; font-size: 1.02rem; color: var(--ink); }
+.exam-class-count { color: var(--muted); font-size: .82rem; white-space: nowrap; }
 
-.side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.exam-class-list { display: flex; flex-direction: column; gap: 8px; }
+
+.exams-page .card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-left: 3px solid #98a2b3;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(180deg, #fff 0%, #fbfcff 100%);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.exams-page .card:hover {
+  transform: translateY(-2px);
+  border-color: #c7d2fe;
+  box-shadow: 0 8px 20px rgba(29, 78, 216, .08);
+}
+.exams-page .card[data-state="open"] {
+  border-left-color: #12b76a;
+  background: linear-gradient(180deg, #fff 0%, #f6fef9 100%);
+}
+.exams-page .card[data-state="in_progress"] {
+  border-left-color: #f79009;
+  background: linear-gradient(180deg, #fff 0%, #fffbf2 100%);
+}
+.exams-page .card[data-state="upcoming"] {
+  border-left-color: var(--blue);
+  background: linear-gradient(180deg, #fff 0%, #f5f8ff 100%);
+}
+.exams-page .card[data-state="closed"],
+.exams-page .card[data-state="submitted"] {
+  border-left-color: #98a2b3;
+}
+
+.exam-main { min-width: 0; flex: 1; }
+.exams-page .card h2 {
+  font-size: .96rem;
+  line-height: 1.35;
+  margin: 0;
+  color: var(--ink);
+}
+.exams-page .card p { margin: 4px 0 0; color: var(--muted); font-size: .82rem; }
+.exams-page .card .meta { color: var(--muted); }
+
+.exams-page .side {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  flex: none;
+}
+
+@media (max-width: 620px) {
+  .exams-page .card { flex-direction: column; align-items: stretch; }
+  .exams-page .side { justify-content: space-between; }
+}
+
+.exams-page .btn { padding: 8px 14px; font-size: .86rem; border-radius: 8px; white-space: nowrap; }
+.exams-page .btn.light { background: #fff; }
 
 .badge {
   border-radius: 99px;
-  padding: 2px 12px;
-  font-size: .8rem;
-  font-weight: 600;
+  padding: 3px 10px;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
   background: var(--blue-soft);
   color: var(--blue);
+  white-space: nowrap;
 }
 .badge.open { background: var(--green-soft); color: var(--green); }
 .badge.in_progress { background: var(--amber-soft); color: var(--amber); }
+.badge.upcoming { background: var(--blue-soft); color: var(--blue); }
+.badge.submitted { background: #eef0f3; color: #475467; }
 .badge.closed { background: var(--red-soft); color: var(--red); }
 
 /* ---------- exam instructions ---------- */
