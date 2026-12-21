@@ -16,6 +16,7 @@
         <h2>{{ school_class.name }} – {{ school_class.section }}</h2>
         <p class="muted" style="margin:2px 0 0">{{ school_class.students|length }} student{{ '' if school_class.students|length == 1 else 's' }}</p>
       </div>
+      <a class="btn btn-secondary" href="{{ url_for('teacher.classes', class_id=school_class.id) }}">Open discussion</a>
     </div>
     {% if school_class.students %}
     <div class="table-wrap">

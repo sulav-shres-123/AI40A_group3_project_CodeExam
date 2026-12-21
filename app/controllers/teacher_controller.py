@@ -4,7 +4,7 @@ import io
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from flask import Response, abort
+from flask import Response, abort, request
 
 from app.controllers.base_controller import BaseController
 from app.database import get_db
@@ -309,7 +309,23 @@ class TeacherController(BaseController):
                            submissions=submissions)
 
     def classes(self):
-        """The classes assigned to this teacher, each with its student roster."""
+        """The classes assigned to this teacher, or one class's discussion board (US-34)."""
+        class_id = request.args.get("class_id")
+        if class_id is not None:
+            try:
+                class_id = int(class_id)
+            except (TypeError, ValueError):
+                abort(404)
+            school_class = SchoolClass.find_by_id(class_id)
+            if school_class is None:
+                abort(404)
+            if school_class.teacher_id != self.current_user.id:
+                abort(403)
+            return self.render(
+                "teacher/discussion.html", active_page="classes",
+                school_class=school_class,
+                discussion_classes=[{"id": school_class.id, "name": school_class.name,
+                                     "section": school_class.section}])
         classes = [{
             "id": school_class.id,
             "name": school_class.name,
