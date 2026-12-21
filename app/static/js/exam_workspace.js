@@ -1179,12 +1179,44 @@
     return hours ? hours + ":" + mm + ":" + ss : mm + ":" + ss;
   }
 
+  // US-19: warn once at 10 minutes and once at 1 minute left. If an extension (US-09)
+  // moves the deadline back above a mark, that warning can show again later.
+  const TIME_WARNINGS = [
+    { seconds: 600, kind: "warning",
+      text: "10 minutes left. Your code is auto-saved, so finish and submit when you are ready." },
+    { seconds: 60, kind: "error",
+      text: "1 minute left. When time is up, your saved code is submitted automatically." }
+  ];
+
+  function dueTimeWarning(remaining, shown) {
+    TIME_WARNINGS.forEach((mark) => { if (remaining > mark.seconds) shown.delete(mark.seconds); });
+    if (remaining <= 0) return null;
+    // Only the tightest mark is shown, e.g. opening the exam with 40 s left skips "10 minutes".
+    const due = TIME_WARNINGS.filter((mark) => remaining <= mark.seconds);
+    if (!due.length) return null;
+    const tightest = due[due.length - 1];
+    if (shown.has(tightest.seconds)) return null;
+    due.forEach((mark) => shown.add(mark.seconds));
+    return tightest;
+  }
+
   function startSessionTimer() {
     if (SESSION_SECONDS === null) return;
     let remaining = SESSION_SECONDS;
     const timer = $("examTimer");
     if (!timer) return;
-    const paint = () => { timer.textContent = formatClock(remaining); };
+    const timerBox = timer.closest(".ws-timer");
+    const warningsShown = new Set();
+    const paint = () => {
+      timer.textContent = formatClock(remaining);
+      if (timerBox) {
+        timerBox.classList.toggle("is-low", remaining <= TIME_WARNINGS[0].seconds);
+        timerBox.classList.toggle("is-critical", remaining <= TIME_WARNINGS[1].seconds);
+      }
+      if (!SESSION_ID) return;
+      const warning = dueTimeWarning(remaining, warningsShown);
+      if (warning) showToast(warning.text, warning.kind, 10000);
+    };
     paint();
     setInterval(() => {
       remaining = Math.max(0, remaining - 1);
@@ -1356,13 +1388,15 @@
     if (consolePanel) consolePanel.hidden = showResults;
   }
 
-  function showToast(message, kind) {
+  let toastTimer = null;
+  function showToast(message, kind, durationMs) {
     const toast = $("toast");
     if (!toast) return;
     toast.textContent = message;
     toast.className = "toast is-" + (kind || "success");
     toast.hidden = false;
-    setTimeout(() => { toast.hidden = true; }, 4000);
+    clearTimeout(toastTimer);   // a newer message keeps its full time on screen
+    toastTimer = setTimeout(() => { toast.hidden = true; }, durationMs || 4000);
   }
 
   // ── US-13: question navigation and per-question state ─────────────────────
