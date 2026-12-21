@@ -433,6 +433,7 @@ EXPECTED_URLS = {
     "class_api.upload_roster": ("/api/classes/<int:class_id>/roster", {"POST"}),
     "discussion_api.list_posts": ("/api/classes/<int:class_id>/discussion", {"GET"}),
     "discussion_api.create_post": ("/api/classes/<int:class_id>/discussion", {"POST"}),
+    "ai_hint_api.hint": ("/api/ai/hint", {"POST"}),
     "exam_api.list_exams": ("/api/exams", {"GET"}),
     "exam_api.create_exam": ("/api/exams", {"POST"}),
     "exam_api.get_exam": ("/api/exams/<int:exam_id>", {"GET"}),

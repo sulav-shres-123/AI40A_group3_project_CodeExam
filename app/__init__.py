@@ -36,6 +36,7 @@ def create_app(test_config=None):
 def _register_routes(app):
     from app.routes.admin_routes import AdminRoutes
     from app.routes.api.admin_api_routes import AdminApiRoutes
+    from app.routes.api.ai_hint_api_routes import AiHintApiRoutes
     from app.routes.api.class_api_routes import ClassApiRoutes
     from app.routes.api.discussion_api_routes import DiscussionApiRoutes
     from app.routes.api.exam_api_routes import ExamApiRoutes
@@ -60,7 +61,7 @@ def _register_routes(app):
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
                    AdminApiRoutes(), ClassApiRoutes(), DiscussionApiRoutes(), RunApiRoutes(),
                    PracticeApiRoutes(),
-                   HomeworkApiRoutes(),
+                   HomeworkApiRoutes(), AiHintApiRoutes(),
                    StudentExamApiRoutes(), SessionQuestionApiRoutes(),
                    SessionSubmissionApiRoutes(), SessionApiRoutes(),
                    MonitoringApiRoutes(), SubmissionsApiRoutes()):
