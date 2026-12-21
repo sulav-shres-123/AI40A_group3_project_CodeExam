@@ -309,3 +309,20 @@ CREATE TABLE code_snapshots (
     CONSTRAINT fk_cs_question FOREIGN KEY (question_id) REFERENCES questions (id) ON DELETE CASCADE,
     INDEX idx_cs_lookup (session_id, question_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-34: class discussion board posts. created_at comes from the server clock.
+CREATE TABLE discussion_posts (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    class_id    INT NOT NULL,
+    author_id   INT NOT NULL,
+    question_id INT NULL,
+    body        TEXT NOT NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_dp_class_created (class_id, created_at, id),
+    CONSTRAINT fk_dp_class FOREIGN KEY (class_id)
+        REFERENCES classes (id) ON DELETE CASCADE,
+    CONSTRAINT fk_dp_author FOREIGN KEY (author_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_dp_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,16 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Class discussion · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/discussion.css') }}">
+{% endblock %}
+{% block teacher_content %}
+<div class="subpage-head">
+  <h1>Class discussion</h1>
+  <p class="muted">{{ school_class.name }} – {{ school_class.section }} · {{ school_class.student_count }} student{{ '' if school_class.student_count == 1 else 's' }}</p>
+  <p><a class="btn btn-secondary" href="{{ url_for('teacher.classes') }}">Back to classes</a></p>
+</div>
+{% include "partials/_discussion_board.html" %}
+{% endblock %}
+{% block teacher_scripts %}
+<script src="{{ url_for('static', filename='js/discussion.js') }}"></script>
+{% endblock %}

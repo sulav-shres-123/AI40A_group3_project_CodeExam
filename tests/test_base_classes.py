@@ -12,6 +12,7 @@ import app.routes.api.test_case_api_routes as test_case_routes_module
 from app.controllers.admin_controller import AdminController
 from app.controllers.api.admin_api import AdminApiController
 from app.controllers.api.class_api import ClassApiController
+from app.controllers.api.discussion_api import DiscussionApiController
 from app.controllers.api.exam_api import ExamApiController
 from app.controllers.api.exam_content_controller import ExamContentController
 from app.controllers.api.monitoring_api import MonitoringApiController
@@ -27,6 +28,7 @@ from app.controllers.student_controller import StudentController
 from app.controllers.teacher_controller import TeacherController
 from app.models.audit_log import AuditLog
 from app.models.base_model import BaseModel
+from app.models.discussion_post import DiscussionPost
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
@@ -36,6 +38,7 @@ from app.models.user import User
 from app.routes.admin_routes import AdminRoutes
 from app.routes.api.admin_api_routes import AdminApiRoutes
 from app.routes.api.class_api_routes import ClassApiRoutes
+from app.routes.api.discussion_api_routes import DiscussionApiRoutes
 from app.routes.api.exam_api_routes import ExamApiRoutes
 from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
 from app.routes.api.question_api_routes import QuestionApiRoutes
@@ -53,7 +56,8 @@ from tests.conftest import STUDENT
 CaseModel = test_case_model.TestCase      # names not starting with "Test", so pytest skips them
 CaseApiController = test_case_api_module.TestCaseApiController
 CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
-ALL_MODELS = [AuditLog, Exam, ExamSession, GradeOverride, Question, SchoolClass, CaseModel, User]
+ALL_MODELS = [AuditLog, DiscussionPost, Exam, ExamSession, GradeOverride, Question,
+              SchoolClass, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -294,14 +298,14 @@ def test_owned_checks_answer_404_for_missing_records(app):
 
 @pytest.mark.parametrize("controller", [
     AdminController, AuthController, MainController, StudentController, TeacherController,
-    AdminApiController, ClassApiController])
+    AdminApiController, ClassApiController, DiscussionApiController])
 def test_controllers_inherit_base_controller(controller):
     assert issubclass(controller, BaseController)
 
 
 @pytest.mark.parametrize("controller", [
     AdminController, AuthController, MainController, StudentController, TeacherController,
-    AdminApiController, ClassApiController])
+    AdminApiController, ClassApiController, DiscussionApiController])
 def test_controllers_do_not_rewrite_the_parent_helpers(controller):
     for helper in ("render", "ok", "error", "json_body", "find_or_404", "find_owned",
                    "transaction", "audit", "current_user"):
@@ -340,8 +344,8 @@ def test_copied_ownership_helpers_are_gone(module, name):
 
 ALL_ROUTES = [AuthRoutes, MainRoutes, TeacherRoutes, StudentRoutes, AdminRoutes,
               ExamApiRoutes, QuestionApiRoutes, CaseApiRoutes, AdminApiRoutes, ClassApiRoutes,
-              RunApiRoutes, StudentExamApiRoutes, SessionQuestionApiRoutes, SessionApiRoutes,
-              MonitoringApiRoutes]
+              DiscussionApiRoutes, RunApiRoutes, StudentExamApiRoutes,
+              SessionQuestionApiRoutes, SessionApiRoutes, MonitoringApiRoutes]
 
 
 @pytest.mark.parametrize("routes", ALL_ROUTES)
@@ -427,6 +431,8 @@ EXPECTED_URLS = {
     "class_api.move_student": ("/api/classes/<int:class_id>/students/<int:student_id>/move",
                                {"POST"}),
     "class_api.upload_roster": ("/api/classes/<int:class_id>/roster", {"POST"}),
+    "discussion_api.list_posts": ("/api/classes/<int:class_id>/discussion", {"GET"}),
+    "discussion_api.create_post": ("/api/classes/<int:class_id>/discussion", {"POST"}),
     "exam_api.list_exams": ("/api/exams", {"GET"}),
     "exam_api.create_exam": ("/api/exams", {"POST"}),
     "exam_api.get_exam": ("/api/exams/<int:exam_id>", {"GET"}),
