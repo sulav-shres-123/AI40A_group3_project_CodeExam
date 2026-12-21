@@ -13,6 +13,8 @@ class PracticeApiRoutes(BaseRoutes):
     def register(self):
         c = self.controller
         self.add("/practice/questions", "list_questions", c.list_questions, roles=STUDENTS)
+        self.add("/practice/sets", "list_sets", c.list_sets, roles=STUDENTS)
+        self.add("/practice/sets/<int:set_id>", "get_set", c.get_set, roles=STUDENTS)
         self.add("/practice/history", "history", c.history, roles=STUDENTS)
         self.add("/practice/questions/<int:question_id>", "get_question", c.get_question,
                  roles=STUDENTS)

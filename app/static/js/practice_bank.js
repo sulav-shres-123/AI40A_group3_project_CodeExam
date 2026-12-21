@@ -149,6 +149,75 @@
     });
   }
 
+  function loadSets() {
+    var section = document.getElementById("practiceSetsSection");
+    if (!section) return;
+    var setsList = document.getElementById("practiceSetsList");
+    var setsCount = document.getElementById("practiceSetsCount");
+    var setsError = document.getElementById("practiceSetsError");
+
+    fetch("/api/practice/sets", {
+      headers: { "Accept": "application/json" },
+      credentials: "same-origin"
+    }).then(function (response) {
+      if (response.status === 401) {
+        location.href = "/login?next=" + encodeURIComponent(location.pathname);
+        return null;
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) throw new Error(body.message || "Could not load practice sets.");
+        return body;
+      });
+    }).then(function (body) {
+      if (!body) return;
+      var sets = body.sets || [];
+      setsList.replaceChildren();
+      if (!sets.length) {
+        section.hidden = true;
+        return;
+      }
+      section.hidden = false;
+      setsError.hidden = true;
+      setsCount.textContent = sets.length + (sets.length === 1 ? " set" : " sets");
+      sets.forEach(function (practiceSet) {
+        var card = element("article", "practice-set-card");
+        var main = element("div", "practice-set-main");
+        main.appendChild(element("h3", null, practiceSet.title));
+        var meta = element("p", "practice-meta");
+        var count = practiceSet.question_count || 0;
+        meta.appendChild(element("span", "practice-points",
+          count + (count === 1 ? " question" : " questions")));
+        if (practiceSet.class_id) {
+          meta.appendChild(element("span", "practice-pill is-medium", "Class set"));
+        }
+        if (practiceSet.completed_count > 0) {
+          meta.appendChild(element("span", "practice-done",
+            practiceSet.completed_count + " of " + count + " completed"));
+        }
+        main.appendChild(meta);
+
+        var titles = (practiceSet.questions || []).map(function (question) {
+          return question.title;
+        });
+        if (titles.length) {
+          main.appendChild(element("p", "practice-set-questions", titles.join(" · ")));
+        }
+        card.appendChild(main);
+
+        var allDone = count > 0 && practiceSet.completed_count >= count;
+        var link = element("a", "btn " + (allDone ? "btn-secondary" : "btn-primary"),
+          allDone ? "Practice again" : "Open set");
+        link.href = "/practice/sets/" + practiceSet.id;
+        card.appendChild(link);
+        setsList.appendChild(card);
+      });
+    }).catch(function (err) {
+      section.hidden = false;
+      setsError.textContent = err.message || "Could not load practice sets.";
+      setsError.hidden = false;
+    });
+  }
+
   topicSelect.addEventListener("change", load);
   difficultySelect.addEventListener("change", load);
   clearButton.addEventListener("click", function () {
@@ -163,4 +232,5 @@
 
   setOptions(difficultySelect, DIFFICULTIES, "All difficulties");
   load();
+  loadSets();
 })();

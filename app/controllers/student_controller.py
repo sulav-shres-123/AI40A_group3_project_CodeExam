@@ -43,6 +43,28 @@ class StudentController(BaseController):
         return self._workspace_page(workspace_mode="practice", question_id=question.id,
                                     session_id=None, seconds_left=None, exam_title="")
 
+    def practice_set(self, set_id):
+        """Open a teacher-authored practice set in the full multi-question workspace."""
+        from flask import abort
+
+        from app.models.practice_set import PracticeSet
+
+        practice_set = PracticeSet.find_by_id(set_id)
+        if practice_set is None:
+            abort(404)
+        if not practice_set.is_available_to_student(self.current_user.id):
+            abort(403)
+        question_ids = practice_set.question_ids()
+        return self._workspace_page(
+            workspace_mode="practice_set",
+            practice_set_id=practice_set.id,
+            practice_set_title=practice_set.title,
+            question_id=question_ids[0] if question_ids else None,
+            session_id=None,
+            seconds_left=None,
+            exam_title=practice_set.title,
+        )
+
     def classes(self):
         """My Classes: the classes the student is enrolled in, with each teacher."""
         from app.models.school_class import SchoolClass
@@ -51,9 +73,62 @@ class StudentController(BaseController):
                            classes=SchoolClass.list_for_student(self.current_user.id))
 
     def practice(self):
-        """Practice & Homework. The practice/homework bank is not built yet, so the page
-        explains that nothing is assigned."""
-        return self.render("student/practice.html", active_page="practice")
+        """Practice & Homework: assigned homework sets, practice sets and bank links."""
+        from app.models.homework_assignment import HomeworkAssignment
+        from app.models.practice_set import PracticeSet
+        from app.services import clock
+
+        now = clock.now()
+        homework = []
+        for item in HomeworkAssignment.list_for_student(self.current_user.id):
+            due = item.due_at
+            homework.append({
+                "id": item.id,
+                "title": item.title,
+                "due_at": due,
+                "due_text": due.strftime("%Y-%m-%d %H:%M UTC") if due else "No due date",
+                "is_late": item.is_late(now),
+                "question_count": len(item.question_ids()),
+            })
+        practice_sets = []
+        for item in PracticeSet.list_for_student(self.current_user.id):
+            practice_sets.append({
+                "id": item.id,
+                "title": item.title,
+                "question_count": len(item.question_ids()),
+            })
+        return self.render("student/practice.html", active_page="practice",
+                           homework=homework, practice_sets=practice_sets)
+
+    def homework(self, homework_id):
+        """US-32: open one homework set in the untimed practice workspace."""
+        from flask import abort
+
+        from app.models.homework_assignment import HomeworkAssignment
+        from app.services import clock
+
+        homework = HomeworkAssignment.find_by_id(homework_id)
+        if homework is None:
+            abort(404)
+        if not homework.is_assigned_to_student(self.current_user.id):
+            abort(403)
+
+        question_ids = homework.question_ids()
+        now = clock.now()
+        return self._workspace_page(
+            workspace_mode="homework",
+            homework_id=homework.id,
+            homework_title=homework.title,
+            homework_due_at=homework.due_at,
+            homework_due_iso=HomeworkAssignment.iso(homework.due_at),
+            homework_due_text=(homework.due_at.strftime("%Y-%m-%d %H:%M UTC")
+                               if homework.due_at else "No due date"),
+            homework_is_late=homework.is_late(now),
+            question_id=question_ids[0] if question_ids else None,
+            session_id=None,
+            seconds_left=None,
+            exam_title=homework.title,
+        )
 
     def discussion(self):
         """Discussion boards for the student's classes (not built yet)."""

@@ -12,6 +12,15 @@
     <p class="muted">Untimed practice questions. Attempts are saved separately from your exams.</p>
   </header>
 
+  <section class="practice-sets" id="practiceSetsSection" aria-labelledby="practiceSetsHeading" hidden>
+    <div class="practice-chapter-head">
+      <h2 id="practiceSetsHeading">Practice sets</h2>
+      <span class="practice-chapter-count" id="practiceSetsCount"></span>
+    </div>
+    <p class="form-error" id="practiceSetsError" role="alert" hidden></p>
+    <div class="practice-sets-list" id="practiceSetsList"></div>
+  </section>
+
   <form class="practice-filters" id="practiceFilters" aria-label="Filter practice questions">
     <label for="topicFilter">Chapter
       <select id="topicFilter" name="topic">

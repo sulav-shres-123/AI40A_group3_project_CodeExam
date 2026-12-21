@@ -64,6 +64,40 @@
       <div class="practice-authored-list" id="practiceQuestionList"></div>
     </section>
   </div>
+
+  <section class="practice-author-card practice-sets-card" aria-labelledby="practiceSetsHeading">
+    <h2 id="practiceSetsHeading">Practice sets</h2>
+    <p class="muted">Bundle several practice questions into a set. Students open the whole set in the multi-question workspace.</p>
+    <form id="practiceSetForm" novalidate>
+      <div class="practice-author-row practice-set-row">
+        <label for="setTitle">Set title
+          <input id="setTitle" name="title" maxlength="255" autocomplete="off" required>
+        </label>
+        <label for="setClass">Assign to
+          <select id="setClass" name="class_id">
+            <option value="">All students (practice bank)</option>
+          </select>
+        </label>
+      </div>
+
+      <fieldset class="practice-tests-field">
+        <legend>Questions</legend>
+        <p class="muted">Tick the questions to include. Use the arrows to set the order students see them in.</p>
+        <div class="practice-set-picker" id="practiceSetPicker"></div>
+        <div class="practice-set-chosen" id="practiceSetChosen"></div>
+      </fieldset>
+
+      <p class="form-error" id="practiceSetError" role="alert" hidden></p>
+      <p class="form-success" id="practiceSetSuccess" role="status" hidden></p>
+      <button type="submit" class="btn btn-primary" id="savePracticeSet">Create practice set</button>
+    </form>
+
+    <h3 class="practice-set-list-title">Your practice sets</h3>
+    <p class="muted" id="practiceSetListLoading">Loading your practice sets…</p>
+    <p class="form-error" id="practiceSetListError" role="alert" hidden></p>
+    <p class="muted" id="practiceSetListEmpty" hidden>You have not created a practice set yet.</p>
+    <div class="practice-authored-list" id="practiceSetList"></div>
+  </section>
 </div>
 {% endblock %}
 
