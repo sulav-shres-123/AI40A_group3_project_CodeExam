@@ -3,6 +3,7 @@ from flask import request
 
 from app.controllers.base_controller import BaseController
 from app.models.practice_attempt import PracticeAttempt
+from app.models.practice_set import PracticeSet
 from app.models.question import Question
 from app.services import practice
 from app.services.judge0_client import Judge0Error, Judge0Unavailable
@@ -52,6 +53,48 @@ class PracticeApiController(BaseController):
         if question is None:
             return self.error("Question not found.", status=404)
         return self.ok(question.to_student_dict())
+
+    def list_sets(self):
+        """Practice sets a student may open: global sets plus their classes' sets."""
+        student_id = self.current_user.id
+        completed_ids = PracticeAttempt.completed_question_ids(student_id)
+        sets = []
+        for practice_set in PracticeSet.list_for_student(student_id):
+            questions = practice_set.questions()
+            body = practice_set.to_dict()
+            body.update({
+                "question_count": len(questions),
+                "completed_count": sum(1 for question in questions
+                                       if question.id in completed_ids),
+                "questions": [self._summary(question, question.id in completed_ids)
+                              for question in questions],
+            })
+            sets.append(body)
+        return self.ok({"sets": sets})
+
+    def get_set(self, set_id):
+        """One practice set with every question in order, for the workspace."""
+        practice_set = PracticeSet.find_by_id(set_id)
+        if practice_set is None:
+            return self.error("Practice set not found.", status=404)
+        student_id = self.current_user.id
+        if not practice_set.is_available_to_student(student_id):
+            return self.error("This practice set isn't assigned to any of your classes.",
+                              status=403)
+        completed_ids = PracticeAttempt.completed_question_ids(student_id)
+        questions = []
+        for number, question in enumerate(practice_set.questions(), start=1):
+            body = question.to_student_dict()
+            body["number"] = number
+            body["completed"] = question.id in completed_ids
+            questions.append(body)
+        body = practice_set.to_dict()
+        body.update({
+            "question_count": len(questions),
+            "questions": questions,
+            "question": questions[0] if questions else None,
+        })
+        return self.ok(body)
 
     def history(self):
         attempts = PracticeAttempt.history_for_student(self.current_user.id)
