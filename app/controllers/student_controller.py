@@ -131,8 +131,17 @@ class StudentController(BaseController):
         )
 
     def discussion(self):
-        """Discussion boards for the student's classes (not built yet)."""
-        return self.render("student/discussion.html", active_page="discussion")
+        """Class discussion boards for the student's classes (US-34)."""
+        from app.models.exam_session import ExamSession
+        from app.models.school_class import SchoolClass
+        from app.services import clock
+
+        classes = [{"id": school_class.id, "name": school_class.name,
+                    "section": school_class.section}
+                   for school_class in SchoolClass.list_for_student(self.current_user.id)]
+        exam_blocked = bool(ExamSession.active_for_student(self.current_user.id, clock.now()))
+        return self.render("student/discussion.html", active_page="discussion",
+                           discussion_classes=classes, exam_blocked=exam_blocked)
 
     def submissions(self):
         """Submissions & Feedback: the student's final exam submissions and their results."""

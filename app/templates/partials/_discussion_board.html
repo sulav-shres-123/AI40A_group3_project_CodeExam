@@ -1,0 +1,48 @@
+<div class="discussion-page" id="discussionPage">
+{% if discussion_classes %}
+  <div class="discussion-layout" id="discussionBoard" data-poll-seconds="5">
+    <div class="card discussion-toolbar">
+      <label for="discussionClassSelect">Class
+        <select id="discussionClassSelect" name="class_id">
+          {% for school_class in discussion_classes %}
+          <option value="{{ school_class.id }}">{{ school_class.name }} – {{ school_class.section }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <p class="muted discussion-poll" id="discussionPollStatus" aria-live="polite">New posts appear automatically.</p>
+    </div>
+
+    <section class="card discussion-compose" id="discussionCompose" aria-labelledby="discussionComposeHeading">
+      <h2 id="discussionComposeHeading">New post</h2>
+      <form id="discussionForm" novalidate>
+        <label for="discussionBody">Message
+          <textarea id="discussionBody" name="body" rows="4" maxlength="2000" required
+                    placeholder="Ask a question or share a tip…"></textarea>
+        </label>
+        <label for="discussionQuestion">Tag a question (optional)
+          <select id="discussionQuestion" name="question_id">
+            <option value="">No question tag</option>
+          </select>
+        </label>
+        <p class="form-error" id="discussionFormError" role="alert" hidden></p>
+        <p class="form-success" id="discussionFormSuccess" role="status" hidden></p>
+        <button type="submit" class="btn btn-primary" id="discussionSubmit">Post message</button>
+      </form>
+    </section>
+
+    <section class="discussion-feed" aria-labelledby="discussionFeedHeading">
+      <h2 id="discussionFeedHeading">Posts</h2>
+      <p class="muted" id="discussionLoading">Loading posts…</p>
+      <p class="form-error" id="discussionError" role="alert" hidden></p>
+      <p class="muted" id="discussionEmpty" hidden>No posts yet. Start the conversation.</p>
+      <div class="discussion-posts" id="discussionPosts"></div>
+    </section>
+
+    <section class="card discussion-blocked" id="discussionBlocked" role="status" hidden></section>
+  </div>
+{% else %}
+  <div class="card" id="discussionNoClasses">
+    <p class="muted">You aren't in any class yet. Ask your administrator to add you to a class to join its discussion.</p>
+  </div>
+{% endif %}
+</div>
