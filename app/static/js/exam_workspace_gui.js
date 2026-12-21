@@ -7,8 +7,10 @@
   const root = $("workspaceRoot");
   if (!root) return;
 
-  const STORAGE_KEY = "codeexam:marked:" + (root.dataset.sessionId || "demo");
-  const CATEGORY_KEY = "codeexam:category:" + (root.dataset.sessionId || "demo");
+  const storageScope = root.dataset.sessionId || root.dataset.homeworkId
+    || root.dataset.practiceSetId || root.dataset.questionId || "demo";
+  const STORAGE_KEY = "codeexam:marked:" + storageScope;
+  const CATEGORY_KEY = "codeexam:category:" + storageScope;
   const marks = new Set(loadMarks());
   const manualCategories = new Map(loadManualCategories());
   const STATUS_FILTER_MAP = { all: "all", open: "incomplete", done: "completed" };
