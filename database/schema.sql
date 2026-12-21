@@ -326,3 +326,22 @@ CREATE TABLE discussion_posts (
     CONSTRAINT fk_dp_question FOREIGN KEY (question_id)
         REFERENCES questions (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-35: every AI hint a student received, in practice or homework (never in an exam).
+-- code_hash and code_lines say which version of the code a hint was about; the rows also
+-- count towards the per-student hint limit. created_at comes from the server clock.
+CREATE TABLE ai_hints (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    student_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    homework_id INT NULL,
+    code_hash   CHAR(64) NOT NULL,
+    code_lines  INT NOT NULL,
+    hint        TEXT NOT NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_ah_student_created (student_id, created_at),
+    CONSTRAINT fk_ah_student FOREIGN KEY (student_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ah_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
