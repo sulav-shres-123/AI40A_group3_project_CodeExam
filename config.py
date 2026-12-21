@@ -90,3 +90,7 @@ SESSION_COOKIE_SECURE = APP_ENV == "production"   # HTTPS only on the real serve
 
 # CSRF protection (Flask-WTF). Tests switch it off.
 WTF_CSRF_ENABLED = True
+# The token lasts as long as the login session instead of Flask-WTF's default of one hour,
+# so a student on the exam page for over an hour can still save and submit. The token is
+# still tied to this login session, and logging out ends it.
+WTF_CSRF_TIME_LIMIT = None
