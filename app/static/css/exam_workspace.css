@@ -924,6 +924,7 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
 }
 .toast.is-error { background: var(--red); }
 .toast.is-success { background: var(--green); }
+.toast.is-warning { background: var(--amber); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1240px) {
