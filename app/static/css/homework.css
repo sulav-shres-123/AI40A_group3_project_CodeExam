@@ -1,0 +1,72 @@
+/* Teacher homework pages (US-31) */
+.homework-page { display: grid; gap: 20px; max-width: 1120px; padding-top: 24px; }
+.homework-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.homework-kicker { margin: 0 0 4px; color: var(--blue); font-size: .72rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.homework-head h1 { margin: 0; font-size: 1.8rem; }
+.homework-head .muted { margin: 4px 0 0; max-width: 62ch; }
+.homework-list { display: grid; gap: 12px; }
+.homework-card { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.homework-card-main { display: grid; gap: 10px; min-width: 0; }
+.homework-card-top { display: grid; gap: 3px; }
+.homework-card h2 { margin: 0; font-size: 1.08rem; overflow-wrap: anywhere; }
+.homework-class { color: var(--blue); font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.homework-meta { display: flex; gap: 22px; flex-wrap: wrap; margin: 0; }
+.homework-meta div { display: flex; gap: 6px; align-items: baseline; font-size: .86rem; }
+.homework-meta dt { color: var(--muted); }
+.homework-meta dd { margin: 0; font-weight: 600; }
+.homework-view-link { flex: 0 0 auto; }
+.homework-empty { display: grid; justify-items: center; gap: 8px; padding: 36px 20px; text-align: center; background: #fff; border: 1px dashed var(--line); border-radius: 10px; }
+.homework-empty h2 { margin: 0; }
+.homework-empty p { margin: 0; max-width: 54ch; }
+
+.homework-panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.homework-fields { display: grid; gap: 14px; }
+.homework-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.homework-hint { color: var(--muted); font-size: .78rem; font-weight: 400; }
+.homework-questions { margin: 18px 0; padding: 0; border: 0; }
+.homework-questions legend { margin-bottom: 4px; padding: 0; font-size: .9rem; font-weight: 600; }
+.homework-questions > p { margin: 0 0 10px; }
+.homework-question-list { display: grid; gap: 8px; max-height: 390px; overflow-y: auto; padding-right: 4px; }
+.homework-question-option { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; font-weight: 400; cursor: pointer; }
+.homework-question-option:hover { background: #f7f9ff; border-color: #c7d6ff; }
+.homework-question-option:has(input:checked) { background: var(--blue-soft); border-color: #b9ccff; }
+.homework-question-option input { flex: 0 0 auto; width: auto; margin: 4px 0 0; }
+.homework-question-copy { display: grid; gap: 2px; min-width: 0; }
+.homework-question-title { font-weight: 600; overflow-wrap: anywhere; }
+.homework-question-meta { color: var(--muted); font-size: .8rem; }
+.homework-note { margin: 0 0 12px; padding: 10px 12px; border: 1px solid #f3d18b; border-radius: 8px; background: #fff7e6; font-size: .88rem; }
+.homework-error { margin: 0 0 12px; color: var(--red); font-size: .88rem; }
+.homework-form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+
+.homework-detail { display: grid; gap: 18px; }
+.homework-detail-card { display: grid; gap: 14px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.homework-detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.homework-detail-top h2 { margin: 0; }
+.homework-detail-top .muted { margin: 3px 0 0; }
+.homework-summary { display: flex; gap: 18px; flex-wrap: wrap; margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--bg); }
+.homework-summary div { display: grid; gap: 2px; }
+.homework-summary dt { color: var(--muted); font-size: .78rem; }
+.homework-summary dd { margin: 0; font-weight: 600; font-size: .9rem; }
+.homework-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.homework-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.homework-table th, .homework-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.homework-table th { background: #f7f9fc; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.homework-table th:not(:first-child), .homework-table td:not(:first-child) { text-align: center; }
+.homework-table tbody tr:last-child td { border-bottom: 0; }
+.homework-student { display: grid; gap: 1px; }
+.homework-student-name { font-weight: 600; }
+.homework-student-email { color: var(--muted); font-size: .78rem; }
+.homework-q-head { display: grid; gap: 2px; min-width: 84px; }
+.homework-q-title { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.homework-status { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.homework-status.is-done { background: #e8f7ee; color: var(--green); }
+.homework-status.is-todo { background: #f1f3f8; color: var(--muted); }
+.homework-status.is-overdue { background: #fdecec; color: var(--red); }
+.homework-empty-cell { color: var(--muted); font-size: .88rem; }
+.homework-back-link { justify-self: start; }
+
+@media (max-width: 760px) {
+  .homework-card { align-items: flex-start; flex-direction: column; }
+  .homework-row { grid-template-columns: 1fr; }
+  .homework-page { padding-top: 16px; }
+}
