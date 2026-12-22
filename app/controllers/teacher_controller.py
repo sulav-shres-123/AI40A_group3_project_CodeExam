@@ -9,6 +9,7 @@ from flask import Response, abort, request
 from app.controllers.base_controller import BaseController
 from app.database import get_db
 from app.models.exam import Exam
+from app.models.homework_assignment import HomeworkAssignment
 from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
 from app.models.question import Question
@@ -18,6 +19,7 @@ from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase
 from app.models.user import User
 from app.services import clock
+from app.services.homework import build_attempt_matrix, teacher_homework_rows
 from app.services.results import build_results, score_text
 
 MAX_COMMENT = 2000
@@ -64,6 +66,26 @@ class TeacherController(BaseController):
     def practice_bank(self):
         """Teacher authoring for exam-less practice questions (US-30)."""
         return self.render("teacher/practice.html", active_page="practice_bank")
+
+    def homework_list(self):
+        """Homework assigned by this teacher (US-31)."""
+        return self.render("teacher/homework_list.html", active_page="homework",
+                           homeworks=teacher_homework_rows(self.current_user.id))
+
+    def assign_homework(self):
+        """Form for assigning practice questions to one of the teacher's classes (US-31)."""
+        classes = SchoolClass.list_for_teacher(self.current_user.id)
+        questions = Question.list_practice()
+        return self.render("teacher/assign_homework.html", active_page="homework",
+                           classes=classes, questions=questions)
+
+    def homework_detail(self, homework_id):
+        """Attempt matrix for one homework owned by this teacher (US-31)."""
+        homework = self._owned_homework(homework_id)
+        school_class = SchoolClass.find_by_id(homework.class_id)
+        return self.render("teacher/homework_detail.html", active_page="homework",
+                           homework=homework, school_class=school_class,
+                           matrix=build_attempt_matrix(homework))
 
     def dashboard_extension(self):
         return self.render("teacher/dashboard.html", extension_page=True,
@@ -149,6 +171,14 @@ class TeacherController(BaseController):
         return self.redirect_to("teacher.submission_review", submission_id=submission.id)
 
     # ------------------------------------------------------------------ helpers
+    def _owned_homework(self, homework_id):
+        homework = HomeworkAssignment.find_by_id(homework_id)
+        if homework is None:
+            abort(404)
+        if homework.teacher_id != self.current_user.id:
+            abort(403)
+        return homework
+
     def _owned_exam(self, exam_id):
         exam = Exam.find_by_id(exam_id)
         if exam is None:

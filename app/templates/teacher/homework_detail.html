@@ -1,0 +1,98 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}{{ homework.title }} · Homework · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/homework.css') }}">
+{% endblock %}
+
+{% block teacher_content %}
+<section class="homework-page">
+  <header class="homework-head">
+    <div>
+      <p class="homework-kicker">Teacher homework</p>
+      <h1>{{ homework.title }}</h1>
+      <p class="muted">
+        {{ school_class.name if school_class else "Unknown class" }}{% if school_class and school_class.section %} · Section {{ school_class.section }}{% endif %}
+      </p>
+    </div>
+    <a class="btn" id="backToHomework" href="{{ url_for('teacher.homework_list') }}">Back to homework</a>
+  </header>
+
+  <section class="homework-detail-card">
+    <div class="homework-detail-top">
+      <div>
+        <p class="homework-kicker">Attempt overview</p>
+        <h2>Student attempts</h2>
+        <p class="muted">Each cell shows whether the student has attempted that question for this homework.</p>
+      </div>
+    </div>
+
+    <dl class="homework-summary">
+      <div>
+        <dt>Due</dt>
+        <dd>
+          {% if homework.due_at %}
+            <time datetime="{{ homework.due_at.isoformat() }}Z">{{ homework.due_at.strftime('%d %b %Y, %H:%M') }} UTC</time>
+          {% else %}
+            No due date
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Questions</dt>
+        <dd>{{ matrix.questions|length }}</dd>
+      </div>
+      <div>
+        <dt>Attempted</dt>
+        <dd>{{ matrix.attempted_count }} of {{ matrix.total_cells }}</dd>
+      </div>
+    </dl>
+
+    {% if matrix.students and matrix.questions %}
+      <div class="homework-table-wrap">
+        <table class="homework-table" id="homeworkAttemptMatrix" aria-label="Attempts by student and question">
+          <thead>
+            <tr>
+              <th scope="col">Student</th>
+              {% for question in matrix.questions %}
+                <th scope="col">
+                  <span class="homework-q-head">
+                    <span>Q{{ loop.index }}</span>
+                    <span class="homework-q-title" title="{{ question.title }}">{{ question.title }}</span>
+                  </span>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for student in matrix.students %}
+              <tr>
+                <td>
+                  <span class="homework-student">
+                    <span class="homework-student-name">{{ student.name }}</span>
+                    <span class="homework-student-email">{{ student.email }}</span>
+                  </span>
+                </td>
+                {% for cell in student.cells %}
+                  <td data-homework-cell="{{ student.student_id }}-{{ cell.question_id }}">
+                    {% if cell.attempted %}
+                      <span class="homework-status is-done">Attempted</span>
+                    {% else %}
+                      <span class="homework-status is-todo">Not attempted</span>
+                    {% endif %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif not matrix.questions %}
+      <p class="homework-note">This homework has no questions assigned.</p>
+    {% else %}
+      <p class="homework-note">No students are enrolled in this class yet.</p>
+    {% endif %}
+  </section>
+
+  <a class="back homework-back-link" href="{{ url_for('teacher.homework_list') }}">← All homework</a>
+</section>
+{% endblock %}

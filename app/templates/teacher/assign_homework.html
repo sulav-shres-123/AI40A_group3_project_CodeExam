@@ -1,0 +1,77 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Assign homework · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/homework.css') }}">
+{% endblock %}
+
+{% block teacher_content %}
+<section class="homework-page">
+  <header class="homework-head">
+    <div>
+      <p class="homework-kicker">Teacher homework</p>
+      <h1>Assign homework</h1>
+      <p class="muted">Choose a class, set a due date, and pick the practice questions students should complete.</p>
+    </div>
+    <a class="btn" href="{{ url_for('teacher.homework_list') }}">Back to homework</a>
+  </header>
+
+  <section class="homework-panel">
+    <form id="homeworkForm" novalidate>
+      <div class="homework-fields">
+        <label for="homeworkTitle">Title
+          <input id="homeworkTitle" name="title" maxlength="255" autocomplete="off" required>
+        </label>
+        <div class="homework-row">
+          <label for="homeworkClass">Class
+            <select id="homeworkClass" name="class_id" required>
+              <option value="">Select a class</option>
+              {% for school_class in classes %}
+                <option value="{{ school_class.id }}">{{ school_class.name }}{% if school_class.section %} ({{ school_class.section }}){% endif %}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label for="homeworkDueAt">Due date (UTC)
+            <input id="homeworkDueAt" name="due_at" type="datetime-local" required>
+            <span class="homework-hint">Stored and shown in UTC.</span>
+          </label>
+        </div>
+      </div>
+
+      <fieldset class="homework-questions">
+        <legend>Questions</legend>
+        <p class="muted">Select the practice questions to include. They appear in this order to students.</p>
+        {% if questions %}
+          <div class="homework-question-list">
+            {% for question in questions %}
+              <label class="homework-question-option" for="question-{{ question.id }}">
+                <input type="checkbox" id="question-{{ question.id }}" name="question_ids" value="{{ question.id }}">
+                <span class="homework-question-copy">
+                  <span class="homework-question-title">{{ question.title }}</span>
+                  <span class="homework-question-meta">Q{{ question.position }} · {{ question.topic }} · {{ question.difficulty }} · {{ "%.0f"|format(question.points) }} pts</span>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="homework-note" id="homeworkNoQuestions">No practice questions are available yet. Create one in Practice Authoring first.</p>
+        {% endif %}
+      </fieldset>
+
+      {% if not classes %}
+        <p class="homework-note" id="homeworkNoClasses">You do not have any classes yet. Create a class before assigning homework.</p>
+      {% endif %}
+
+      <p class="homework-error" id="homeworkFormError" role="alert" hidden></p>
+
+      <div class="homework-form-actions">
+        <a class="btn" href="{{ url_for('teacher.homework_list') }}">Cancel</a>
+        <button type="submit" class="btn primary" id="saveHomework"{% if not classes or not questions %} disabled{% endif %}>Assign homework</button>
+      </div>
+    </form>
+  </section>
+</section>
+{% endblock %}
+
+{% block teacher_scripts %}
+<script src="{{ url_for('static', filename='js/homework_form.js') }}"></script>
+{% endblock %}
