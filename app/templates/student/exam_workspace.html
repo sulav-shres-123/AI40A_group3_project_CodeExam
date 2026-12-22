@@ -62,11 +62,7 @@
       <div class="ws-course">
         <span class="ws-course-name">{{ 'Practice' if is_practice else course_name|default('') or 'CodeExam' }}</span>
         <span class="ws-sep">/</span>
-<<<<<<< HEAD
-        <span class="ws-exam-badge" id="examTitle">{{ (homework_title or 'Homework') ~ ' · Homework' if is_homework else ((practice_set_title or 'Practice set') ~ ' · Practice set' if is_practice_set else ('Practice · Untimed' if is_practice else 'Midterm Exam · Spring 2026')) }}</span>
-=======
-        <span class="ws-exam-badge" id="examTitle">{{ 'Practice · Untimed' if is_practice else exam_title or 'Exam' }}</span>
->>>>>>> db89d2cd86af512512a394ad75bd9d27c53590c6
+        <span class="ws-exam-badge" id="examTitle">{{ (homework_title or 'Homework') ~ ' · Homework' if is_homework else ((practice_set_title or 'Practice set') ~ ' · Practice set' if is_practice_set else ('Practice · Untimed' if is_practice else exam_title or 'Exam')) }}</span>
       </div>
     </div>
 
@@ -121,13 +117,8 @@
     <section class="ws-problem" aria-label="Problem description">
       <div class="qnav">
         <div class="qnav-head">
-<<<<<<< HEAD
-          <span class="qnav-title">{{ icon("terminal") }} {{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Midterm Assessment')) }}</span>
+          <span class="qnav-title">{{ icon("terminal") }} {{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Exam questions')) }}</span>
           <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_untimed else '45 marks total' }}</span>
-=======
-          <span class="qnav-title">{{ icon("terminal") }} {{ 'Practice question' if is_practice else 'Exam questions' }}</span>
-          <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_practice else '45 marks total' }}</span>
->>>>>>> db89d2cd86af512512a394ad75bd9d27c53590c6
         </div>
 
         <div class="qnav-current">
