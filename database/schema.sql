@@ -45,10 +45,15 @@ CREATE TABLE questions (
     author_id     INT NULL,
     source        VARCHAR(20) NOT NULL,
     approved_at   DATETIME NULL,
+    -- US-60/61: student-authored practice questions stay pending until a teacher approves them
+    moderation_status VARCHAR(20) NOT NULL DEFAULT 'approved',
+    rejection_reason VARCHAR(500) NULL,
     CONSTRAINT fk_questions_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
     CONSTRAINT fk_questions_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student')),
-    CONSTRAINT ck_questions_difficulty CHECK (difficulty IN ('Easy', 'Medium', 'Hard'))
+    CONSTRAINT ck_questions_difficulty CHECK (difficulty IN ('Easy', 'Medium', 'Hard')),
+    CONSTRAINT ck_questions_moderation
+        CHECK (moderation_status IN ('pending', 'approved', 'rejected'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE test_cases (
@@ -221,6 +226,73 @@ CREATE TABLE grade_overrides (
     CONSTRAINT fk_go_teacher FOREIGN KEY (teacher_id)
         REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_go_manual_score CHECK (manual_score >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-58/59: homework is assigned to one class with a soft due date and reuses practice questions.
+CREATE TABLE homework_assignments (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    teacher_id INT NOT NULL,
+    class_id   INT NOT NULL,
+    title      VARCHAR(255) NOT NULL,
+    due_at     DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_homework_assignments_class (class_id, due_at),
+    CONSTRAINT fk_homework_assignments_teacher FOREIGN KEY (teacher_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_homework_assignments_class FOREIGN KEY (class_id)
+        REFERENCES classes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE homework_questions (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    homework_id INT NOT NULL,
+    question_id INT NOT NULL,
+    position    INT NOT NULL,
+    CONSTRAINT uq_homework_questions UNIQUE (homework_id, question_id),
+    CONSTRAINT fk_homework_questions_homework FOREIGN KEY (homework_id)
+        REFERENCES homework_assignments (id) ON DELETE CASCADE,
+    CONSTRAINT fk_homework_questions_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-59: one saved draft per student/question, so leaving and returning restores work.
+CREATE TABLE homework_drafts (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    homework_id INT NOT NULL,
+    student_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    code        MEDIUMTEXT NOT NULL,
+    saved_at    DATETIME NOT NULL,
+    CONSTRAINT uq_homework_drafts UNIQUE (homework_id, student_id, question_id),
+    KEY idx_homework_drafts_student (student_id, homework_id),
+    CONSTRAINT fk_homework_drafts_homework FOREIGN KEY (homework_id)
+        REFERENCES homework_assignments (id) ON DELETE CASCADE,
+    CONSTRAINT fk_homework_drafts_student FOREIGN KEY (student_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_homework_drafts_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-59: homework attempts are separate from exam submissions and practice history.
+CREATE TABLE homework_attempts (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    homework_id  INT NOT NULL,
+    student_id   INT NOT NULL,
+    question_id  INT NOT NULL,
+    code         MEDIUMTEXT NOT NULL,
+    status       VARCHAR(20) NOT NULL,
+    tests_passed INT NULL,
+    tests_total  INT NULL,
+    is_late      TINYINT(1) NOT NULL DEFAULT 0,
+    attempted_at DATETIME NOT NULL,
+    KEY idx_homework_attempts_student (student_id, homework_id, attempted_at, id),
+    CONSTRAINT fk_homework_attempts_homework FOREIGN KEY (homework_id)
+        REFERENCES homework_assignments (id) ON DELETE CASCADE,
+    CONSTRAINT fk_homework_attempts_student FOREIGN KEY (student_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_homework_attempts_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE,
+    CONSTRAINT ck_homework_attempts_status CHECK (status IN ('completed', 'error'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Append-only auto-save history (US-16). Every save is a new row, never an update, so a
