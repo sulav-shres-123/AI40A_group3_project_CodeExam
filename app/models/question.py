@@ -11,14 +11,16 @@ class Question(BaseModel):
     TABLE = "questions"
     COLUMNS = ("id", "exam_id", "position", "title", "topic", "difficulty", "statement",
                "starter_code", "points", "cpu_limit", "memory_limit", "author_id", "source",
-               "approved_at")
+               "approved_at", "moderation_status", "rejection_reason")
     EDITABLE = ("position", "title", "topic", "difficulty", "statement", "starter_code",
                 "points", "cpu_limit", "memory_limit")  # update() is inherited and uses this
     SOURCES = ("teacher", "student")
     DIFFICULTIES = ("Easy", "Medium", "Hard")
+    MODERATION_STATUSES = ("pending", "approved", "rejected")
 
     def __init__(self, id, exam_id, position, title, topic, difficulty, statement,
-                 starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at):
+                 starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at,
+                 moderation_status=None, rejection_reason=None):
         self.id = id
         self.exam_id = exam_id
         self.position = position
@@ -33,6 +35,8 @@ class Question(BaseModel):
         self.author_id = author_id
         self.source = source
         self.approved_at = approved_at
+        self.moderation_status = moderation_status or "approved"
+        self.rejection_reason = rejection_reason
 
     # from_row, find_by_id, update, delete: inherited from BaseModel
 
@@ -53,13 +57,13 @@ class Question(BaseModel):
         Draft and published exams never enter the practice bank.
         """
         if student_id is None:
-            return "exam_id IS NULL", ()
+            return "moderation_status = 'approved' AND exam_id IS NULL", ()
         return (
-            "(exam_id IS NULL OR exam_id IN ("
+            "(moderation_status = 'approved' AND (exam_id IS NULL OR exam_id IN ("
             "SELECT e.id FROM exams e"
             " JOIN exam_classes ec ON ec.exam_id = e.id"
             " JOIN class_students cs ON cs.class_id = ec.class_id"
-            " WHERE cs.student_id = %s AND e.status IN ('closed', 'archived')))",
+            " WHERE cs.student_id = %s AND e.status IN ('closed', 'archived'))))",
             (student_id,),
         )
 
@@ -100,6 +104,34 @@ class Question(BaseModel):
         return cls.from_rows(rows)
 
     @classmethod
+    def list_authored_by_student(cls, student_id):
+        """Every practice question a student submitted, with its moderation status (US-60)."""
+        rows = cls.db().fetch_all(
+            "SELECT * FROM questions WHERE exam_id IS NULL AND author_id = %s"
+            " AND source = 'student' ORDER BY id DESC", (student_id,))
+        return cls.from_rows(rows)
+
+    @classmethod
+    def list_pending_for_teacher(cls, teacher_id):
+        """Pending student questions from students enrolled in this teacher's classes (US-61)."""
+        rows = cls.db().fetch_all(
+            """SELECT q.*, u.name AS author_name, u.email AS author_email
+               FROM questions q
+               JOIN users u ON u.id = q.author_id
+               WHERE q.exam_id IS NULL AND q.source = 'student'
+                 AND q.moderation_status = 'pending'
+                 AND EXISTS (
+                   SELECT 1 FROM class_students cs
+                   JOIN classes c ON c.id = cs.class_id
+                   WHERE cs.student_id = q.author_id AND c.teacher_id = %s)
+               ORDER BY q.id""", (teacher_id,))
+        return [{
+            "question": cls.from_row(row),
+            "author_name": row["author_name"],
+            "author_email": row["author_email"],
+        } for row in rows]
+
+    @classmethod
     def practice_topics(cls, student_id=None):
         scope, params = cls._practice_scope(student_id)
         rows = cls.db().fetch_all(
@@ -127,17 +159,24 @@ class Question(BaseModel):
     @classmethod
     def create(cls, exam_id, author_id, title, statement, starter_code="",
                points=10, cpu_limit=1.0, memory_limit=262144, position=None,
-               source="teacher", topic="General", difficulty="Medium"):
+               source="teacher", topic="General", difficulty="Medium",
+               moderation_status=None, rejection_reason=None):
         if source not in cls.SOURCES:
             raise ValueError(f"Unknown question source: {source}")
         if difficulty not in cls.DIFFICULTIES:
             raise ValueError(f"Unknown question difficulty: {difficulty}")
+        if moderation_status is None:
+            moderation_status = "pending" if source == "student" else "approved"
+        if moderation_status not in cls.MODERATION_STATUSES:
+            raise ValueError(f"Unknown moderation status: {moderation_status}")
         if position is None:
             position = cls.next_position(exam_id)
         return cls.insert(exam_id=exam_id, position=position, title=title, topic=topic,
                           difficulty=difficulty, statement=statement, starter_code=starter_code,
                           points=points, cpu_limit=cpu_limit, memory_limit=memory_limit,
-                          author_id=author_id, source=source, approved_at=None)
+                          author_id=author_id, source=source, approved_at=None,
+                          moderation_status=moderation_status,
+                          rejection_reason=rejection_reason)
 
     def to_dict(self):
         return {
@@ -155,6 +194,8 @@ class Question(BaseModel):
             "author_id": self.author_id,
             "source": self.source,
             "approved_at": self.iso(self.approved_at),
+            "moderation_status": self.moderation_status,
+            "rejection_reason": self.rejection_reason,
         }
 
     def to_student_dict(self):
