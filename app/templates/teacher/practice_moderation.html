@@ -1,0 +1,118 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Practice moderation · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_moderation.css') }}">
+{% endblock %}
+
+{% block teacher_content %}
+<div class="teacher-moderation">
+  <header class="practice-author-head">
+    <p class="practice-author-kicker">Teacher moderation</p>
+    <h1>Practice question moderation</h1>
+    <p class="muted">Pending questions from students in your classes. Edit and approve to publish
+      to the practice bank, or reject with a short reason.</p>
+    <a class="btn btn-secondary" href="{{ url_for('teacher.practice_bank') }}">Back to practice authoring</a>
+  </header>
+
+  {% if error %}
+  <p class="form-error moderation-error" id="moderationError" role="alert">{{ error }}</p>
+  {% endif %}
+
+  {% if pending %}
+  <div class="moderation-list">
+    {% for item in pending %}
+    {% set q = item.question %}
+    {% set editing = submitted and submitted.question_id == q.id %}
+    {% set rows = submitted.tests if editing else item.tests %}
+    <article class="moderation-card" id="question-{{ q.id }}">
+      <header class="moderation-card-head">
+        <div>
+          <h2>{{ q.title }}</h2>
+          <p class="muted">by {{ item.author_name }} ({{ item.author_email }}) ·
+            {{ q.topic }} · {{ q.difficulty }}</p>
+        </div>
+        <span class="moderation-status is-pending">Pending</span>
+      </header>
+
+      <form method="post" action="{{ url_for('teacher.moderate_question', question_id=q.id) }}"
+            class="moderation-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="modTitle{{ q.id }}">Title
+          <input id="modTitle{{ q.id }}" name="title" maxlength="255"
+                 value="{{ submitted.title if editing else q.title }}" required>
+        </label>
+        <label for="modStatement{{ q.id }}">Problem statement
+          <textarea id="modStatement{{ q.id }}" name="statement" rows="6"
+                    required>{{ submitted.statement if editing else q.statement }}</textarea>
+        </label>
+        <label for="modStarter{{ q.id }}">Starter code
+          <textarea id="modStarter{{ q.id }}" name="starter_code" rows="3"
+                    spellcheck="false">{{ submitted.starter_code if editing else q.starter_code }}</textarea>
+        </label>
+
+        <fieldset class="practice-tests-field">
+          <legend>Test cases</legend>
+          <div class="moderation-test-rows" data-test-rows>
+            {% for test in rows %}
+            <div class="practice-test-row test-row">
+              <label>Input
+                <textarea name="test_stdin" rows="2" class="practice-test-stdin">{{ test.stdin }}</textarea>
+              </label>
+              <label>Expected output
+                <textarea name="test_expected" rows="2" class="practice-test-output">{{ test.expected_stdout }}</textarea>
+              </label>
+              <label class="practice-test-hidden">
+                <input type="hidden" name="test_is_hidden" value="0">
+                <input type="checkbox" name="test_is_hidden" value="1"{% if test.is_hidden %} checked{% endif %}>
+                Hidden
+              </label>
+              <button type="button" class="btn btn-secondary" data-remove-test>Remove</button>
+            </div>
+            {% endfor %}
+          </div>
+          <button type="button" class="btn btn-secondary" data-add-test>+ Add test case</button>
+          <template data-test-template>
+            <div class="practice-test-row test-row">
+              <label>Input
+                <textarea name="test_stdin" rows="2" class="practice-test-stdin"></textarea>
+              </label>
+              <label>Expected output
+                <textarea name="test_expected" rows="2" class="practice-test-output"></textarea>
+              </label>
+              <label class="practice-test-hidden">
+                <input type="hidden" name="test_is_hidden" value="0">
+                <input type="checkbox" name="test_is_hidden" value="1">
+                Hidden
+              </label>
+              <button type="button" class="btn btn-secondary" data-remove-test>Remove</button>
+            </div>
+          </template>
+        </fieldset>
+
+        <label for="modReason{{ q.id }}">Rejection reason (required to reject)
+          <textarea id="modReason{{ q.id }}" name="rejection_reason" rows="2"
+                    maxlength="500">{{ submitted.rejection_reason if editing else "" }}</textarea>
+        </label>
+
+        <div class="moderation-actions">
+          <button type="submit" name="action" value="save" class="btn btn-secondary">Save edits</button>
+          <button type="submit" name="action" value="approve" class="btn btn-primary">Approve &amp; publish</button>
+          <button type="submit" name="action" value="reject"
+                  class="btn btn-secondary moderation-reject">Reject</button>
+        </div>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty" id="moderationEmpty">
+    <p>No pending practice questions.</p>
+    <p class="muted">Student submissions from your classes will appear here for approval.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block teacher_scripts %}
+<script src="{{ url_for('static', filename='js/test_rows.js') }}"></script>
+{% endblock %}
