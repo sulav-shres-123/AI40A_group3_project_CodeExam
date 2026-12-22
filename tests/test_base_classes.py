@@ -34,6 +34,7 @@ from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
 from app.models.question import Question
 from app.models.school_class import SchoolClass
+from app.models.similarity_pair import SimilarityPair
 from app.models.user import User
 from app.routes.admin_routes import AdminRoutes
 from app.routes.api.admin_api_routes import AdminApiRoutes
@@ -57,7 +58,7 @@ CaseModel = test_case_model.TestCase      # names not starting with "Test", so p
 CaseApiController = test_case_api_module.TestCaseApiController
 CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
 ALL_MODELS = [AuditLog, DiscussionPost, Exam, ExamSession, GradeOverride, Question,
-              SchoolClass, CaseModel, User]
+              SchoolClass, SimilarityPair, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")

@@ -104,8 +104,10 @@ def _ensure_columns(db, changes):
     columns = [
         ("users", "must_change_password", "TINYINT(1) NOT NULL DEFAULT 0 AFTER active"),
         ("users", "profile_photo", "VARCHAR(255) NULL AFTER must_change_password"),
+        ("exams", "similarity_enabled", "TINYINT(1) NOT NULL DEFAULT 0 AFTER status"),
         ("questions", "topic", "VARCHAR(120) NOT NULL DEFAULT 'General' AFTER title"),
         ("questions", "difficulty", "VARCHAR(10) NOT NULL DEFAULT 'Medium' AFTER topic"),
+        ("questions", "similarity_enabled", "TINYINT(1) NOT NULL DEFAULT 0 AFTER approved_at"),
         ("submissions", "auto_submitted", "TINYINT(1) NOT NULL DEFAULT 0 AFTER is_final"),
         ("submissions", "attempts", "INT NOT NULL DEFAULT 0"),
         ("submissions", "claimed_at", "DATETIME NULL"),

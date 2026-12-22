@@ -11,14 +11,15 @@ class Question(BaseModel):
     TABLE = "questions"
     COLUMNS = ("id", "exam_id", "position", "title", "topic", "difficulty", "statement",
                "starter_code", "points", "cpu_limit", "memory_limit", "author_id", "source",
-               "approved_at")
+               "approved_at", "similarity_enabled")
     EDITABLE = ("position", "title", "topic", "difficulty", "statement", "starter_code",
                 "points", "cpu_limit", "memory_limit")  # update() is inherited and uses this
     SOURCES = ("teacher", "student")
     DIFFICULTIES = ("Easy", "Medium", "Hard")
 
     def __init__(self, id, exam_id, position, title, topic, difficulty, statement,
-                 starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at):
+                 starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at,
+                 similarity_enabled=0):
         self.id = id
         self.exam_id = exam_id
         self.position = position
@@ -33,6 +34,7 @@ class Question(BaseModel):
         self.author_id = author_id
         self.source = source
         self.approved_at = approved_at
+        self.similarity_enabled = bool(similarity_enabled)
 
     # from_row, find_by_id, update, delete: inherited from BaseModel
 
@@ -154,6 +156,10 @@ class Question(BaseModel):
                           points=points, cpu_limit=cpu_limit, memory_limit=memory_limit,
                           author_id=author_id, source=source, approved_at=None)
 
+    def set_similarity_enabled(self, enabled):
+        """Opt this question in/out of local similarity (the exam master switch still applies)."""
+        return self.save(similarity_enabled=int(bool(enabled)))
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -170,6 +176,7 @@ class Question(BaseModel):
             "author_id": self.author_id,
             "source": self.source,
             "approved_at": self.iso(self.approved_at),
+            "similarity_enabled": bool(self.similarity_enabled),
         }
 
     def to_student_dict(self):
