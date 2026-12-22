@@ -177,7 +177,76 @@ CREATE TABLE submission_results (
         REFERENCES test_cases (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Ungraded practice history (US-30), kept separate from exam submissions on purpose.
+-- US-31/US-32: teacher-assigned homework. A soft due date never locks submission.
+CREATE TABLE homework_assignments (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    teacher_id INT NOT NULL,
+    class_id   INT NOT NULL,
+    title      VARCHAR(255) NOT NULL,
+    due_at     DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_hw_teacher FOREIGN KEY (teacher_id) REFERENCES users (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_hw_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE RESTRICT,
+    KEY idx_hw_class (class_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE homework_questions (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    homework_id INT NOT NULL,
+    question_id INT NOT NULL,
+    position    INT NOT NULL,
+    CONSTRAINT uq_hw_question UNIQUE (homework_id, question_id),
+    CONSTRAINT fk_hq_homework FOREIGN KEY (homework_id)
+        REFERENCES homework_assignments (id) ON DELETE CASCADE,
+    CONSTRAINT fk_hq_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Draft code for homework, append-only like exam code_snapshots so leaving and returning
+-- restores the student's latest work.
+CREATE TABLE homework_snapshots (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    homework_id INT NOT NULL,
+    student_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    code        MEDIUMTEXT NOT NULL,
+    saved_at    DATETIME NOT NULL,
+    KEY idx_hs_lookup (homework_id, student_id, question_id, id),
+    CONSTRAINT fk_hs_homework FOREIGN KEY (homework_id)
+        REFERENCES homework_assignments (id) ON DELETE CASCADE,
+    CONSTRAINT fk_hs_student FOREIGN KEY (student_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_hs_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Teacher-authored practice sets: ordered bundles of practice questions. A NULL class_id
+-- means every student can open the set; otherwise only students in that class can.
+CREATE TABLE practice_sets (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    teacher_id INT NOT NULL,
+    class_id   INT NULL,
+    title      VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ps_teacher FOREIGN KEY (teacher_id) REFERENCES users (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ps_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE RESTRICT,
+    KEY idx_ps_teacher (teacher_id),
+    KEY idx_ps_class (class_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE practice_set_questions (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    set_id      INT NOT NULL,
+    question_id INT NOT NULL,
+    position    INT NOT NULL,
+    CONSTRAINT uq_psq_question UNIQUE (set_id, question_id),
+    CONSTRAINT fk_psq_set FOREIGN KEY (set_id)
+        REFERENCES practice_sets (id) ON DELETE CASCADE,
+    CONSTRAINT fk_psq_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ungraded practice and homework history (US-30/US-32), kept separate from exam submissions.
 CREATE TABLE practice_attempts (
     id           INT AUTO_INCREMENT PRIMARY KEY,
     student_id   INT NOT NULL,
@@ -187,12 +256,17 @@ CREATE TABLE practice_attempts (
     tests_passed INT NULL,
     tests_total  INT NULL,
     attempted_at DATETIME NOT NULL,
+    homework_id  INT NULL,
+    is_late      TINYINT(1) NOT NULL DEFAULT 0,
     KEY idx_practice_attempts_student (student_id, attempted_at, id),
     KEY idx_practice_attempts_question (question_id),
+    KEY idx_practice_attempts_homework (homework_id, student_id, question_id),
     CONSTRAINT fk_practice_attempts_student FOREIGN KEY (student_id)
         REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_practice_attempts_question FOREIGN KEY (question_id)
         REFERENCES questions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_practice_attempts_homework FOREIGN KEY (homework_id)
+        REFERENCES homework_assignments (id) ON DELETE CASCADE,
     CONSTRAINT ck_practice_attempts_status CHECK (status IN ('completed', 'error'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -306,4 +380,40 @@ CREATE TABLE code_snapshots (
     CONSTRAINT fk_cs_session FOREIGN KEY (session_id) REFERENCES exam_sessions (id) ON DELETE CASCADE,
     CONSTRAINT fk_cs_question FOREIGN KEY (question_id) REFERENCES questions (id) ON DELETE CASCADE,
     INDEX idx_cs_lookup (session_id, question_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-34: class discussion board posts. created_at comes from the server clock.
+CREATE TABLE discussion_posts (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    class_id    INT NOT NULL,
+    author_id   INT NOT NULL,
+    question_id INT NULL,
+    body        TEXT NOT NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_dp_class_created (class_id, created_at, id),
+    CONSTRAINT fk_dp_class FOREIGN KEY (class_id)
+        REFERENCES classes (id) ON DELETE CASCADE,
+    CONSTRAINT fk_dp_author FOREIGN KEY (author_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_dp_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-35: every AI hint a student received, in practice or homework (never in an exam).
+-- code_hash and code_lines say which version of the code a hint was about; the rows also
+-- count towards the per-student hint limit. created_at comes from the server clock.
+CREATE TABLE ai_hints (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    student_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    homework_id INT NULL,
+    code_hash   CHAR(64) NOT NULL,
+    code_lines  INT NOT NULL,
+    hint        TEXT NOT NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_ah_student_created (student_id, created_at),
+    CONSTRAINT fk_ah_student FOREIGN KEY (student_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ah_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

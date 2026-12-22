@@ -12,6 +12,7 @@ import app.routes.api.test_case_api_routes as test_case_routes_module
 from app.controllers.admin_controller import AdminController
 from app.controllers.api.admin_api import AdminApiController
 from app.controllers.api.class_api import ClassApiController
+from app.controllers.api.discussion_api import DiscussionApiController
 from app.controllers.api.exam_api import ExamApiController
 from app.controllers.api.exam_content_controller import ExamContentController
 from app.controllers.api.homework_api import HomeworkApiController
@@ -28,6 +29,7 @@ from app.controllers.student_controller import StudentController
 from app.controllers.teacher_controller import TeacherController
 from app.models.audit_log import AuditLog
 from app.models.base_model import BaseModel
+from app.models.discussion_post import DiscussionPost
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
@@ -40,6 +42,7 @@ from app.models.user import User
 from app.routes.admin_routes import AdminRoutes
 from app.routes.api.admin_api_routes import AdminApiRoutes
 from app.routes.api.class_api_routes import ClassApiRoutes
+from app.routes.api.discussion_api_routes import DiscussionApiRoutes
 from app.routes.api.exam_api_routes import ExamApiRoutes
 from app.routes.api.homework_api_routes import HomeworkApiRoutes
 from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
@@ -58,8 +61,13 @@ from tests.conftest import STUDENT
 CaseModel = test_case_model.TestCase      # names not starting with "Test", so pytest skips them
 CaseApiController = test_case_api_module.TestCaseApiController
 CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
+<<<<<<< HEAD
 ALL_MODELS = [AuditLog, Exam, ExamSession, GradeOverride, HomeworkAssignment, HomeworkDraft,
               HomeworkAttempt, Question, SchoolClass, CaseModel, User]
+=======
+ALL_MODELS = [AuditLog, DiscussionPost, Exam, ExamSession, GradeOverride, Question,
+              SchoolClass, CaseModel, User]
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -300,14 +308,14 @@ def test_owned_checks_answer_404_for_missing_records(app):
 
 @pytest.mark.parametrize("controller", [
     AdminController, AuthController, MainController, StudentController, TeacherController,
-    AdminApiController, ClassApiController])
+    AdminApiController, ClassApiController, DiscussionApiController])
 def test_controllers_inherit_base_controller(controller):
     assert issubclass(controller, BaseController)
 
 
 @pytest.mark.parametrize("controller", [
     AdminController, AuthController, MainController, StudentController, TeacherController,
-    AdminApiController, ClassApiController])
+    AdminApiController, ClassApiController, DiscussionApiController])
 def test_controllers_do_not_rewrite_the_parent_helpers(controller):
     for helper in ("render", "ok", "error", "json_body", "find_or_404", "find_owned",
                    "transaction", "audit", "current_user"):
@@ -346,8 +354,13 @@ def test_copied_ownership_helpers_are_gone(module, name):
 
 ALL_ROUTES = [AuthRoutes, MainRoutes, TeacherRoutes, StudentRoutes, AdminRoutes,
               ExamApiRoutes, QuestionApiRoutes, CaseApiRoutes, AdminApiRoutes, ClassApiRoutes,
+<<<<<<< HEAD
               RunApiRoutes, HomeworkApiRoutes, StudentExamApiRoutes, SessionQuestionApiRoutes,
               SessionApiRoutes, MonitoringApiRoutes]
+=======
+              DiscussionApiRoutes, RunApiRoutes, StudentExamApiRoutes,
+              SessionQuestionApiRoutes, SessionApiRoutes, MonitoringApiRoutes]
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
 
 @pytest.mark.parametrize("routes", ALL_ROUTES)
@@ -403,6 +416,10 @@ EXPECTED_URLS = {
     "student.practice_bank": ("/practice", {"GET"}),
     "student.practice_history": ("/practice/history", {"GET"}),
     "student.practice_attempt": ("/practice/<int:question_id>", {"GET"}),
+<<<<<<< HEAD
+=======
+    "student.practice_set": ("/practice/sets/<int:set_id>", {"GET"}),
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     "student.homework": ("/homework/<int:homework_id>", {"GET"}),
     "teacher.practice_bank": ("/teacher/practice", {"GET"}),
     "teacher.practice_moderation": ("/teacher/practice/moderation", {"GET"}),
@@ -437,6 +454,9 @@ EXPECTED_URLS = {
     "class_api.move_student": ("/api/classes/<int:class_id>/students/<int:student_id>/move",
                                {"POST"}),
     "class_api.upload_roster": ("/api/classes/<int:class_id>/roster", {"POST"}),
+    "discussion_api.list_posts": ("/api/classes/<int:class_id>/discussion", {"GET"}),
+    "discussion_api.create_post": ("/api/classes/<int:class_id>/discussion", {"POST"}),
+    "ai_hint_api.hint": ("/api/ai/hint", {"POST"}),
     "exam_api.list_exams": ("/api/exams", {"GET"}),
     "exam_api.create_exam": ("/api/exams", {"POST"}),
     "exam_api.get_exam": ("/api/exams/<int:exam_id>", {"GET"}),
@@ -454,6 +474,8 @@ EXPECTED_URLS = {
     "question_api.create_question": ("/api/exams/<int:exam_id>/questions", {"POST"}),
     "question_api.list_practice": ("/api/teacher/practice/questions", {"GET"}),
     "question_api.create_practice": ("/api/teacher/practice/questions", {"POST"}),
+    "question_api.list_practice_sets": ("/api/teacher/practice/sets", {"GET"}),
+    "question_api.create_practice_set": ("/api/teacher/practice/sets", {"POST"}),
     "question_api.update_question": ("/api/questions/<int:question_id>", {"PATCH", "PUT"}),
     "question_api.delete_question": ("/api/questions/<int:question_id>", {"DELETE"}),
     "test_case_api.list_tests": ("/api/questions/<int:question_id>/tests", {"GET"}),
@@ -462,15 +484,45 @@ EXPECTED_URLS = {
     "test_case_api.delete_test": ("/api/tests/<int:test_id>", {"DELETE"}),
     "run_api.run_code": ("/api/student/run", {"POST"}),
     "practice_api.list_questions": ("/api/practice/questions", {"GET"}),
+    "practice_api.list_sets": ("/api/practice/sets", {"GET"}),
+    "practice_api.get_set": ("/api/practice/sets/<int:set_id>", {"GET"}),
     "practice_api.history": ("/api/practice/history", {"GET"}),
     "practice_api.get_question": ("/api/practice/questions/<int:question_id>", {"GET"}),
     "practice_api.create_attempt": ("/api/practice/questions/<int:question_id>/attempts",
                                      {"POST"}),
     "homework_api.list_homework": ("/api/homework", {"GET"}),
     "homework_api.get_homework": ("/api/homework/<int:homework_id>", {"GET"}),
+<<<<<<< HEAD
     "homework_api.save_draft": ("/api/homework/<int:homework_id>/draft", {"PATCH", "PUT"}),
     "homework_api.save_code": ("/api/homework/<int:homework_id>/code", {"PUT"}),
     "homework_api.create_attempt": ("/api/homework/<int:homework_id>/attempt", {"POST"}),
+=======
+    "homework_api.get_homework_question": (
+        "/api/homework/<int:homework_id>/questions/<int:question_id>", {"GET"}),
+    "homework_api.save_homework_code": ("/api/homework/<int:homework_id>/code",
+                                        {"POST", "PUT"}),
+    "homework_api.save_homework_code_question": (
+        "/api/homework/<int:homework_id>/questions/<int:question_id>/code",
+        {"POST", "PUT"}),
+    "homework_api.save_homework": ("/api/homework/<int:homework_id>/save",
+                                   {"POST", "PUT"}),
+    "homework_api.save_homework_question": (
+        "/api/homework/<int:homework_id>/questions/<int:question_id>/save",
+        {"POST", "PUT"}),
+    "homework_api.save_homework_draft": ("/api/homework/<int:homework_id>/draft",
+                                         {"POST", "PUT"}),
+    "homework_api.save_homework_draft_question": (
+        "/api/homework/<int:homework_id>/questions/<int:question_id>/draft",
+        {"POST", "PUT"}),
+    "homework_api.create_homework_attempt": ("/api/homework/<int:homework_id>/attempt",
+                                             {"POST"}),
+    "homework_api.create_homework_question_attempt": (
+        "/api/homework/<int:homework_id>/questions/<int:question_id>/attempt", {"POST"}),
+    "homework_api.list_homework_attempts": ("/api/homework/<int:homework_id>/attempts",
+                                            {"GET"}),
+    "homework_api.list_teacher_homework": ("/api/teacher/homework", {"GET"}),
+    "homework_api.create_teacher_homework": ("/api/teacher/homework", {"POST"}),
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     "student_exam_api.list_exams": ("/api/student/exams", {"GET"}),
     "student_exam_api.instructions": ("/api/exams/<int:exam_id>/instructions", {"GET"}),
     "student_exam_api.start_exam": ("/api/exams/<int:exam_id>/start", {"POST"}),

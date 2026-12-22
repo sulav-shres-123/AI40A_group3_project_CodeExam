@@ -17,6 +17,8 @@ class StudentRoutes(BaseRoutes):
         self.add("/practice/new", "practice_new", c.practice_new, roles=STUDENTS,
                  methods=["GET", "POST"])
         self.add("/practice/history", "practice_history", c.practice_history, roles=STUDENTS)
+        self.add("/practice/sets/<int:set_id>", "practice_set", c.practice_set,
+                 roles=STUDENTS)
         self.add("/practice/<int:question_id>", "practice_attempt", c.practice_attempt,
                  roles=STUDENTS)
         self.add("/homework/<int:homework_id>", "homework", c.homework, roles=STUDENTS)

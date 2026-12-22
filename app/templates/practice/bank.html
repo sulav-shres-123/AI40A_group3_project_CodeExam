@@ -13,6 +13,15 @@
     <p><a class="btn btn-secondary" id="submitPracticeLink" href="{{ url_for('student.practice_new') }}">Submit a question</a></p>
   </header>
 
+  <section class="practice-sets" id="practiceSetsSection" aria-labelledby="practiceSetsHeading" hidden>
+    <div class="practice-chapter-head">
+      <h2 id="practiceSetsHeading">Practice sets</h2>
+      <span class="practice-chapter-count" id="practiceSetsCount"></span>
+    </div>
+    <p class="form-error" id="practiceSetsError" role="alert" hidden></p>
+    <div class="practice-sets-list" id="practiceSetsList"></div>
+  </section>
+
   <form class="practice-filters" id="practiceFilters" aria-label="Filter practice questions">
     <label for="topicFilter">Chapter
       <select id="topicFilter" name="topic">

@@ -819,6 +819,12 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
   display: inline-flex; align-items: center; gap: 5px; padding-left: 28px;
   font: 500 9.5px var(--mono); color: #8a94a6;
 }
+.question-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-left: 28px; }
+.question-meta .question-status { padding-left: 0; }
+.question-topic {
+  font: 600 9.5px var(--mono); color: var(--blue);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .question-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .question-status.status-in-progress { color: #1d4ed8; }
 .question-status.status-submitted { color: var(--green); }
@@ -945,6 +951,7 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
 }
 .toast.is-error { background: var(--red); }
 .toast.is-success { background: var(--green); }
+.toast.is-warning { background: var(--amber); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1240px) {

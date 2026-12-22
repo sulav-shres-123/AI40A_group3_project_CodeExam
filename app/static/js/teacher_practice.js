@@ -3,6 +3,10 @@
   "use strict";
 
   var API = "/api/teacher/practice/questions";
+  var SET_API = "/api/teacher/practice/sets";
+  var CLASS_API = "/api/classes";
+  var authoredQuestions = [];
+  var chosenIds = [];
   var form = document.getElementById("practiceQuestionForm");
   var testRows = document.getElementById("practiceTestRows");
   var formError = document.getElementById("practiceFormError");
@@ -103,24 +107,239 @@
   }
 
   function renderQuestions(questions) {
+    authoredQuestions = questions;
     list.replaceChildren();
     if (!questions.length) {
       listEmpty.hidden = false;
+    } else {
+      listEmpty.hidden = true;
+      questions.forEach(function (question) {
+        var card = element("article", "practice-authored-card");
+        card.appendChild(element("h3", null, question.title));
+        var tests = question.tests || [];
+        var visible = tests.filter(function (test) { return !test.is_hidden; }).length;
+        card.appendChild(element("p", null,
+          question.topic + " · " + question.difficulty + " · " + question.points + " points · " +
+          tests.length + " test case" + (tests.length === 1 ? "" : "s") + " (" +
+          visible + " visible, " + (tests.length - visible) + " hidden)"));
+        list.appendChild(card);
+      });
+    }
+    renderSetPicker();
+    renderChosen();
+  }
+
+  function questionById(questionId) {
+    return authoredQuestions.find(function (item) { return item.id === questionId; });
+  }
+
+  function renderSetPicker() {
+    var picker = document.getElementById("practiceSetPicker");
+    picker.replaceChildren();
+    if (!authoredQuestions.length) {
+      picker.appendChild(element("p", "muted",
+        "Create a practice question first, then add it to a set."));
       return;
     }
-    listEmpty.hidden = true;
-    questions.forEach(function (question) {
-      var card = element("article", "practice-authored-card");
-      card.appendChild(element("h3", null, question.title));
-      var tests = question.tests || [];
-      var visible = tests.filter(function (test) { return !test.is_hidden; }).length;
-      card.appendChild(element("p", null,
-        question.topic + " · " + question.difficulty + " · " + question.points + " points · " +
-        tests.length + " test case" + (tests.length === 1 ? "" : "s") + " (" +
-        visible + " visible, " + (tests.length - visible) + " hidden)"));
-      list.appendChild(card);
+    authoredQuestions.forEach(function (question) {
+      var option = element("label", "practice-set-option");
+      var box = element("input");
+      box.type = "checkbox";
+      box.checked = chosenIds.indexOf(question.id) !== -1;
+      box.addEventListener("change", function () {
+        if (box.checked) addChosen(question.id);
+        else removeChosen(question.id);
+      });
+      option.appendChild(box);
+      option.appendChild(document.createTextNode(
+        " " + question.title + " (" + question.topic + " · " + question.difficulty + ")"));
+      picker.appendChild(option);
     });
   }
+
+  function renderChosen() {
+    var holder = document.getElementById("practiceSetChosen");
+    holder.replaceChildren();
+    if (!chosenIds.length) {
+      holder.appendChild(element("p", "muted", "No questions selected yet."));
+      return;
+    }
+    holder.appendChild(element("p", "practice-set-chosen-title",
+      "Selected order (" + chosenIds.length + ")"));
+    chosenIds.forEach(function (questionId, index) {
+      var question = questionById(questionId) || { title: "Question " + questionId };
+      var row = element("div", "practice-set-chosen-item");
+      row.appendChild(element("span", "practice-set-order", String(index + 1)));
+      row.appendChild(element("span", "practice-set-chosen-name", question.title));
+
+      var up = element("button", "btn btn-secondary", "↑");
+      up.type = "button";
+      up.title = "Move up";
+      up.disabled = index === 0;
+      up.addEventListener("click", function () { moveChosen(index, -1); });
+      row.appendChild(up);
+
+      var down = element("button", "btn btn-secondary", "↓");
+      down.type = "button";
+      down.title = "Move down";
+      down.disabled = index === chosenIds.length - 1;
+      down.addEventListener("click", function () { moveChosen(index, 1); });
+      row.appendChild(down);
+
+      var remove = element("button", "btn btn-secondary", "Remove");
+      remove.type = "button";
+      remove.addEventListener("click", function () { removeChosen(questionId); });
+      row.appendChild(remove);
+      holder.appendChild(row);
+    });
+  }
+
+  function addChosen(questionId) {
+    if (chosenIds.indexOf(questionId) === -1) chosenIds.push(questionId);
+    renderSetPicker();
+    renderChosen();
+  }
+
+  function removeChosen(questionId) {
+    chosenIds = chosenIds.filter(function (id) { return id !== questionId; });
+    renderSetPicker();
+    renderChosen();
+  }
+
+  function moveChosen(index, delta) {
+    var target = index + delta;
+    if (target < 0 || target >= chosenIds.length) return;
+    var temp = chosenIds[index];
+    chosenIds[index] = chosenIds[target];
+    chosenIds[target] = temp;
+    renderSetPicker();
+    renderChosen();
+  }
+
+  async function loadClasses() {
+    var select = document.getElementById("setClass");
+    try {
+      var response = await fetch(CLASS_API, {
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" }
+      });
+      if (!response.ok) return;
+      var classes = await response.json();
+      (classes || []).forEach(function (schoolClass) {
+        var option = element("option", null,
+          schoolClass.name + " - " + schoolClass.section);
+        option.value = String(schoolClass.id);
+        select.appendChild(option);
+      });
+    } catch (err) {
+      // The set can still be created for all students if classes cannot be loaded.
+    }
+  }
+
+  function renderSets(sets) {
+    var holder = document.getElementById("practiceSetList");
+    var empty = document.getElementById("practiceSetListEmpty");
+    holder.replaceChildren();
+    if (!sets.length) {
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    sets.forEach(function (practiceSet) {
+      var card = element("article", "practice-authored-card");
+      card.appendChild(element("h3", null, practiceSet.title));
+      var target = practiceSet.class_name || "All students";
+      var count = practiceSet.question_count || 0;
+      card.appendChild(element("p", null,
+        target + " · " + count + " question" + (count === 1 ? "" : "s")));
+      var names = (practiceSet.questions || []).map(function (question, index) {
+        return (index + 1) + ". " + question.title;
+      });
+      if (names.length) {
+        card.appendChild(element("p", "practice-set-question-order", names.join(" · ")));
+      }
+      holder.appendChild(card);
+    });
+  }
+
+  async function loadSets() {
+    var loading = document.getElementById("practiceSetListLoading");
+    var listError = document.getElementById("practiceSetListError");
+    try {
+      var response = await fetch(SET_API, {
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" }
+      });
+      var body = await response.json().catch(function () { return {}; });
+      if (response.status === 401) {
+        location.href = "/login?next=/teacher/practice";
+        return;
+      }
+      if (!response.ok) throw new Error(messageFrom(body, "Could not load your practice sets."));
+      renderSets(body.sets || []);
+    } catch (err) {
+      listError.textContent = err.message;
+      listError.hidden = false;
+    } finally {
+      loading.hidden = true;
+    }
+  }
+
+  function showSetError(message) {
+    var setError = document.getElementById("practiceSetError");
+    var setSuccess = document.getElementById("practiceSetSuccess");
+    setError.textContent = message || "";
+    setError.hidden = !message;
+    if (message) setSuccess.hidden = true;
+  }
+
+  async function createSet() {
+    showSetError("");
+    var success = document.getElementById("practiceSetSuccess");
+    success.hidden = true;
+    var button = document.getElementById("savePracticeSet");
+    button.disabled = true;
+    try {
+      var classValue = document.getElementById("setClass").value;
+      var response = await fetch(SET_API, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({
+          title: document.getElementById("setTitle").value,
+          class_id: classValue ? Number(classValue) : null,
+          question_ids: chosenIds.slice()
+        })
+      });
+      var body = await response.json().catch(function () { return {}; });
+      if (response.status === 401) {
+        location.href = "/login?next=/teacher/practice";
+        return;
+      }
+      if (!response.ok) throw new Error(messageFrom(body, "Could not save the practice set."));
+      document.getElementById("setTitle").value = "";
+      document.getElementById("setClass").value = "";
+      chosenIds = [];
+      renderSetPicker();
+      renderChosen();
+      success.textContent = "Practice set created.";
+      success.hidden = false;
+      await loadSets();
+    } catch (err) {
+      showSetError(err.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  document.getElementById("practiceSetForm").addEventListener("submit", function (event) {
+    event.preventDefault();
+    createSet();
+  });
 
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
@@ -172,5 +391,8 @@
 
   document.getElementById("addPracticeTest").addEventListener("click", addTestRow);
   addTestRow();
+  renderChosen();
   loadQuestions();
+  loadClasses();
+  loadSets();
 })();

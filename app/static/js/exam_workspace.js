@@ -11,8 +11,16 @@
 
   const $ = (id) => document.getElementById(id);
   const workspaceRoot = $("workspaceRoot");
-  // US-30: the same workspace renders exam sessions and single-question practice.
-  const PRACTICE_MODE = workspaceRoot ? workspaceRoot.dataset.mode === "practice" : false;
+  // US-30/US-32: the same workspace renders exam sessions, single-question practice and homework.
+  const WORKSPACE_MODE = workspaceRoot ? workspaceRoot.dataset.mode : "";
+  const HOMEWORK_ID = workspaceRoot ? workspaceRoot.dataset.homeworkId || "" : "";
+  const HOMEWORK_MODE = Boolean(HOMEWORK_ID);
+  const PRACTICE_SET_ID = workspaceRoot ? workspaceRoot.dataset.practiceSetId || "" : "";
+  const PRACTICE_SET_MODE = Boolean(PRACTICE_SET_ID) || WORKSPACE_MODE === "practice_set";
+  const PRACTICE_MODE = workspaceRoot
+    ? workspaceRoot.dataset.mode === "practice" && !HOMEWORK_MODE && !PRACTICE_SET_MODE
+    : false;
+  const UNTIMED_MODE = PRACTICE_MODE || HOMEWORK_MODE || PRACTICE_SET_MODE;
   const PRACTICE_QUESTION_ID = workspaceRoot ? workspaceRoot.dataset.questionId || "" : "";
   const HOMEWORK_ID = workspaceRoot ? workspaceRoot.dataset.homeworkId || "" : "";
   const IS_HOMEWORK = Boolean(HOMEWORK_ID);
@@ -399,8 +407,8 @@
     }
   ];
 
-  // US-30: practice must never fall back to the demo exam questions.
-  if (PRACTICE_MODE) QUESTIONS = [];
+  // US-30/US-32: practice and homework must never fall back to the demo exam questions.
+  if (UNTIMED_MODE) QUESTIONS = [];
 
   const STATUS_LABELS = {
     not_started: "Not started",
@@ -456,6 +464,7 @@
   const lastSaved = {};
   let currentQuestion = 1;
   let sessionReady = false;
+  let homeworkReady = false;
 
   function indexQuestionState() {
     Object.keys(questionState).forEach((key) => delete questionState[key]);
@@ -504,11 +513,11 @@
   }
 
   function submitButton() {
-    return $(PRACTICE_MODE ? "submitAttempt" : "submitSolution");
+    return $(UNTIMED_MODE ? "submitAttempt" : "submitSolution");
   }
 
   function submitLabel() {
-    return $(PRACTICE_MODE ? "submitAttemptLabel" : "submitSolutionLabel");
+    return $(UNTIMED_MODE ? "submitAttemptLabel" : "submitSolutionLabel");
   }
 
   // US-27/US-17: report monitored signals to the teacher's live monitor. Fire-and-forget:
@@ -873,7 +882,75 @@
     autosaveTimer = null;
   }
 
+  // US-32: homework drafts are saved per question and restored on the next visit.
+  // Late work is still accepted, so these saves never stop at the due date.
+  function homeworkSaveUrl(number) {
+    return "/api/homework/" + encodeURIComponent(HOMEWORK_ID) + "/questions/" +
+      encodeURIComponent(QUESTIONS[number - 1].id) + "/code";
+  }
+
+  async function saveHomeworkCode(number) {
+    if (!HOMEWORK_ID || savingNumbers.has(number)) return false;
+    const state = stateFor(number);
+    if (!state) return false;
+    const source = state.code;
+    if (lastSaved[number] === source) return true;
+
+    savingNumbers.add(number);
+    setAutosaveStatus("Saving…", "muted");
+    try {
+      const response = await fetch(homeworkSaveUrl(number), {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ code: source })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "The code could not be saved.");
+      lastSaved[number] = source;
+      state.savedAt = data.saved_at || state.savedAt;
+      if (number === currentQuestion) {
+        const time = formatSavedTime(data.saved_at);
+        setAutosaveStatus(time ? "Saved " + time : "Saved", "saved");
+      }
+      return true;
+    } catch (error) {
+      if (number === currentQuestion) setAutosaveStatus("Not saved – retrying", "warn");
+      return false;
+    } finally {
+      savingNumbers.delete(number);
+    }
+  }
+
+  function startHomeworkAutosave() {
+    if (!HOMEWORK_ID || autosaveTimer) return;
+    autosaveTimer = setInterval(() => { saveHomeworkCode(currentQuestion); },
+      AUTOSAVE_INTERVAL_MS);
+  }
+
   function saveBeforeLeaving() {
+    if (HOMEWORK_MODE) {
+      if (!homeworkReady) return;
+      saveCurrentQuestion();
+      const hwState = currentState();
+      if (!hwState || lastSaved[currentQuestion] === hwState.code) return;
+      fetch(homeworkSaveUrl(currentQuestion), {
+        method: "PUT",
+        keepalive: true,
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ code: hwState.code })
+      }).catch(() => {});
+      return;
+    }
     if (!sessionReady) return;
     saveCurrentQuestion();
     const state = currentState();
@@ -972,15 +1049,23 @@
     };
   }
 
+<<<<<<< HEAD
   function homeworkQuestionFromApi(item, index) {
     const samples = (item.sample_tests || []).map((test, testIndex) => ({
       title: "Sample " + (testIndex + 1),
+=======
+  // US-32: load every question in the homework together with its saved draft code.
+  function homeworkQuestionFromApi(detail) {
+    const samples = (detail.sample_tests || []).map((test, index) => ({
+      title: "Sample " + (index + 1),
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
       input: test.stdin || "(no input)",
       output: test.expected_output || "(no output)",
       rawInput: test.stdin || "",
       rawOutput: test.expected_output || "",
       note: ""
     }));
+<<<<<<< HEAD
     return {
       id: item.id,
       number: Number(item.number) || index + 1,
@@ -1007,6 +1092,54 @@
     };
   }
 
+=======
+    const savedCode = typeof detail.saved_code === "string" ? detail.saved_code : null;
+    return {
+      id: detail.id,
+      number: detail.number || 1,
+      title: detail.title,
+      topic: detail.topic || "",
+      points: Number(detail.points),
+      difficulty: detail.difficulty || "",
+      timeLimit: "",
+      memory: "",
+      statement: detail.statement || "",
+      signature: "",
+      starter: detail.starter_code || "",
+      constraints: [],
+      samples: samples,
+      hiddenTestCount: Number(detail.hidden_test_count) || 0,
+      savedCode: savedCode,
+      savedAt: detail.saved_at || null,
+      status: savedCode != null ? "in_progress" : "not_started",
+      submissionId: null,
+      gradeStatus: null,
+      autoScore: null,
+      testsPassed: null,
+      testsTotal: null
+    };
+  }
+
+  async function bootHomework() {
+    if (!HOMEWORK_ID) throw new Error("This homework is unavailable.");
+    const data = await getJson("/api/homework/" + encodeURIComponent(HOMEWORK_ID));
+    const loaded = (data.questions || []).map(homeworkQuestionFromApi);
+    if (!loaded.length) throw new Error("This homework has no questions yet.");
+    QUESTIONS = loaded;
+    indexQuestionState();
+    currentQuestion = 1;
+    if ($("examTitle")) $("examTitle").textContent = data.title || "Homework";
+    if ($("homeworkDue") && data.due_at) {
+      $("homeworkDue").textContent = data.due_at.replace("T", " ") + " UTC";
+    }
+    if ($("homeworkLate") && data.late) $("homeworkLate").hidden = false;
+    editor.open(currentQuestion, currentState().code);
+    homeworkReady = true;
+    showSavedStatus(currentQuestion);
+    startHomeworkAutosave();
+  }
+
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
   async function bootPractice() {
     if (IS_HOMEWORK) {
       await bootHomework();
@@ -1021,7 +1154,30 @@
     editor.open(currentQuestion, currentState().code);
   }
 
+  // Multi-question practice sets reuse the same workspace sidebar and navigation as exams.
+  function practiceSetQuestionFromApi(detail) {
+    const item = practiceQuestionFromApi(detail);
+    item.number = detail.number || 1;
+    item.status = detail.completed ? "submitted" : "not_started";
+    return item;
+  }
+
+  async function bootPracticeSet() {
+    if (!PRACTICE_SET_ID) throw new Error("This practice set is unavailable.");
+    const data = await getJson("/api/practice/sets/" + encodeURIComponent(PRACTICE_SET_ID));
+    const loaded = (data.questions || []).map(practiceSetQuestionFromApi);
+    if (!loaded.length) throw new Error("This practice set has no questions yet.");
+    QUESTIONS = loaded;
+    indexQuestionState();
+    currentQuestion = 1;
+    if ($("examTitle")) {
+      $("examTitle").textContent = (data.title || "Practice set") + " · Practice set";
+    }
+    editor.open(currentQuestion, currentState().code);
+  }
+
   function failPractice(message) {
+<<<<<<< HEAD
     const text = message || (IS_HOMEWORK
       ? "Could not load this homework."
       : "Could not load this practice question.");
@@ -1029,6 +1185,14 @@
       $("problemTitle").textContent = IS_HOMEWORK
         ? "Homework unavailable"
         : "Practice question unavailable";
+=======
+    const text = message || (PRACTICE_SET_MODE
+      ? "Could not load this practice set."
+      : "Could not load this practice question.");
+    if ($("problemTitle")) {
+      $("problemTitle").textContent = PRACTICE_SET_MODE
+        ? "Practice set unavailable" : "Practice question unavailable";
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     }
     if ($("currentQuestionTitle")) $("currentQuestionTitle").textContent = "Unavailable";
     if ($("problemBadge")) $("problemBadge").hidden = true;
@@ -1088,12 +1252,44 @@
     return hours ? hours + ":" + mm + ":" + ss : mm + ":" + ss;
   }
 
+  // US-19: warn once at 10 minutes and once at 1 minute left. If an extension (US-09)
+  // moves the deadline back above a mark, that warning can show again later.
+  const TIME_WARNINGS = [
+    { seconds: 600, kind: "warning",
+      text: "10 minutes left. Your code is auto-saved, so finish and submit when you are ready." },
+    { seconds: 60, kind: "error",
+      text: "1 minute left. When time is up, your saved code is submitted automatically." }
+  ];
+
+  function dueTimeWarning(remaining, shown) {
+    TIME_WARNINGS.forEach((mark) => { if (remaining > mark.seconds) shown.delete(mark.seconds); });
+    if (remaining <= 0) return null;
+    // Only the tightest mark is shown, e.g. opening the exam with 40 s left skips "10 minutes".
+    const due = TIME_WARNINGS.filter((mark) => remaining <= mark.seconds);
+    if (!due.length) return null;
+    const tightest = due[due.length - 1];
+    if (shown.has(tightest.seconds)) return null;
+    due.forEach((mark) => shown.add(mark.seconds));
+    return tightest;
+  }
+
   function startSessionTimer() {
     if (SESSION_SECONDS === null) return;
     let remaining = SESSION_SECONDS;
     const timer = $("examTimer");
     if (!timer) return;
-    const paint = () => { timer.textContent = formatClock(remaining); };
+    const timerBox = timer.closest(".ws-timer");
+    const warningsShown = new Set();
+    const paint = () => {
+      timer.textContent = formatClock(remaining);
+      if (timerBox) {
+        timerBox.classList.toggle("is-low", remaining <= TIME_WARNINGS[0].seconds);
+        timerBox.classList.toggle("is-critical", remaining <= TIME_WARNINGS[1].seconds);
+      }
+      if (!SESSION_ID) return;
+      const warning = dueTimeWarning(remaining, warningsShown);
+      if (warning) showToast(warning.text, warning.kind, 10000);
+    };
     paint();
     setInterval(() => {
       remaining = Math.max(0, remaining - 1);
@@ -1265,13 +1461,15 @@
     if (consolePanel) consolePanel.hidden = showResults;
   }
 
-  function showToast(message, kind) {
+  let toastTimer = null;
+  function showToast(message, kind, durationMs) {
     const toast = $("toast");
     if (!toast) return;
     toast.textContent = message;
     toast.className = "toast is-" + (kind || "success");
     toast.hidden = false;
-    setTimeout(() => { toast.hidden = true; }, 4000);
+    clearTimeout(toastTimer);   // a newer message keeps its full time on screen
+    toastTimer = setTimeout(() => { toast.hidden = true; }, durationMs || 4000);
   }
 
   // ── US-13: question navigation and per-question state ─────────────────────
@@ -1325,6 +1523,29 @@
     });
   }
 
+  // US-35: the hint panel (ai_hint.js) reads the current question, code and run output
+  // through this. It is only set up in practice and homework: the exam page has no hints.
+  function exposeHintContext() {
+    if (!UNTIMED_MODE) return;
+    window.CodeExamPractice = {
+      context() {
+        const question = currentQuestionData();
+        return {
+          questionId: Number((question && question.id) || PRACTICE_QUESTION_ID) || null,
+          homeworkId: HOMEWORK_ID ? Number(HOMEWORK_ID) : null,
+          questionNumber: currentQuestion,
+          code: editor ? editor.getValue() : "",
+          runOutput: consoleLog.join("\n").trim()
+        };
+      }
+    };
+    announceQuestionChange();
+  }
+
+  function announceQuestionChange() {
+    if (UNTIMED_MODE) document.dispatchEvent(new CustomEvent("codeexam:question-change"));
+  }
+
   function selectQuestion(number) {
     if (!questionState[number] || number === currentQuestion) return;
     // A live program belongs to the question it was started on: stop it before leaving.
@@ -1333,6 +1554,7 @@
     const leaving = currentQuestion;
     saveCurrentQuestion();
     if (sessionReady) saveCode(leaving);
+    else if (homeworkReady) saveHomeworkCode(leaving);
     currentQuestion = number;
     const state = currentState();
 
@@ -1360,8 +1582,9 @@
     renderProblem();
     renderSubmissionFacts();
     activateTab("results");
-    if (sessionReady) showSavedStatus(number);
+    if (sessionReady || homeworkReady) showSavedStatus(number);
     editor.focus();
+    announceQuestionChange();
   }
 
   function renderQuestionSidebar() {
@@ -1395,9 +1618,13 @@
       row.append(el("span", "question-title", question.title));
       row.append(el("span", "question-points", question.points + " marks"));
       item.append(row);
-      item.append(el("span",
+      const meta = el("span", "question-meta");
+      meta.append(el("span",
         "question-status status-" + state.status.replace(/_/g, "-"),
         STATUS_LABELS[state.status]));
+      if (question.topic) meta.append(el("span", "question-topic", question.topic));
+      item.append(meta);
+      if (question.topic) item.title += " · " + question.topic;
       fragment.append(item);
     });
     list.replaceChildren(fragment);
@@ -1419,10 +1646,17 @@
     const question = currentQuestionData();
 
     if ($("currentQuestionLabel")) {
+<<<<<<< HEAD
       $("currentQuestionLabel").textContent = IS_HOMEWORK
         ? "Homework question"
         : (PRACTICE_MODE
           ? "Practice question"
+=======
+      $("currentQuestionLabel").textContent = PRACTICE_SET_MODE
+        ? "Q" + question.number + " of " + QUESTIONS.length
+        : (UNTIMED_MODE
+          ? (HOMEWORK_MODE ? "Homework question" : "Practice question")
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
           : "Q" + question.number + " of " + QUESTIONS.length);
     }
     if ($("currentQuestionTitle")) {
@@ -1433,11 +1667,12 @@
     }
     if ($("totalPoints")) {
       const total = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
-      $("totalPoints").textContent = PRACTICE_MODE
+      $("totalPoints").textContent = UNTIMED_MODE
         ? "Untimed"
         : total + " marks total";
     }
 
+<<<<<<< HEAD
     $("problemTitle").textContent = (PRACTICE_MODE ? "" : question.number + ". ") + question.title;
     if ($("editorNavLabel")) {
       $("editorNavLabel").textContent = IS_HOMEWORK
@@ -1445,14 +1680,17 @@
         : (PRACTICE_MODE ? "Practice" : "Q" + question.number + " of " + QUESTIONS.length);
     }
     if ($("editorNavTitle")) $("editorNavTitle").textContent = question.title;
+=======
+    $("problemTitle").textContent = (UNTIMED_MODE ? "" : question.number + ". ") + question.title;
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     const badge = $("problemBadge");
     const badgeColour = question.difficulty === "Easy" ? "pill-green"
       : question.difficulty === "Medium" ? "pill-amber"
       : question.difficulty === "Hard" ? "pill-red" : "pill-blue";
     badge.className = "pill " + badgeColour;
-    badge.textContent = question.difficulty
-      ? question.difficulty + " · " + question.points + " marks"
-      : question.points + " marks";
+    badge.textContent = (question.topic ? question.topic + " · " : "") +
+      (question.difficulty ? question.difficulty + " · " : "") +
+      question.points + " marks";
 
     if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
     if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
@@ -1497,7 +1735,7 @@
     }
 
     if (submitLabel()) {
-      submitLabel().textContent = PRACTICE_MODE
+      submitLabel().textContent = UNTIMED_MODE
         ? "Submit attempt"
         : "Submit solution (Q" + question.number + ")";
     }
@@ -2042,12 +2280,13 @@
     consoleLog = [];
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel(PRACTICE_MODE
+    resetResultsPanel(UNTIMED_MODE
       ? "Code reset. Write your solution, then run or submit your attempt."
       : "Code reset. Write your solution and press Run tests.");
     renderQuestionSidebar();
     renderSubmissionFacts();
     if (sessionReady) saveCode(currentQuestion);
+    else if (homeworkReady) saveHomeworkCode(currentQuestion);
     editor.focus();
   }
 
@@ -2125,7 +2364,12 @@
     banner.append(el("span", "run-summary-verdict", verdict));
     banner.append(el("span", "run-summary-text",
       numberOrDash(passed) + " of " + numberOrDash(total) + " tests passed"));
+<<<<<<< HEAD
     banner.append(el("span", "run-summary-time", late ? "Attempt saved · Late" : "Attempt saved"));
+=======
+    banner.append(el("span", "run-summary-time",
+      body.late ? "Attempt saved · Marked late" : "Attempt saved"));
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
     const nodes = [banner];
     if (late) {
@@ -2137,10 +2381,17 @@
     passCount.textContent = numberOrDash(passed) + "/" + numberOrDash(total);
     passCount.classList.toggle("all-pass", fullPass);
     passCount.classList.toggle("has-fail", !fullPass);
+<<<<<<< HEAD
     const destination = IS_HOMEWORK ? "homework" : "practice history";
     runtimeMeta.textContent = late
       ? "Late attempt saved to " + destination
       : "Attempt saved to " + destination;
+=======
+    runtimeMeta.textContent = body.late
+      ? "Attempt saved to homework and marked late"
+      : (body.homework_id != null ? "Attempt saved to homework"
+        : "Attempt saved to practice history");
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     activateTab("results");
 
     const command = IS_HOMEWORK ? "$ submit homework attempt" : "$ submit practice attempt";
@@ -2149,7 +2400,11 @@
       "Status:  " + (attempt.status || "completed"),
       "Tests:   " + numberOrDash(passed) + " / " + numberOrDash(total) + " passed"
     ];
+<<<<<<< HEAD
     if (late) lines.push("Late:    yes");
+=======
+    if (body.late) lines.push("Late:    yes (past the due date)");
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     (body.results || []).forEach((result) => {
       lines.push("", "Test " + result.position + (result.is_hidden ? " (hidden)" : "") +
         ": " + result.status);
@@ -2168,7 +2423,13 @@
       showToast("Write some code before submitting.", "error");
       return;
     }
+<<<<<<< HEAD
     if ((!PRACTICE_QUESTION_ID && !IS_HOMEWORK) || running) return;
+=======
+    const current = currentQuestionData();
+    const questionId = PRACTICE_SET_MODE ? (current && current.id) : PRACTICE_QUESTION_ID;
+    if (!questionId || running) return;
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
     running = true;
     currentState().code = source;
@@ -2176,6 +2437,7 @@
     const button = submitButton();
     if (button) button.disabled = true;
     try {
+<<<<<<< HEAD
       const endpoint = IS_HOMEWORK
         ? "/api/homework/" + encodeURIComponent(HOMEWORK_ID) + "/attempt"
         : "/api/practice/questions/" +
@@ -2184,6 +2446,10 @@
         ? { question_id: currentQuestionData().id, code: source }
         : { code: source };
       const response = await fetch(endpoint, {
+=======
+      const response = await fetch("/api/practice/questions/" +
+        encodeURIComponent(questionId) + "/attempts", {
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -2202,7 +2468,19 @@
         throw new Error(body.message || "The attempt could not be submitted.");
       }
 
+<<<<<<< HEAD
+=======
+      currentState().attempts += 1;
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
       const attempt = body.attempt || {};
+      if (PRACTICE_SET_MODE) {
+        currentState().status = "submitted";
+        currentState().testsPassed = attempt.tests_passed;
+        currentState().testsTotal = attempt.tests_total;
+        renderQuestionSidebar();
+        renderSubmissionFacts();
+      }
+      renderPracticeAttempt(body);
       const passed = attempt.tests_passed;
       const total = attempt.tests_total;
       const late = Boolean(attempt.is_late || attempt.late || body.late);
@@ -2223,6 +2501,79 @@
       const command = IS_HOMEWORK ? "$ submit homework attempt" : "$ submit practice attempt";
       consoleLog.push("\n" + command);
       finishRun(command + "\nError: " + error.message);
+      activateTab("results");
+      showToast(error.message, "error");
+    } finally {
+      running = false;
+      if (button) button.disabled = false;
+    }
+  }
+
+  // US-32: submit one homework question attempt. Past the due date the attempt is
+  // accepted and the server marks it as late.
+  function markHomeworkLate() {
+    const notice = $("homeworkLate");
+    if (notice) notice.hidden = false;
+  }
+
+  async function onSubmitHomework() {
+    const source = editor.getValue();
+    if (!source.trim()) {
+      showToast("Write some code before submitting.", "error");
+      return;
+    }
+    const question = currentQuestionData();
+    if (!HOMEWORK_ID || !question || !question.id || running) return;
+
+    running = true;
+    currentState().code = source;
+    markInProgress();
+    const button = submitButton();
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/homework/" + encodeURIComponent(HOMEWORK_ID) +
+        "/attempt", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken()
+        },
+        body: JSON.stringify({ question_id: question.id, code: source })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        location.href = "/login?next=" + encodeURIComponent(location.pathname);
+        throw new Error("Please log in again.");
+      }
+      if (!response.ok) {
+        throw new Error(body.message || "The attempt could not be submitted.");
+      }
+
+      currentState().attempts += 1;
+      lastSaved[currentQuestion] = source;
+      if (body.attempt && body.attempt.attempted_at) {
+        currentState().savedAt = body.attempt.attempted_at;
+      }
+      renderPracticeAttempt(body);
+      if (body.late) markHomeworkLate();
+      const attempt = body.attempt || {};
+      const passed = attempt.tests_passed;
+      const total = attempt.tests_total;
+      const fullPass = attempt.status === "completed" && total > 0 && passed === total;
+      const headline = fullPass
+        ? "Attempt saved: all tests passed."
+        : "Attempt saved: " + numberOrDash(passed) + " / " + numberOrDash(total) +
+          " tests passed.";
+      showToast(body.late ? headline + " Marked late." : headline, "success");
+    } catch (error) {
+      resultsPanel.replaceChildren(el("p", "notice", error.message));
+      passCount.textContent = "–";
+      passCount.classList.remove("all-pass", "has-fail");
+      runtimeMeta.textContent = "Runtime: –";
+      consoleLog.push("\n$ submit homework attempt");
+      finishRun("$ submit homework attempt\nError: " + error.message);
       activateTab("results");
       showToast(error.message, "error");
     } finally {
@@ -2412,14 +2763,28 @@
     // US-14: create the locked-down editor first; everything below uses it.
     // If Monaco cannot load (CDN blocked or slow), this returns the plain textarea instead.
     editor = await CodeExamEditor.create({
-      host: $("editor"), fallback: code, mode: PRACTICE_MODE ? "practice" : "exam"
+      host: $("editor"), fallback: code, mode: UNTIMED_MODE ? "practice" : "exam"
     });
     window.__examEditor = editor;   // for the US-14 console check (guide 6.3)
     if (editor.kind === "textarea") {
       showToast("Simple editor in use (syntax colours unavailable).", "error");
     }
 
-    if (PRACTICE_MODE) {
+    if (HOMEWORK_MODE) {
+      try {
+        await bootHomework();
+      } catch (err) {
+        failPractice(err.message);
+        return;
+      }
+    } else if (PRACTICE_SET_MODE) {
+      try {
+        await bootPracticeSet();
+      } catch (err) {
+        failPractice(err.message);
+        return;
+      }
+    } else if (PRACTICE_MODE) {
       try {
         await bootPractice();
       } catch (err) {
@@ -2440,13 +2805,14 @@
     editor.open(currentQuestion, currentState().code);
     updateQueuedInput();
     renderConsole();
-    resetResultsPanel(PRACTICE_MODE
+    resetResultsPanel(UNTIMED_MODE
       ? "Write your solution, then press Run code or Submit attempt."
       : "Write your solution, then press Run tests.");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
     syncQuestionFilterControls();
+    exposeHintContext();
 
     const filterInput = $("questionFilter");
     if (filterInput) {
@@ -2499,7 +2865,9 @@
     if (runTestsBtn) runTestsBtn.addEventListener("click", onRunTests);
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
     if (submitBtn) {
-      submitBtn.addEventListener("click", PRACTICE_MODE ? onSubmitAttempt : onSubmitSolution);
+      submitBtn.addEventListener("click",
+        HOMEWORK_MODE ? onSubmitHomework
+          : ((PRACTICE_MODE || PRACTICE_SET_MODE) ? onSubmitAttempt : onSubmitSolution));
     }
     if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
 
@@ -2523,7 +2891,7 @@
       if (applyingProgrammaticChange) return;
       currentState().code = text;
       markInProgress();
-      if (sessionReady && lastSaved[currentQuestion] !== text) {
+      if ((sessionReady || homeworkReady) && lastSaved[currentQuestion] !== text) {
         setAutosaveStatus("Unsaved changes", "muted");
       }
     });

@@ -1,5 +1,8 @@
 {% extends "student/_layout.html" %}
 {% block title %}Practice &amp; Homework · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_history.css') }}">
+{% endblock %}
 {% block student_content %}
 <div class="subpage-head">
   <h1>Practice &amp; Homework</h1>
@@ -35,4 +38,68 @@
      <a class="btn btn-secondary" href="{{ url_for('student.practice_history') }}">Practice history</a>
      <a class="btn btn-secondary" href="{{ url_for('student.practice_new') }}">Submit a question</a></p>
 </div>
+
+<section class="card" aria-labelledby="homeworkHeading">
+  <h2 id="homeworkHeading">Assigned homework</h2>
+  {% if homework %}
+  <div class="history-table-wrap">
+  <table class="history-table">
+    <thead>
+      <tr>
+        <th scope="col">Homework</th>
+        <th scope="col">Due date</th>
+        <th scope="col">Questions</th>
+        <th scope="col">Status</th>
+        <th scope="col"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in homework %}
+      <tr>
+        <td>{{ item.title }}</td>
+        <td><time datetime="{{ item.due_at.isoformat() if item.due_at else '' }}">{{ item.due_text }}</time></td>
+        <td>{{ item.question_count }}</td>
+        <td>
+          {% if not item.due_at %}No due date
+          {% elif item.is_late %}<span class="history-pill is-late">Late accepted</span>
+          {% else %}<span class="history-pill is-passed">Open</span>{% endif %}
+        </td>
+        <td><a class="btn btn-primary btn-sm" href="{{ url_for('student.homework', homework_id=item.id) }}">Open homework</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No homework is assigned to your classes yet.</p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="practiceSetsHeading">
+  <h2 id="practiceSetsHeading">Practice sets</h2>
+  {% if practice_sets %}
+  <div class="history-table-wrap">
+  <table class="history-table">
+    <thead>
+      <tr>
+        <th scope="col">Set</th>
+        <th scope="col">Questions</th>
+        <th scope="col"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in practice_sets %}
+      <tr>
+        <td>{{ item.title }}</td>
+        <td>{{ item.question_count }}</td>
+        <td><a class="btn btn-primary btn-sm" href="{{ url_for('student.practice_set', set_id=item.id) }}">Open set</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No practice sets have been assigned yet.</p>
+  {% endif %}
+</section>
 {% endblock %}

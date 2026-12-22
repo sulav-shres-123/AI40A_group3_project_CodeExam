@@ -45,7 +45,9 @@
 
     var questionCell = element("td");
     var link = element("a", null, attempt.question_title);
-    link.href = "/practice/" + attempt.question_id;
+    link.href = attempt.homework_id
+      ? "/homework/" + attempt.homework_id
+      : "/practice/" + attempt.question_id;
     questionCell.appendChild(link);
     row.appendChild(questionCell);
 
@@ -57,6 +59,9 @@
 
     var result = element("td");
     result.appendChild(resultPill(attempt));
+    if (attempt.is_late) {
+      result.appendChild(element("span", "history-pill is-late", "Late"));
+    }
     row.appendChild(result);
 
     var tests = attempt.tests_total === null

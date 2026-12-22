@@ -115,6 +115,8 @@ def _ensure_columns(db, changes):
         ("submissions", "graded_at", "DATETIME NULL"),
         ("submissions", "error_message", "VARCHAR(255) NULL"),
         ("submission_results", "judge0_token", "VARCHAR(80) NULL"),
+        ("practice_attempts", "homework_id", "INT NULL AFTER attempted_at"),
+        ("practice_attempts", "is_late", "TINYINT(1) NOT NULL DEFAULT 0 AFTER homework_id"),
     ]
     for table, column, definition in columns:
         _ensure_column(db, table, column, definition, changes)
@@ -187,6 +189,8 @@ def _ensure_indexes(db, changes):
         ("submissions", "idx_submissions_queue", "`status`, `id`"),
         ("submissions", "idx_submissions_session_question",
          "`session_id`, `question_id`, `id`"),
+        ("practice_attempts", "idx_practice_attempts_homework",
+         "`homework_id`, `student_id`, `question_id`"),
     ]
     for table, name, columns in indexes:
         if not _index_exists(db, table, name):
