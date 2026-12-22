@@ -1450,6 +1450,29 @@
     });
   }
 
+  // US-35: the hint panel (ai_hint.js) reads the current question, code and run output
+  // through this. It is only set up in practice and homework: the exam page has no hints.
+  function exposeHintContext() {
+    if (!UNTIMED_MODE) return;
+    window.CodeExamPractice = {
+      context() {
+        const question = currentQuestionData();
+        return {
+          questionId: Number((question && question.id) || PRACTICE_QUESTION_ID) || null,
+          homeworkId: HOMEWORK_ID ? Number(HOMEWORK_ID) : null,
+          questionNumber: currentQuestion,
+          code: editor ? editor.getValue() : "",
+          runOutput: consoleLog.join("\n").trim()
+        };
+      }
+    };
+    announceQuestionChange();
+  }
+
+  function announceQuestionChange() {
+    if (UNTIMED_MODE) document.dispatchEvent(new CustomEvent("codeexam:question-change"));
+  }
+
   function selectQuestion(number) {
     if (!questionState[number] || number === currentQuestion) return;
     // A live program belongs to the question it was started on: stop it before leaving.
@@ -1488,6 +1511,7 @@
     activateTab("results");
     if (sessionReady || homeworkReady) showSavedStatus(number);
     editor.focus();
+    announceQuestionChange();
   }
 
   function renderQuestionSidebar() {
@@ -2654,6 +2678,7 @@
     renderProblem();
     renderSubmissionFacts();
     syncQuestionFilterControls();
+    exposeHintContext();
 
     const filterInput = $("questionFilter");
     if (filterInput) {
