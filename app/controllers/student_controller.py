@@ -1,6 +1,8 @@
 """Student pages, and the small JSON endpoint the student dashboard reads."""
 from datetime import timedelta
 
+from flask import request
+
 from app.controllers.base_controller import BaseController
 
 
@@ -32,6 +34,62 @@ class StudentController(BaseController):
         """The student's own practice attempts and pass rate (US-30)."""
         return self.render("practice/history.html", active_page="practice_history")
 
+    def practice_new(self):
+        """Author a practice question for teacher approval (US-60)."""
+        if request.method == "POST":
+            return self._submit_practice_question()
+        return self._render_practice_new()
+
+    def _render_practice_new(self, form=None, tests=None, errors=None, status=200):
+        from app.models.question import Question
+
+        defaults = {"title": "", "statement": "", "starter_code": "",
+                    "topic": "General", "difficulty": "Medium"}
+        context = {
+            "active_page": "practice",
+            "authored": Question.list_authored_by_student(self.current_user.id),
+            "form": {**defaults, **(form or {})},
+            "tests": tests or [{"stdin": "", "expected_stdout": "", "is_hidden": False}],
+            "errors": errors or [],
+        }
+        page = self.render("practice/author.html", **context)
+        return (page, status) if status != 200 else page
+
+    def _submit_practice_question(self):
+        from app.models.question import Question
+        from app.models.test_case import TestCase
+        from app.services.practice_questions import read_question_form, read_tests
+
+        values, errors = read_question_form(request.form)
+        tests, test_errors = read_tests(request.form)
+        errors.extend(test_errors)
+        if errors:
+            return self._render_practice_new(form=values, tests=tests or None,
+                                             errors=errors, status=400)
+
+        with self.transaction():
+            question = Question.create(
+                exam_id=None,
+                author_id=self.current_user.id,
+                title=values["title"],
+                statement=values["statement"],
+                starter_code=values["starter_code"],
+                topic=values["topic"],
+                difficulty=values["difficulty"],
+                source="student",
+                moderation_status="pending",
+            )
+            for test in tests:
+                TestCase.create(question.id, test["stdin"], test["expected_stdout"],
+                                is_hidden=test["is_hidden"])
+            self.audit("practice_question_submitted", "question", question.id,
+                       {"title": question.title})
+
+        self.flash_message(
+            "Practice question submitted. It will appear in the practice bank after a "
+            "teacher approves it.")
+        return self.redirect_to("student.practice_new")
+
     def practice_attempt(self, question_id):
         """The untimed practice editor (US-30). It never starts an exam session or timer."""
         from flask import abort
@@ -43,6 +101,38 @@ class StudentController(BaseController):
         return self._workspace_page(workspace_mode="practice", question_id=question.id,
                                     session_id=None, seconds_left=None, exam_title="")
 
+    def homework(self, homework_id):
+        """Homework in the same untimed editor as practice, with its due date (US-59)."""
+        from flask import abort
+        from app.models.homework_assignment import HomeworkAssignment
+        from app.services import clock
+
+        homework = HomeworkAssignment.find_by_id(homework_id)
+        if homework is None:
+            abort(404)
+        if not homework.is_assigned_to_student(self.current_user.id):
+            abort(403)
+        questions = homework.questions()
+        now = clock.now()
+        due_display = (homework.due_at.strftime("%Y-%m-%d %H:%M UTC")
+                       if homework.due_at is not None else "No due date")
+        return self._workspace_page(
+            workspace_mode="homework",
+            homework_id=homework.id,
+            homework_title=homework.title,
+            question_id=questions[0].id if questions else "",
+            session_id=None,
+            seconds_left=None,
+            exam_title=homework.title,
+            due_at=self.iso_datetime(homework.due_at),
+            due_display=due_display,
+            is_late=homework.is_late(now),
+        )
+
+    @staticmethod
+    def iso_datetime(value):
+        return value.isoformat() if value is not None else ""
+
     def classes(self):
         """My Classes: the classes the student is enrolled in, with each teacher."""
         from app.models.school_class import SchoolClass
@@ -51,9 +141,11 @@ class StudentController(BaseController):
                            classes=SchoolClass.list_for_student(self.current_user.id))
 
     def practice(self):
-        """Practice & Homework. The practice/homework bank is not built yet, so the page
-        explains that nothing is assigned."""
-        return self.render("student/practice.html", active_page="practice")
+        """Practice & Homework: the student's assigned homework and practice links."""
+        from app.models.homework_assignment import HomeworkAssignment
+
+        return self.render("student/practice.html", active_page="practice",
+                           homeworks=HomeworkAssignment.list_for_student(self.current_user.id))
 
     def discussion(self):
         """Discussion boards for the student's classes (not built yet)."""

@@ -4,7 +4,7 @@ import io
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from flask import Response, abort
+from flask import Response, abort, request
 
 from app.controllers.base_controller import BaseController
 from app.database import get_db
@@ -64,6 +64,199 @@ class TeacherController(BaseController):
     def practice_bank(self):
         """Teacher authoring for exam-less practice questions (US-30)."""
         return self.render("teacher/practice.html", active_page="practice_bank")
+
+    def practice_moderation(self):
+        """Pending student-authored practice questions from this teacher's classes (US-61)."""
+        return self.render("teacher/practice_moderation.html", active_page="moderation",
+                           **self._moderation_context())
+
+    def moderate_question(self, question_id):
+        """Save edits, approve (publishes to the bank) or reject with a reason (US-61)."""
+        from app.services.practice_questions import read_question_form, read_rejection_reason
+        from app.services.practice_questions import read_tests
+
+        question = self._moderatable_question(question_id)
+        action = (self.form_value("action") or "").strip()
+        if action not in ("save", "approve", "reject"):
+            abort(400)
+
+        if action == "reject":
+            reason, errors = read_rejection_reason(request.form)
+            if errors:
+                return self._moderation_error(question, " ".join(errors))
+            with self.transaction():
+                question.save(moderation_status="rejected", rejection_reason=reason,
+                              approved_at=None)
+                self.audit("practice_question_rejected", "question", question.id,
+                           {"reason": reason})
+            self.flash_message("Question rejected. The author can see your reason.")
+            return self.redirect_to("teacher.practice_moderation")
+
+        values, errors = read_question_form(request.form)
+        tests, test_errors = read_tests(request.form)
+        errors.extend(test_errors)
+        if errors:
+            return self._moderation_error(question, " ".join(errors), tests)
+
+        with self.transaction():
+            question.save(title=values["title"], statement=values["statement"],
+                          starter_code=values["starter_code"])
+            for test in TestCase.all_for_question(question.id):
+                TestCase.delete(test.id)
+            for test in tests:
+                TestCase.create(question.id, test["stdin"], test["expected_stdout"],
+                                is_hidden=test["is_hidden"])
+            if action == "approve":
+                question.save(moderation_status="approved", approved_at=clock.now(),
+                              rejection_reason=None)
+                self.audit("practice_question_approved", "question", question.id,
+                           {"title": question.title, "test_count": len(tests)})
+            else:
+                self.audit("practice_question_edited", "question", question.id,
+                           {"title": question.title, "test_count": len(tests)})
+
+        if action == "approve":
+            self.flash_message("Question approved and published to the practice bank.")
+        else:
+            self.flash_message("Question edits saved.")
+        return self.redirect_to("teacher.practice_moderation")
+
+    def _moderatable_question(self, question_id):
+        """A pending student practice question whose author is in this teacher's class."""
+        question = Question.find_by_id(question_id)
+        if question is None or question.exam_id is not None or question.source != "student":
+            abort(404)
+        if not SchoolClass.teacher_teaches_student(self.current_user.id, question.author_id):
+            abort(403)
+        if question.moderation_status != "pending":
+            abort(409, description="This question has already been moderated.")
+        return question
+
+    def _moderation_context(self, **extra):
+        pending = []
+        for entry in Question.list_pending_for_teacher(self.current_user.id):
+            question = entry["question"]
+            pending.append({
+                "question": question,
+                "author_name": entry["author_name"],
+                "author_email": entry["author_email"],
+                "tests": TestCase.all_for_question(question.id),
+            })
+        return {"pending": pending, **extra}
+
+    def _moderation_error(self, question, message, tests=None):
+        from app.services.practice_questions import read_tests
+
+        if tests is None:
+            tests, _ = read_tests(request.form)
+        submitted = {
+            "question_id": question.id,
+            "title": self.form_value("title"),
+            "statement": self.form_value("statement"),
+            "starter_code": self.form_value("starter_code"),
+            "rejection_reason": self.form_value("rejection_reason"),
+            "tests": tests or [{"stdin": "", "expected_stdout": "", "is_hidden": False}],
+        }
+        page = self.render("teacher/practice_moderation.html", active_page="moderation",
+                           error=message, submitted=submitted,
+                           **self._moderation_context())
+        return page, 400
+
+    def homework_new(self):
+        """Teacher: create a homework assignment for one of their classes (US-58)."""
+        if request.method == "POST":
+            return self._save_homework(None)
+        return self._render_homework_form()
+
+    def homework_edit(self, homework_id):
+        """Teacher: edit an existing homework assignment."""
+        from app.models.homework_assignment import HomeworkAssignment
+
+        homework = HomeworkAssignment.find_by_id(homework_id)
+        if homework is None:
+            abort(404)
+        if homework.teacher_id != self.current_user.id:
+            abort(403)
+        if request.method == "POST":
+            return self._save_homework(homework)
+        return self._render_homework_form(homework)
+
+    def _render_homework_form(self, homework=None, *, form=None, selected=None, errors=None,
+                              status=200):
+        from app.models.homework_assignment import HomeworkAssignment
+
+        classes = SchoolClass.list_for_teacher(self.current_user.id)
+        questions = list(Question.list_authored_practice(self.current_user.id))
+        seen = {question.id for question in questions}
+        if homework is not None:
+            for question in homework.questions():
+                if question.id not in seen:
+                    questions.append(question)
+                    seen.add(question.id)
+        selected_ids = set(selected or [])
+        if form is None:
+            due_at = homework.due_at if homework is not None else None
+            form = {
+                "title": homework.title if homework is not None else "",
+                "class_id": homework.class_id if homework is not None else "",
+                "due_at": due_at.strftime("%Y-%m-%dT%H:%M") if due_at is not None else "",
+            }
+            if homework is not None and not selected_ids:
+                selected_ids = set(homework.question_ids())
+        context = {
+            "active_page": "homework",
+            "homework": homework,
+            "classes": classes,
+            "questions": questions,
+            "form": form,
+            "selected_ids": selected_ids,
+            "errors": errors or [],
+            "homeworks": HomeworkAssignment.list_for_teacher(self.current_user.id),
+        }
+        page = self.render("teacher/homework_form.html", **context)
+        return (page, status) if status != 200 else page
+
+    def _save_homework(self, homework):
+        from app.models.homework_assignment import HomeworkAssignment
+        from app.services.homework import read_homework_form
+
+        values, errors = read_homework_form(request.form, self.current_user.id)
+        raw_selected = request.form.getlist("question_ids") or request.form.getlist(
+            "question_ids[]")
+        selected = []
+        for value in raw_selected:
+            try:
+                selected.append(int(value))
+            except (TypeError, ValueError):
+                pass
+        if errors:
+            return self._render_homework_form(
+                homework,
+                form={"title": self.form_value("title"),
+                      "class_id": self.form_value("class_id"),
+                      "due_at": self.form_value("due_at")},
+                selected=selected, errors=errors, status=400)
+
+        with self.transaction():
+            if homework is None:
+                homework = HomeworkAssignment.create(
+                    self.current_user.id, values["class_id"], values["title"],
+                    values["due_at"])
+                homework.set_questions(values["question_ids"])
+                self.audit("homework_assigned", "homework", homework.id,
+                           {"title": homework.title, "class_id": homework.class_id,
+                            "question_count": len(values["question_ids"])})
+                message = "Homework assigned to the class."
+            else:
+                homework = homework.save(title=values["title"], class_id=values["class_id"],
+                                         due_at=values["due_at"])
+                homework.set_questions(values["question_ids"])
+                self.audit("homework_updated", "homework", homework.id,
+                           {"title": homework.title, "class_id": homework.class_id,
+                            "question_count": len(values["question_ids"])})
+                message = "Homework updated."
+        self.flash_message(message)
+        return self.redirect_to("teacher.homework_new")
 
     def dashboard_extension(self):
         return self.render("teacher/dashboard.html", extension_page=True,
