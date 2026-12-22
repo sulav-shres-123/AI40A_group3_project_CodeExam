@@ -9,6 +9,7 @@
 {% block styles %}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/exam_workspace.css') }}">
+{% if is_untimed %}<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_hint.css') }}">{% endif %}
 {% endblock %}
 
 {# Small inline icon set so the workspace has no icon-font dependency. #}
@@ -62,11 +63,7 @@
       <div class="ws-course">
         <span class="ws-course-name">{{ 'Practice' if is_practice else course_name|default('') or 'CodeExam' }}</span>
         <span class="ws-sep">/</span>
-<<<<<<< HEAD
-        <span class="ws-exam-badge" id="examTitle">{{ (homework_title or 'Homework') ~ ' · Homework' if is_homework else ((practice_set_title or 'Practice set') ~ ' · Practice set' if is_practice_set else ('Practice · Untimed' if is_practice else 'Midterm Exam · Spring 2026')) }}</span>
-=======
-        <span class="ws-exam-badge" id="examTitle">{{ 'Practice · Untimed' if is_practice else exam_title or 'Exam' }}</span>
->>>>>>> db89d2cd86af512512a394ad75bd9d27c53590c6
+        <span class="ws-exam-badge" id="examTitle">{{ (homework_title or 'Homework') ~ ' · Homework' if is_homework else ((practice_set_title or 'Practice set') ~ ' · Practice set' if is_practice_set else ('Practice · Untimed' if is_practice else exam_title or 'Exam')) }}</span>
       </div>
     </div>
 
@@ -121,13 +118,8 @@
     <section class="ws-problem" aria-label="Problem description">
       <div class="qnav">
         <div class="qnav-head">
-<<<<<<< HEAD
-          <span class="qnav-title">{{ icon("terminal") }} {{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Midterm Assessment')) }}</span>
+          <span class="qnav-title">{{ icon("terminal") }} {{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Exam questions')) }}</span>
           <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_untimed else '45 marks total' }}</span>
-=======
-          <span class="qnav-title">{{ icon("terminal") }} {{ 'Practice question' if is_practice else 'Exam questions' }}</span>
-          <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_practice else '45 marks total' }}</span>
->>>>>>> db89d2cd86af512512a394ad75bd9d27c53590c6
         </div>
 
         <div class="qnav-current">
@@ -427,6 +419,9 @@
       {% endif %}
       {% endif %}
 
+      {# US-35: hints only in practice and homework, never in an exam. #}
+      {% if is_untimed %}{% include "student/_ai_hint_panel.html" %}{% endif %}
+
       <section class="side-block sandbox">
         <h2>Sandbox limits</h2>
         <dl class="facts">
@@ -523,4 +518,5 @@
 <script src="{{ url_for('static', filename='js/python_console.js') }}"></script>
 <script src="{{ url_for('static', filename='js/exam_workspace.js') }}"></script>
 <script src="{{ url_for('static', filename='js/exam_workspace_gui.js') }}"></script>
+{% if is_untimed %}<script src="{{ url_for('static', filename='js/ai_hint.js') }}"></script>{% endif %}
 {% endblock %}
