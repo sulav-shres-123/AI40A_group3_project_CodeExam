@@ -1,0 +1,41 @@
+/* US-35 hint assistant panel (practice, practice sets and homework only).
+   Uses the colour variables from exam_workspace.css. */
+.ai-hint .side-note { margin: 0 0 8px; }
+.ai-hint-label {
+  display: block; margin: 0 0 4px;
+  font-size: 11px; font-weight: 600; color: var(--text);
+}
+.ai-hint-label span { font-weight: 400; color: var(--muted); }
+.ai-hint-input {
+  display: block; width: 100%; box-sizing: border-box; resize: vertical;
+  min-height: 44px; max-height: 140px; margin: 0 0 8px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  font: 12px/1.4 var(--font); color: var(--text); background: #fff;
+}
+.ai-hint-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.ai-hint-ask { width: 100%; }
+
+.ai-hint-status {
+  margin: 8px 0 0; padding: 6px 8px; border-radius: 6px;
+  font-size: 11.5px; line-height: 1.4;
+  background: var(--bg); color: var(--muted);
+}
+.ai-hint-status.is-loading { background: var(--blue-soft); color: var(--blue-dark); }
+.ai-hint-status.is-warn { background: var(--amber-soft); color: var(--amber); }
+.ai-hint-status.is-error { background: var(--red-soft); color: var(--red); }
+.ai-hint-status.is-ok { background: var(--green-soft); color: var(--green); }
+
+.ai-hint-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.ai-hint-item {
+  border: 1px solid var(--blue-line); border-left: 3px solid var(--blue);
+  border-radius: 6px; background: #f8faff; padding: 8px 9px;
+}
+.ai-hint-meta { margin: 0 0 5px; font: 500 9.5px var(--mono); color: var(--muted); }
+.ai-hint-meta b { color: var(--blue-dark); font-weight: 600; }
+.ai-hint-text {
+  margin: 0; font-size: 12px; line-height: 1.5; color: var(--text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ai-hint-stale {
+  margin: 6px 0 0; font-size: 10.5px; color: var(--amber);
+}

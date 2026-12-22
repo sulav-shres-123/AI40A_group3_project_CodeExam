@@ -1,0 +1,15 @@
+{# US-35: the AI hint assistant. Included only in practice, practice sets and homework,
+   never on the exam page. ai_hint.js fills it in; every hint is shown as plain text. #}
+<section class="side-block ai-hint" id="aiHintPanel" aria-labelledby="aiHintTitle">
+  <h2 class="side-head">
+    <span id="aiHintTitle">Hint assistant</span>
+    <span class="side-count" id="aiHintLeft" hidden></span>
+  </h2>
+  <p class="side-note">Stuck? Get a hint about your current code and your last run. Hints point you in the right direction; they never give the full solution.</p>
+  <label class="ai-hint-label" for="aiHintMessage">What are you stuck on? <span>(optional)</span></label>
+  <textarea class="ai-hint-input" id="aiHintMessage" rows="2" maxlength="500"
+            placeholder="e.g. Why does my loop stop early?"></textarea>
+  <button type="button" class="btn btn-primary btn-sm ai-hint-ask" id="aiHintAsk">Get a hint</button>
+  <p class="ai-hint-status" id="aiHintStatus" role="status" aria-live="polite" hidden></p>
+  <ol class="ai-hint-list" id="aiHintList" aria-label="Hints for this question, newest first"></ol>
+</section>
