@@ -76,6 +76,27 @@ button { cursor: pointer; }
   font-weight: 500;
 }
 
+/* US-59: homework keeps its due date visible without turning on an exam timer. */
+.homework-due-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--blue-line);
+  border-radius: var(--radius);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-size: 12px;
+  font-weight: 500;
+}
+.homework-due-banner.is-late {
+  border-color: #f3b4ae;
+  background: var(--red-soft);
+  color: var(--red);
+}
+.homework-due-banner strong { font-family: var(--mono); }
+
 /* ---------- Top bar ---------- */
 .ws-topbar {
   height: var(--topbar);

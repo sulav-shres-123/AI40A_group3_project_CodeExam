@@ -319,6 +319,9 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/js/profile_photo.js",
     "/static/css/live_monitor.css",
     "/static/css/results.css",
+    "/static/css/practice_author.css",
+    "/static/css/teacher_moderation.css",
+    "/static/css/homework.css",
     "/static/js/login.js",
     "/static/js/landing.js",
     "/static/js/teacher_dashboard.js",
@@ -332,6 +335,7 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/js/admin_roster.js",
     "/static/js/live_monitor.js",
     "/static/js/results.js",
+    "/static/js/test_rows.js",
     "/static/images/logo.png",
 ])
 def test_static_files_exist(client, path):

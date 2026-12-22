@@ -1,9 +1,16 @@
+<<<<<<< HEAD
+"""JSON routes for homework (US-59). Students only."""
+=======
 """JSON routes for homework (US-31/US-32)."""
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 from app.controllers.api.homework_api import HomeworkApiController
 from app.routes.base_routes import BaseRoutes
 
 STUDENTS = ("student",)
+<<<<<<< HEAD
+=======
 TEACHERS = ("teacher",)
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
 
 class HomeworkApiRoutes(BaseRoutes):
@@ -13,6 +20,17 @@ class HomeworkApiRoutes(BaseRoutes):
 
     def register(self):
         c = self.controller
+<<<<<<< HEAD
+        self.add("/homework", "list_homework", c.list_homework, roles=STUDENTS)
+        self.add("/homework/<int:homework_id>", "get_homework", c.get_homework,
+                 roles=STUDENTS)
+        self.add("/homework/<int:homework_id>/draft", "save_draft", c.save_draft,
+                 roles=STUDENTS, methods=["PUT", "PATCH"])
+        self.add("/homework/<int:homework_id>/code", "save_code", c.save_draft,
+                 roles=STUDENTS, methods=["PUT"])
+        self.add("/homework/<int:homework_id>/attempt", "create_attempt", c.create_attempt,
+                 roles=STUDENTS, methods=["POST"])
+=======
         self.add("/homework", "list_homework", c.list_for_student, roles=STUDENTS,
                  methods=["GET"])
         self.add("/homework/<int:homework_id>", "get_homework", c.detail,
@@ -41,4 +59,5 @@ class HomeworkApiRoutes(BaseRoutes):
                  roles=TEACHERS, methods=["GET"])
         self.add("/teacher/homework", "create_teacher_homework", c.create_for_teacher,
                  roles=TEACHERS, methods=["POST"])
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
         return self.bp

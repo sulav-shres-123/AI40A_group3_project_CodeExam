@@ -15,6 +15,7 @@ from app.controllers.api.class_api import ClassApiController
 from app.controllers.api.discussion_api import DiscussionApiController
 from app.controllers.api.exam_api import ExamApiController
 from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.homework_api import HomeworkApiController
 from app.controllers.api.monitoring_api import MonitoringApiController
 from app.controllers.api.question_api import QuestionApiController
 from app.controllers.api.run_api import RunApiController
@@ -32,6 +33,9 @@ from app.models.discussion_post import DiscussionPost
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
+from app.models.homework_assignment import HomeworkAssignment
+from app.models.homework_attempt import HomeworkAttempt
+from app.models.homework_draft import HomeworkDraft
 from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.user import User
@@ -40,6 +44,7 @@ from app.routes.api.admin_api_routes import AdminApiRoutes
 from app.routes.api.class_api_routes import ClassApiRoutes
 from app.routes.api.discussion_api_routes import DiscussionApiRoutes
 from app.routes.api.exam_api_routes import ExamApiRoutes
+from app.routes.api.homework_api_routes import HomeworkApiRoutes
 from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
 from app.routes.api.question_api_routes import QuestionApiRoutes
 from app.routes.api.run_api_routes import RunApiRoutes
@@ -56,8 +61,13 @@ from tests.conftest import STUDENT
 CaseModel = test_case_model.TestCase      # names not starting with "Test", so pytest skips them
 CaseApiController = test_case_api_module.TestCaseApiController
 CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
+<<<<<<< HEAD
+ALL_MODELS = [AuditLog, Exam, ExamSession, GradeOverride, HomeworkAssignment, HomeworkDraft,
+              HomeworkAttempt, Question, SchoolClass, CaseModel, User]
+=======
 ALL_MODELS = [AuditLog, DiscussionPost, Exam, ExamSession, GradeOverride, Question,
               SchoolClass, CaseModel, User]
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -325,7 +335,7 @@ def test_exam_content_controllers_are_three_levels_deep(controller):
 
 
 @pytest.mark.parametrize("controller", [RunApiController, SessionApiController,
-                                        SessionQuestionApiController,
+                                        SessionQuestionApiController, HomeworkApiController,
                                         StudentExamApiController, MonitoringApiController])
 def test_other_api_controllers_inherit_base_controller(controller):
     assert controller.__mro__[1] is BaseController
@@ -344,8 +354,13 @@ def test_copied_ownership_helpers_are_gone(module, name):
 
 ALL_ROUTES = [AuthRoutes, MainRoutes, TeacherRoutes, StudentRoutes, AdminRoutes,
               ExamApiRoutes, QuestionApiRoutes, CaseApiRoutes, AdminApiRoutes, ClassApiRoutes,
+<<<<<<< HEAD
+              RunApiRoutes, HomeworkApiRoutes, StudentExamApiRoutes, SessionQuestionApiRoutes,
+              SessionApiRoutes, MonitoringApiRoutes]
+=======
               DiscussionApiRoutes, RunApiRoutes, StudentExamApiRoutes,
               SessionQuestionApiRoutes, SessionApiRoutes, MonitoringApiRoutes]
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
 
 @pytest.mark.parametrize("routes", ALL_ROUTES)
@@ -401,9 +416,17 @@ EXPECTED_URLS = {
     "student.practice_bank": ("/practice", {"GET"}),
     "student.practice_history": ("/practice/history", {"GET"}),
     "student.practice_attempt": ("/practice/<int:question_id>", {"GET"}),
+<<<<<<< HEAD
+=======
     "student.practice_set": ("/practice/sets/<int:set_id>", {"GET"}),
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     "student.homework": ("/homework/<int:homework_id>", {"GET"}),
     "teacher.practice_bank": ("/teacher/practice", {"GET"}),
+    "teacher.practice_moderation": ("/teacher/practice/moderation", {"GET"}),
+    "teacher.moderate_question": ("/teacher/practice/moderation/<int:question_id>", {"POST"}),
+    "teacher.homework_new": ("/homework/new", {"GET", "POST"}),
+    "teacher.homework_edit": ("/homework/<int:homework_id>/edit", {"GET", "POST"}),
+    "student.practice_new": ("/practice/new", {"GET", "POST"}),
     "student.classes": ("/student/classes", {"GET"}),
     "student.practice": ("/student/practice", {"GET"}),
     "student.submissions": ("/student/submissions", {"GET"}),
@@ -469,6 +492,11 @@ EXPECTED_URLS = {
                                      {"POST"}),
     "homework_api.list_homework": ("/api/homework", {"GET"}),
     "homework_api.get_homework": ("/api/homework/<int:homework_id>", {"GET"}),
+<<<<<<< HEAD
+    "homework_api.save_draft": ("/api/homework/<int:homework_id>/draft", {"PATCH", "PUT"}),
+    "homework_api.save_code": ("/api/homework/<int:homework_id>/code", {"PUT"}),
+    "homework_api.create_attempt": ("/api/homework/<int:homework_id>/attempt", {"POST"}),
+=======
     "homework_api.get_homework_question": (
         "/api/homework/<int:homework_id>/questions/<int:question_id>", {"GET"}),
     "homework_api.save_homework_code": ("/api/homework/<int:homework_id>/code",
@@ -494,6 +522,7 @@ EXPECTED_URLS = {
                                             {"GET"}),
     "homework_api.list_teacher_homework": ("/api/teacher/homework", {"GET"}),
     "homework_api.create_teacher_homework": ("/api/teacher/homework", {"POST"}),
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     "student_exam_api.list_exams": ("/api/student/exams", {"GET"}),
     "student_exam_api.instructions": ("/api/exams/<int:exam_id>/instructions", {"GET"}),
     "student_exam_api.start_exam": ("/api/exams/<int:exam_id>/start", {"POST"}),

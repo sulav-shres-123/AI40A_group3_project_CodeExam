@@ -36,5 +36,13 @@
       <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 5-2 14"/></svg></span>
       <span class="side-nav-label">Practice Authoring</span>
     </a>
+    <a class="side-nav-link{% if active_page == 'moderation' %} is-active{% endif %}" href="{{ url_for('teacher.practice_moderation') }}"{% if active_page == 'moderation' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>
+      <span class="side-nav-label">Practice Moderation</span>
+    </a>
+    <a class="side-nav-link{% if active_page == 'homework' %} is-active{% endif %}" href="{{ url_for('teacher.homework_new') }}"{% if active_page == 'homework' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+      <span class="side-nav-label">Homework</span>
+    </a>
   </nav>
 </aside>

@@ -59,10 +59,15 @@ def _register_routes(app):
     # Add one line per routes class as stories are built.
     for routes in (AuthRoutes(), MainRoutes(), TeacherRoutes(), StudentRoutes(), AdminRoutes(),
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
+<<<<<<< HEAD
+                   AdminApiRoutes(), ClassApiRoutes(), RunApiRoutes(), PracticeApiRoutes(),
+                   HomeworkApiRoutes(), StudentExamApiRoutes(), SessionQuestionApiRoutes(),
+=======
                    AdminApiRoutes(), ClassApiRoutes(), DiscussionApiRoutes(), RunApiRoutes(),
                    PracticeApiRoutes(),
                    HomeworkApiRoutes(), AiHintApiRoutes(),
                    StudentExamApiRoutes(), SessionQuestionApiRoutes(),
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
                    SessionSubmissionApiRoutes(), SessionApiRoutes(),
                    MonitoringApiRoutes(), SubmissionsApiRoutes()):
         app.register_blueprint(routes.register())

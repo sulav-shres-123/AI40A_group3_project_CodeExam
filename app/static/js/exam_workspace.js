@@ -22,6 +22,8 @@
     : false;
   const UNTIMED_MODE = PRACTICE_MODE || HOMEWORK_MODE || PRACTICE_SET_MODE;
   const PRACTICE_QUESTION_ID = workspaceRoot ? workspaceRoot.dataset.questionId || "" : "";
+  const HOMEWORK_ID = workspaceRoot ? workspaceRoot.dataset.homeworkId || "" : "";
+  const IS_HOMEWORK = Boolean(HOMEWORK_ID);
   const SESSION_ID = workspaceRoot ? workspaceRoot.dataset.sessionId : "";
   const SESSION_SECONDS = workspaceRoot && workspaceRoot.dataset.secondsLeft !== ""
     ? Number(workspaceRoot.dataset.secondsLeft)
@@ -807,8 +809,14 @@
   }
 
   function saveUrl(number) {
+    if (IS_HOMEWORK) return "/api/homework/" + encodeURIComponent(HOMEWORK_ID) + "/draft";
     return "/api/sessions/" + SESSION_ID + "/questions/" +
       QUESTIONS[number - 1].id + "/code";
+  }
+
+  function savePayload(number, source) {
+    if (IS_HOMEWORK) return { question_id: QUESTIONS[number - 1].id, code: source };
+    return { code: source };
   }
 
   function showSavedStatus(number) {
@@ -819,7 +827,7 @@
   }
 
   async function saveCode(number) {
-    if (!SESSION_ID || savingNumbers.has(number)) return false;
+    if ((!SESSION_ID && !HOMEWORK_ID) || savingNumbers.has(number)) return false;
     const state = stateFor(number);
     // A submitted answer is final (US-18); there is no draft left to auto-save.
     if (!state || state.status === "submitted") return true;
@@ -837,7 +845,7 @@
           "Content-Type": "application/json",
           "X-CSRFToken": csrfToken()
         },
-        body: JSON.stringify({ code: source })
+        body: JSON.stringify(savePayload(number, source))
       });
       const data = await response.json().catch(() => ({}));
       if (response.status === 409) {
@@ -864,7 +872,7 @@
   }
 
   function startAutosave() {
-    if (!SESSION_ID || autosaveTimer) return;
+    if ((!SESSION_ID && !HOMEWORK_ID) || autosaveTimer) return;
     autosaveTimer = setInterval(() => { saveCode(currentQuestion); }, AUTOSAVE_INTERVAL_MS);
   }
 
@@ -958,7 +966,7 @@
         "Content-Type": "application/json",
         "X-CSRFToken": csrfToken()
       },
-      body: JSON.stringify({ code: state.code })
+      body: JSON.stringify(savePayload(currentQuestion, state.code))
     }).catch(() => {});
   }
 
@@ -1041,16 +1049,50 @@
     };
   }
 
+<<<<<<< HEAD
+  function homeworkQuestionFromApi(item, index) {
+    const samples = (item.sample_tests || []).map((test, testIndex) => ({
+      title: "Sample " + (testIndex + 1),
+=======
   // US-32: load every question in the homework together with its saved draft code.
   function homeworkQuestionFromApi(detail) {
     const samples = (detail.sample_tests || []).map((test, index) => ({
       title: "Sample " + (index + 1),
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
       input: test.stdin || "(no input)",
       output: test.expected_output || "(no output)",
       rawInput: test.stdin || "",
       rawOutput: test.expected_output || "",
       note: ""
     }));
+<<<<<<< HEAD
+    return {
+      id: item.id,
+      number: Number(item.number) || index + 1,
+      title: item.title,
+      topic: item.topic || "",
+      points: Number(item.points) || 0,
+      difficulty: item.difficulty || "",
+      timeLimit: "",
+      memory: "",
+      statement: item.statement || "",
+      signature: "",
+      starter: item.starter_code || "",
+      constraints: [],
+      samples: samples,
+      hiddenTestCount: Number(item.hidden_test_count) || 0,
+      savedCode: typeof item.saved_code === "string" ? item.saved_code : null,
+      savedAt: item.saved_at || null,
+      status: item.last_attempt ? "in_progress" : "not_started",
+      submissionId: null,
+      gradeStatus: null,
+      autoScore: null,
+      testsPassed: item.last_attempt ? item.last_attempt.tests_passed : null,
+      testsTotal: item.last_attempt ? item.last_attempt.tests_total : null
+    };
+  }
+
+=======
     const savedCode = typeof detail.saved_code === "string" ? detail.saved_code : null;
     return {
       id: detail.id,
@@ -1097,7 +1139,12 @@
     startHomeworkAutosave();
   }
 
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
   async function bootPractice() {
+    if (IS_HOMEWORK) {
+      await bootHomework();
+      return;
+    }
     if (!PRACTICE_QUESTION_ID) throw new Error("This practice question is unavailable.");
     const detail = await getJson("/api/practice/questions/" +
       encodeURIComponent(PRACTICE_QUESTION_ID));
@@ -1130,12 +1177,22 @@
   }
 
   function failPractice(message) {
+<<<<<<< HEAD
+    const text = message || (IS_HOMEWORK
+      ? "Could not load this homework."
+      : "Could not load this practice question.");
+    if ($("problemTitle")) {
+      $("problemTitle").textContent = IS_HOMEWORK
+        ? "Homework unavailable"
+        : "Practice question unavailable";
+=======
     const text = message || (PRACTICE_SET_MODE
       ? "Could not load this practice set."
       : "Could not load this practice question.");
     if ($("problemTitle")) {
       $("problemTitle").textContent = PRACTICE_SET_MODE
         ? "Practice set unavailable" : "Practice question unavailable";
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     }
     if ($("currentQuestionTitle")) $("currentQuestionTitle").textContent = "Unavailable";
     if ($("problemBadge")) $("problemBadge").hidden = true;
@@ -1148,6 +1205,22 @@
       if (button) button.disabled = true;
     });
     showToast(text, "error");
+  }
+
+  async function bootHomework() {
+    const detail = await getJson("/api/homework/" + encodeURIComponent(HOMEWORK_ID));
+    const items = detail.questions || [];
+    if (!items.length) throw new Error("This homework has no questions yet.");
+    QUESTIONS = items.map(homeworkQuestionFromApi);
+    indexQuestionState();
+    currentQuestion = 1;
+    editor.open(currentQuestion, currentState().code);
+    if (detail.title && $("examTitle")) {
+      $("examTitle").textContent = detail.title + " · Untimed";
+    }
+    sessionReady = true;
+    showSavedStatus(currentQuestion);
+    startAutosave();
   }
 
   async function bootSession() {
@@ -1573,10 +1646,17 @@
     const question = currentQuestionData();
 
     if ($("currentQuestionLabel")) {
+<<<<<<< HEAD
+      $("currentQuestionLabel").textContent = IS_HOMEWORK
+        ? "Homework question"
+        : (PRACTICE_MODE
+          ? "Practice question"
+=======
       $("currentQuestionLabel").textContent = PRACTICE_SET_MODE
         ? "Q" + question.number + " of " + QUESTIONS.length
         : (UNTIMED_MODE
           ? (HOMEWORK_MODE ? "Homework question" : "Practice question")
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
           : "Q" + question.number + " of " + QUESTIONS.length);
     }
     if ($("currentQuestionTitle")) {
@@ -1592,7 +1672,17 @@
         : total + " marks total";
     }
 
+<<<<<<< HEAD
+    $("problemTitle").textContent = (PRACTICE_MODE ? "" : question.number + ". ") + question.title;
+    if ($("editorNavLabel")) {
+      $("editorNavLabel").textContent = IS_HOMEWORK
+        ? "Homework"
+        : (PRACTICE_MODE ? "Practice" : "Q" + question.number + " of " + QUESTIONS.length);
+    }
+    if ($("editorNavTitle")) $("editorNavTitle").textContent = question.title;
+=======
     $("problemTitle").textContent = (UNTIMED_MODE ? "" : question.number + ". ") + question.title;
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     const badge = $("problemBadge");
     const badgeColour = question.difficulty === "Easy" ? "pill-green"
       : question.difficulty === "Medium" ? "pill-amber"
@@ -2267,34 +2357,54 @@
     const attempt = body.attempt || {};
     const passed = attempt.tests_passed;
     const total = attempt.tests_total;
+    const late = Boolean(attempt.is_late || attempt.late || body.late);
     const fullPass = attempt.status === "completed" && total > 0 && passed === total;
     const verdict = fullPass ? "PASS" : (passed > 0 ? "PARTIAL" : "FAIL");
     const banner = el("div", "run-summary " + (fullPass ? "is-pass" : "is-fail"));
     banner.append(el("span", "run-summary-verdict", verdict));
     banner.append(el("span", "run-summary-text",
       numberOrDash(passed) + " of " + numberOrDash(total) + " tests passed"));
+<<<<<<< HEAD
+    banner.append(el("span", "run-summary-time", late ? "Attempt saved · Late" : "Attempt saved"));
+=======
     banner.append(el("span", "run-summary-time",
       body.late ? "Attempt saved · Marked late" : "Attempt saved"));
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
     const nodes = [banner];
+    if (late) {
+      nodes.push(el("p", "notice", "Late attempt — accepted and marked as late."));
+    }
     (body.results || []).forEach((result) => nodes.push(practiceTestResult(result)));
     resultsPanel.replaceChildren(...nodes);
 
     passCount.textContent = numberOrDash(passed) + "/" + numberOrDash(total);
     passCount.classList.toggle("all-pass", fullPass);
     passCount.classList.toggle("has-fail", !fullPass);
+<<<<<<< HEAD
+    const destination = IS_HOMEWORK ? "homework" : "practice history";
+    runtimeMeta.textContent = late
+      ? "Late attempt saved to " + destination
+      : "Attempt saved to " + destination;
+=======
     runtimeMeta.textContent = body.late
       ? "Attempt saved to homework and marked late"
       : (body.homework_id != null ? "Attempt saved to homework"
         : "Attempt saved to practice history");
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     activateTab("results");
 
+    const command = IS_HOMEWORK ? "$ submit homework attempt" : "$ submit practice attempt";
     const lines = [
-      "$ submit practice attempt",
+      command,
       "Status:  " + (attempt.status || "completed"),
       "Tests:   " + numberOrDash(passed) + " / " + numberOrDash(total) + " passed"
     ];
+<<<<<<< HEAD
+    if (late) lines.push("Late:    yes");
+=======
     if (body.late) lines.push("Late:    yes (past the due date)");
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     (body.results || []).forEach((result) => {
       lines.push("", "Test " + result.position + (result.is_hidden ? " (hidden)" : "") +
         ": " + result.status);
@@ -2303,7 +2413,7 @@
         if (result.stderr) lines.push("  stderr: " + result.stderr);
       }
     });
-    consoleLog.push("\n$ submit practice attempt");
+    consoleLog.push("\n" + command);
     finishRun(lines.join("\n"));
   }
 
@@ -2313,9 +2423,13 @@
       showToast("Write some code before submitting.", "error");
       return;
     }
+<<<<<<< HEAD
+    if ((!PRACTICE_QUESTION_ID && !IS_HOMEWORK) || running) return;
+=======
     const current = currentQuestionData();
     const questionId = PRACTICE_SET_MODE ? (current && current.id) : PRACTICE_QUESTION_ID;
     if (!questionId || running) return;
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
     running = true;
     currentState().code = source;
@@ -2323,8 +2437,19 @@
     const button = submitButton();
     if (button) button.disabled = true;
     try {
+<<<<<<< HEAD
+      const endpoint = IS_HOMEWORK
+        ? "/api/homework/" + encodeURIComponent(HOMEWORK_ID) + "/attempt"
+        : "/api/practice/questions/" +
+          encodeURIComponent(PRACTICE_QUESTION_ID) + "/attempts";
+      const payload = IS_HOMEWORK
+        ? { question_id: currentQuestionData().id, code: source }
+        : { code: source };
+      const response = await fetch(endpoint, {
+=======
       const response = await fetch("/api/practice/questions/" +
         encodeURIComponent(questionId) + "/attempts", {
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -2332,7 +2457,7 @@
           "Content-Type": "application/json",
           "X-CSRFToken": csrfToken()
         },
-        body: JSON.stringify({ code: source })
+        body: JSON.stringify(payload)
       });
       const body = await response.json().catch(() => ({}));
       if (response.status === 401) {
@@ -2343,7 +2468,10 @@
         throw new Error(body.message || "The attempt could not be submitted.");
       }
 
+<<<<<<< HEAD
+=======
       currentState().attempts += 1;
+>>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
       const attempt = body.attempt || {};
       if (PRACTICE_SET_MODE) {
         currentState().status = "submitted";
@@ -2355,18 +2483,24 @@
       renderPracticeAttempt(body);
       const passed = attempt.tests_passed;
       const total = attempt.tests_total;
+      const late = Boolean(attempt.is_late || attempt.late || body.late);
       const fullPass = attempt.status === "completed" && total > 0 && passed === total;
-      showToast(fullPass
+      currentState().attempts += 1;
+      lastSaved[currentQuestion] = source;
+      currentState().savedAt = attempt.attempted_at || currentState().savedAt;
+      renderPracticeAttempt(body);
+      showToast((fullPass
         ? "Attempt saved: all tests passed."
         : "Attempt saved: " + numberOrDash(passed) + " / " + numberOrDash(total) +
-          " tests passed.", "success");
+          " tests passed.") + (late ? " Marked as late." : ""), "success");
     } catch (error) {
       resultsPanel.replaceChildren(el("p", "notice", error.message));
       passCount.textContent = "–";
       passCount.classList.remove("all-pass", "has-fail");
       runtimeMeta.textContent = "Runtime: –";
-      consoleLog.push("\n$ submit practice attempt");
-      finishRun("$ submit practice attempt\nError: " + error.message);
+      const command = IS_HOMEWORK ? "$ submit homework attempt" : "$ submit practice attempt";
+      consoleLog.push("\n" + command);
+      finishRun(command + "\nError: " + error.message);
       activateTab("results");
       showToast(error.message, "error");
     } finally {
