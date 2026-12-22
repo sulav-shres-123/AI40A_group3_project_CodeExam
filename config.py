@@ -41,6 +41,13 @@ PYODIDE_INDEX_URL = os.getenv("PYODIDE_INDEX_URL", "https://cdn.jsdelivr.net/pyo
 WORKER_POLL_SECONDS = float(os.getenv("WORKER_POLL_SECONDS", "2"))     # idle wait between claims
 WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up after this many tries
 
+# Local token-based code similarity (advisory teacher review only). No external network
+# calls. Simpler defaults keep short classes fast and the candidate list short.
+SIMILARITY_SHINGLE_SIZE = int(os.getenv("SIMILARITY_SHINGLE_SIZE", "5"))
+SIMILARITY_MIN_SCORE = float(os.getenv("SIMILARITY_MIN_SCORE", "0.25"))
+SIMILARITY_FLAG_THRESHOLD = float(os.getenv("SIMILARITY_FLAG_THRESHOLD", "0.75"))
+SIMILARITY_MAX_CANDIDATES = int(os.getenv("SIMILARITY_MAX_CANDIDATES", "20"))
+
 # Environment
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = APP_ENV != "production"
