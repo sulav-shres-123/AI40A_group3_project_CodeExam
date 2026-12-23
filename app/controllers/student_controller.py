@@ -101,40 +101,6 @@ class StudentController(BaseController):
         return self._workspace_page(workspace_mode="practice", question_id=question.id,
                                     session_id=None, seconds_left=None, exam_title="")
 
-<<<<<<< HEAD
-    def homework(self, homework_id):
-        """Homework in the same untimed editor as practice, with its due date (US-59)."""
-        from flask import abort
-        from app.models.homework_assignment import HomeworkAssignment
-        from app.services import clock
-
-        homework = HomeworkAssignment.find_by_id(homework_id)
-        if homework is None:
-            abort(404)
-        if not homework.is_assigned_to_student(self.current_user.id):
-            abort(403)
-        questions = homework.questions()
-        now = clock.now()
-        due_display = (homework.due_at.strftime("%Y-%m-%d %H:%M UTC")
-                       if homework.due_at is not None else "No due date")
-        return self._workspace_page(
-            workspace_mode="homework",
-            homework_id=homework.id,
-            homework_title=homework.title,
-            question_id=questions[0].id if questions else "",
-            session_id=None,
-            seconds_left=None,
-            exam_title=homework.title,
-            due_at=self.iso_datetime(homework.due_at),
-            due_display=due_display,
-            is_late=homework.is_late(now),
-        )
-
-    @staticmethod
-    def iso_datetime(value):
-        return value.isoformat() if value is not None else ""
-
-=======
     def practice_set(self, set_id):
         """Open a teacher-authored practice set in the full multi-question workspace."""
         from flask import abort
@@ -157,7 +123,6 @@ class StudentController(BaseController):
             exam_title=practice_set.title,
         )
 
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
     def classes(self):
         """My Classes: the classes the student is enrolled in, with each teacher."""
         from app.models.school_class import SchoolClass
@@ -166,13 +131,6 @@ class StudentController(BaseController):
                            classes=SchoolClass.list_for_student(self.current_user.id))
 
     def practice(self):
-<<<<<<< HEAD
-        """Practice & Homework: the student's assigned homework and practice links."""
-        from app.models.homework_assignment import HomeworkAssignment
-
-        return self.render("student/practice.html", active_page="practice",
-                           homeworks=HomeworkAssignment.list_for_student(self.current_user.id))
-=======
         """Practice & Homework: assigned homework sets, practice sets and bank links."""
         from app.models.homework_assignment import HomeworkAssignment
         from app.models.practice_set import PracticeSet
@@ -229,7 +187,6 @@ class StudentController(BaseController):
             seconds_left=None,
             exam_title=homework.title,
         )
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
     def discussion(self):
         """Class discussion boards for the student's classes (US-34)."""
