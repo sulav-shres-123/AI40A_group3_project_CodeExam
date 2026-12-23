@@ -33,7 +33,13 @@ def test_teacher_dashboard_sidebar_lists_teacher_sections(client, login):
     assert b'id="navMonitor"' in page
     assert b'id="newExamBtn"' in page
     assert b"4 active" not in page
-    assert b"3 pending" in page
+    assert b"3 pending" not in page   # no made-up counts in the sidebar
+
+
+def test_login_page_says_who_resets_passwords(client):
+    page = client.get("/login").get_data(as_text=True)
+    assert 'id="login-help"' in page
+    assert "Ask" in page and "admin" in page
 
 
 def test_teacher_header_shows_only_logo_and_account(client, login):

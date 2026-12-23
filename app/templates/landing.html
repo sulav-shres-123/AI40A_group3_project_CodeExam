@@ -35,11 +35,11 @@
     <p>The dual-pillar assessment and practice environment purpose-built for university Computer Science faculties. Evaluate students via isolated Judge0 execution containers, automated hidden test cases, and Socratic learning AI outside exam conditions.</p>
     <div class="cta-row">
      <a href="#pilot" class="btn btn-primary">Explore Faculty Demo →</a>
-     <a href="#" class="btn btn-outline">▤ Review Architecture Spec (.PDF)</a>
+     <a href="{{ url_for('auth.login') }}" class="btn btn-outline">Log in to CodeExam</a>
     </div>
     <ul class="badges" style="list-style:none">
-     <li class="badge"><i>◈</i> Adopted by top CS depts</li>
-     <li class="badge"><i>✓</i> FERPA &amp; ISO 27001</li>
+     <li class="badge"><i>◈</i> Hidden test cases</li>
+     <li class="badge"><i>✓</i> Partial-credit grading</li>
      <li class="badge"><i>⏱</i> Server-Authoritative Clock</li>
     </ul>
    </div>
@@ -200,7 +200,7 @@
      <p class="lead">Deploy CodeExam on your institution's infrastructure or access our dedicated academic cloud cluster. We provide custom roster synchronization, Moodle/Canvas CSV gradebook bridges, and sandbox load testing.</p>
      <ul class="badges" style="list-style:none;margin-top:20px">
       <li class="badge"><i>✓</i> Instant Docker Setup</li>
-      <li class="badge"><i>✓</i> FERPA Data Agreement</li>
+      <li class="badge"><i>✓</i> CSV roster upload</li>
       <li class="badge"><i>✓</i> Full Staff Onboarding</li>
      </ul>
     </div>

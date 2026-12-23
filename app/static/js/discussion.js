@@ -18,6 +18,13 @@
   var loading = document.getElementById("discussionLoading");
   var errorBox = document.getElementById("discussionError");
   var empty = document.getElementById("discussionEmpty");
+  var startPost = document.getElementById("discussionStartPost");
+  if (startPost) {
+    startPost.addEventListener("click", function () {
+      var body = document.getElementById("discussionBody");
+      if (body) { body.scrollIntoView({ behavior: "smooth", block: "center" }); body.focus(); }
+    });
+  }
   var list = document.getElementById("discussionPosts");
   var blockedBox = document.getElementById("discussionBlocked");
   var pollStatus = document.getElementById("discussionPollStatus");

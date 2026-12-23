@@ -18,7 +18,7 @@ from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase
 from app.models.user import User
 from app.services import clock
-from app.services.results import build_results, score_text
+from app.services.results import build_results, score_text, status_label
 
 MAX_COMMENT = 2000
 SCORE_STEP = Decimal("0.01")
@@ -481,8 +481,7 @@ class TeacherController(BaseController):
                WHERE e.teacher_id = %s AND s.is_final = 1
                ORDER BY s.submitted_at DESC, s.id DESC""",
             (self.current_user.id,))
-        status_labels = {"queued": "Grading in progress", "running": "Grading in progress",
-                         "graded": "Graded", "error": "Grading failed"}
+        now = clock.now()
         submissions = []
         for row in rows:
             submissions.append({
@@ -490,10 +489,8 @@ class TeacherController(BaseController):
                 "student": row["student_name"],
                 "exam": row["exam_title"],
                 "question": row["question_title"],
-                "submitted_at": (row["submitted_at"].strftime("%Y-%m-%d %H:%M")
-                                 if hasattr(row["submitted_at"], "strftime")
-                                 else str(row["submitted_at"] or "")),
-                "status_label": status_labels.get(row["status"], row["status"]),
+                "submitted_at": row["submitted_at"],      # shown with |local_time
+                "status_label": status_label(row["status"], row["submitted_at"], now),
                 "score_text": score_text(row["status"], row["auto_score"],
                                          row["manual_score"], row["points"]),
                 "overridden": row["manual_score"] is not None,

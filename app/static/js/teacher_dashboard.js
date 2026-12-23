@@ -476,8 +476,9 @@ function examTable(list) {
       <td><span class="pill ${s}">${s}</span></td>
       <td>${e.status === "archived"
         ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
-        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><a class="btn small" href="/teacher/exams/${Number(e.id)}/results">Results</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published"
-            ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" class="btn small" data-act="archive">Archive</button><button type="button" class="btn small danger" data-act="del">Delete</button>`}</td>
+        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><a class="btn small" href="/teacher/exams/${Number(e.id)}/results">Results</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published" && !e.has_started
+            ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" class="btn small" data-act="archive">Archive</button>${e.has_started
+            ? "" : `<button type="button" class="btn small danger" data-act="del">Delete</button>`}`}</td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
 const emptyExams = `<div class="empty" style="margin-top:12px"><p>You haven't created any exams yet.</p><button type="button" class="btn primary" data-act="new">+ Create your first exam</button></div>`;
@@ -563,7 +564,8 @@ async function openExam(examId) {
   const listed = exams.concat(allExams).find((x) => x.id === data.id);
   ((listed && listed.classes) || []).forEach((c) => selectedClassIds.add(c.id));
   loadedClassIds = [...selectedClassIds];
-  // TODO: warn and notes are not stored by the API yet; they keep their defaults.
+  form.warn.value = String(data.tab_warning_after ?? 3);
+  form.notes.value = data.instructions || "";
 
   const locked = data.locked_fields || [];
   form.duration.disabled = locked.includes("duration_minutes");
@@ -910,7 +912,6 @@ form.addEventListener("submit", async (e) => {
   const exam = {
     id: editingExamId || null, title: form.title.value.trim(),
     start: form.start.value, duration: Number(form.duration.value),
-    // TODO: not stored by the API yet
     warnAfter: Number(form.warn.value), notes: form.notes.value.trim(),
     questions: JSON.parse(JSON.stringify(questions))
   };
@@ -924,6 +925,9 @@ form.addEventListener("submit", async (e) => {
     const locked = loadedExam.locked_fields || [];
     const newTitle = form.title.value.trim();
     if (newTitle !== loadedExam.title) payload.title = newTitle;
+    if (exam.notes !== (loadedExam.instructions || "")) payload.instructions = exam.notes;
+    if (exam.warnAfter !== Number(loadedExam.tab_warning_after ?? 3))
+      payload.tab_warning_after = exam.warnAfter;
 
     const newStart = form.start.value ? new Date(form.start.value) : null;
     const newDuration = Number(form.duration.value) || 0;
@@ -984,7 +988,9 @@ form.addEventListener("submit", async (e) => {
       duration_minutes: exam.duration,
       language: "python",   // Python only for now
       opens_at: exam.start ? new Date(exam.start).toISOString() : null,
-      closes_at: form.closes.value ? new Date(form.closes.value).toISOString() : null
+      closes_at: form.closes.value ? new Date(form.closes.value).toISOString() : null,
+      instructions: exam.notes,
+      tab_warning_after: exam.warnAfter
     };
     const button = e.submitter;
     if (button) button.disabled = true;

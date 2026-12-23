@@ -69,7 +69,7 @@
     <tbody>
       {% for row in recent_audit %}
       <tr>
-        <td>{{ row.when }}</td>
+        <td>{{ row.when|local_time }}</td>
         <td>{{ row.actor }}</td>
         <td><code>{{ row.action }}</code></td>
         <td>{{ row.target }}</td>

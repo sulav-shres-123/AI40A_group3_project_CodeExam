@@ -14,13 +14,14 @@ STATUSES = ("draft", "published", "closed", "archived")
 class Exam(BaseModel):
     TABLE = "exams"
     COLUMNS = ("id", "title", "teacher_id", "duration_minutes", "opens_at", "closes_at",
-               "language", "status")
-    EDITABLE = ("title", "duration_minutes", "opens_at", "closes_at")
+               "language", "status", "instructions", "tab_warning_after")
+    EDITABLE = ("title", "duration_minutes", "opens_at", "closes_at", "instructions",
+                "tab_warning_after")
     OWNER_COLUMN = "teacher_id"               # is_owned_by(): the teacher, or any admin
     STATUSES = STATUSES
 
     def __init__(self, id, title, teacher_id, duration_minutes, opens_at, closes_at,
-                 language, status):
+                 language, status, instructions=None, tab_warning_after=3):
         self.id = id
         self.title = title
         self.teacher_id = teacher_id
@@ -29,19 +30,23 @@ class Exam(BaseModel):
         self.closes_at = closes_at
         self.language = language
         self.status = status
+        self.instructions = instructions
+        self.tab_warning_after = 3 if tab_warning_after is None else tab_warning_after
 
     # from_row, find_by_id, delete (questions and tests go too, ON DELETE CASCADE),
     # is_owned_by: inherited from BaseModel
 
     @classmethod
     def create(cls, teacher_id, title, duration_minutes, language="python",
-               opens_at=None, closes_at=None, status="draft"):
+               opens_at=None, closes_at=None, status="draft", instructions=None,
+               tab_warning_after=3):
         """New exams always start as a draft (US-02)."""
         if status not in STATUSES:
             raise ValueError(f"Unknown exam status: {status}")
         return cls.insert(title=title, teacher_id=teacher_id, duration_minutes=duration_minutes,
                           opens_at=opens_at, closes_at=closes_at, language=language,
-                          status=status)
+                          status=status, instructions=instructions,
+                          tab_warning_after=tab_warning_after)
 
     @classmethod
     def list_overview(cls, *, teacher_id=None, status=None):
@@ -97,6 +102,11 @@ class Exam(BaseModel):
                 """, tuple(exam_ids)):
             totals[row["exam_id"]] = (int(row["n"]), float(row["total"]))
 
+        # Started exams can only be archived, so the list hides Unpublish and Delete for them.
+        started = {row["exam_id"] for row in cls.db().fetch_all(
+            f"SELECT DISTINCT exam_id FROM exam_sessions WHERE exam_id IN ({placeholders})",
+            tuple(exam_ids))}
+
         overview = []
         for row in rows:
             question_count, total_points = totals[row["id"]]
@@ -111,6 +121,7 @@ class Exam(BaseModel):
                 "classes": classes[row["id"]],
                 "question_count": question_count,
                 "total_points": total_points,
+                "has_started": row["id"] in started,
             })
         return overview
 
@@ -212,6 +223,8 @@ class Exam(BaseModel):
             "closes_at": self.iso(self.closes_at),
             "language": self.language,
             "status": self.status,
+            "instructions": self.instructions or "",
+            "tab_warning_after": self.tab_warning_after,
         }
 
     def publish_problems(self):

@@ -30,8 +30,7 @@ class AdminController(BaseController):
                 "action": row.action,
                 "actor": names.get(row.actor_id, f"#{row.actor_id}"),
                 "target": f"{row.target_type} #{row.target_id}" if row.target_type else "—",
-                "when": (row.created_at.strftime("%Y-%m-%d %H:%M")
-                         if hasattr(row.created_at, "strftime") else str(row.created_at or "")),
+                "when": row.created_at,                    # shown with |local_time
             }
             for row in AuditLog.list_recent(10)
         ]

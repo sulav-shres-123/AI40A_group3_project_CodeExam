@@ -16,6 +16,8 @@ from app.models.school_class import SchoolClass
 
 MAX_TITLE = 255
 MAX_LANGUAGE = 50
+MAX_INSTRUCTIONS = 2000
+TAB_WARNING_CHOICES = (0, 2, 3, 5)     # the teacher form's options; 0 means never warn
 
 # Once a student has started the exam these can no longer change; only the title can.
 LOCKED_AFTER_START = ("duration_minutes", "opens_at", "closes_at")
@@ -75,6 +77,25 @@ def _read_exam_fields(data, *, partial=False, current=None):
             return _invalid(message, "closes_at")
         values["closes_at"] = closes_at
 
+    if not partial or "instructions" in data:
+        instructions = data.get("instructions")
+        if instructions is None:
+            instructions = ""
+        if not isinstance(instructions, str):
+            return _invalid("instructions must be text.", "instructions")
+        instructions = instructions.strip()
+        if len(instructions) > MAX_INSTRUCTIONS:
+            return _invalid(f"Instructions must be {MAX_INSTRUCTIONS} characters or fewer.",
+                            "instructions", "Too long.")
+        values["instructions"] = instructions or None
+
+    if not partial or "tab_warning_after" in data:
+        raw = data.get("tab_warning_after", 3)
+        if isinstance(raw, bool) or raw not in TAB_WARNING_CHOICES:
+            message = "tab_warning_after must be one of 0, 2, 3 or 5."
+            return _invalid(message, "tab_warning_after")
+        values["tab_warning_after"] = raw
+
     if not partial or "opens_at" in values or "closes_at" in values:
         opens_at = values.get("opens_at", current.opens_at if current else None)
         closes_at = values.get("closes_at", current.closes_at if current else None)
@@ -130,6 +151,8 @@ class ExamApiController(ExamContentController):
             opens_at=values["opens_at"],
             closes_at=values["closes_at"],
             status="draft",          # US-02: new exams are drafts until published
+            instructions=values["instructions"],
+            tab_warning_after=values["tab_warning_after"],
         )
         return self.created(exam.to_dict())
 
