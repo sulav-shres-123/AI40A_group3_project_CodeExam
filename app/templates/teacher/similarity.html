@@ -1,0 +1,113 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Token similarity detection · {{ exam.title }} · CodeExam{% endblock %}
+{% block teacher_content %}
+<div class="dash-head">
+  <div>
+    <p><a href="{{ url_for('teacher.exam_results', exam_id=exam.id) }}">← Back to results</a></p>
+    <h1>Token similarity detection</h1>
+    <p class="muted">{{ exam.title }}</p>
+  </div>
+</div>
+
+{% if not enabled %}
+<section class="card" id="similarityOff">
+  <h2>Token similarity detection: Off for this exam</h2>
+  <p>
+    Enabling this feature compares final student code for selected questions using
+    local Python token analysis and flags the most similar pairs for your review.
+    Flags are advisory only and never change any grade or student access.
+  </p>
+  <p class="muted">{{ privacy_note }}</p>
+  <p><strong>No code is being analysed while the feature is off.</strong></p>
+  <form method="post"
+        action="{{ url_for('teacher.toggle_exam_similarity', exam_id=exam.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="enabled" value="1">
+    <button type="submit" id="enableSimilarity">Enable</button>
+  </form>
+</section>
+{% else %}
+<section class="card" id="similarityOn">
+  <h2>Token similarity detection: On for this exam</h2>
+  <p class="muted">
+    Local token comparison · Flag threshold: {{ '%.2f'|format(threshold) }}
+  </p>
+  <p>{{ privacy_note }}</p>
+  <p>
+    A high similarity score is not proof of misconduct. Review the code and evidence
+    yourself and decide whether to dismiss it or follow up.
+  </p>
+  <form method="post"
+        action="{{ url_for('teacher.toggle_exam_similarity', exam_id=exam.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="enabled" value="0">
+    <button type="submit" id="disableSimilarity">Disable</button>
+  </form>
+  <form method="post"
+        action="{{ url_for('teacher.refresh_exam_similarity', exam_id=exam.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" id="refreshSimilarity">Refresh analysis</button>
+  </form>
+</section>
+
+<section class="card" id="similarityQuestions">
+  <h2>Questions</h2>
+  {% for question in questions %}
+  <article class="similarity-question" id="similarityQuestion{{ question.id }}">
+    <h3>Q{{ question.position }} · {{ question.title }}</h3>
+    {% if not question.similarity_enabled %}
+    <p class="muted">Not opted in for similarity detection.</p>
+    <form method="post"
+          action="{{ url_for('teacher.toggle_question_similarity', exam_id=exam.id, question_id=question.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="enabled" value="1">
+      <button type="submit">Enable for this question</button>
+    </form>
+    {% else %}
+    <p>
+      Status: <span class="pill" id="questionStatus{{ question.id }}" data-status="{{ question.status }}">{{ question.status_label }}</span>
+      · {{ question.eligible_count }} eligible final submission{{ '' if question.eligible_count == 1 else 's' }}
+    </p>
+    <form method="post"
+          action="{{ url_for('teacher.toggle_question_similarity', exam_id=exam.id, question_id=question.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="enabled" value="0">
+      <button type="submit">Disable for this question</button>
+    </form>
+    {% if question.status == "not_enough_submissions" %}
+    <p class="muted">At least two eligible final submissions are needed before comparing.</p>
+    {% elif question.flagged_pairs %}
+    <table>
+      <thead>
+        <tr>
+          <th>Students</th><th>Local score</th><th>Review</th><th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pair in question.flagged_pairs %}
+        <tr>
+          <td>{{ pair.student_a }} &amp; {{ pair.student_b }}</td>
+          <td>{{ '%.4f'|format(pair.local_score) }}</td>
+          <td>
+            {% if pair.review_decision == "dismissed" %}Dismissed
+            {% elif pair.review_decision == "follow_up" %}Follow up
+            {% else %}Pending review{% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('teacher.similarity_pair', pair_id=pair.id) }}">Open pair</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% elif question.status == "done" %}
+    <p class="muted">No flagged pairs for this question.</p>
+    {% endif %}
+    {% endif %}
+  </article>
+  {% else %}
+  <p class="muted">This exam has no questions.</p>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

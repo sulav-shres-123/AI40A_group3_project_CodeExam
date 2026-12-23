@@ -4,7 +4,7 @@ import io
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from flask import Response, abort, request
+from flask import Response, abort, current_app, request
 
 from app.controllers.base_controller import BaseController
 from app.database import get_db
@@ -13,12 +13,16 @@ from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
 from app.models.question import Question
 from app.models.school_class import SchoolClass
+from app.models.similarity_pair import (
+    MAX_REVIEW_NOTE_CHARS, REVIEW_DECISIONS, SimilarityPair)
 from app.models.submission import Submission
 from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase
 from app.models.user import User
 from app.services import clock
 from app.services.results import build_results, score_text
+from app.services.similarity import (
+    analyse_question, list_eligible_submissions, snapshot_hash)
 
 MAX_COMMENT = 2000
 SCORE_STEP = Decimal("0.01")
@@ -147,6 +151,254 @@ class TeacherController(BaseController):
             })
         self.flash_message("Score override saved.")
         return self.redirect_to("teacher.submission_review", submission_id=submission.id)
+
+    # ------------------------------------------------------------------ similarity
+    def exam_similarity(self, exam_id):
+        """Feature screen for local token similarity; viewable in Off and On states."""
+        exam = self._owned_exam(exam_id)
+        enabled = bool(exam.similarity_enabled)
+        context = {
+            "exam": exam,
+            "active_page": "similarity",
+            "enabled": enabled,
+            "threshold": float(current_app.config.get(
+                "SIMILARITY_FLAG_THRESHOLD", 0.75)),
+            "privacy_note": (
+                "Privacy note: comparison runs locally on this server using Python token "
+                "analysis. Student names, emails, grades and hidden tests are never part "
+                "of the comparison, and no code leaves the server."
+            ),
+            "questions": [],
+        }
+        if enabled:
+            context["questions"] = self._similarity_questions(exam)
+        return self.render("teacher/similarity.html", **context)
+
+    def toggle_exam_similarity(self, exam_id):
+        """Enable or disable the local similarity feature for one exam."""
+        exam = self._owned_exam(exam_id)
+        enabled = self._parse_toggle()
+        previous = bool(exam.similarity_enabled)
+        if enabled != previous:
+            with self.transaction():
+                exam = exam.set_similarity_enabled(enabled)
+                self.audit("similarity_toggle", "exam", exam.id, {
+                    "old_enabled": previous,
+                    "new_enabled": enabled,
+                })
+                if enabled:
+                    for question in Question.list_for_exam(exam.id):
+                        if question.similarity_enabled:
+                            analyse_question(question)
+            self.flash_message(
+                "Similarity detection enabled for this exam."
+                if enabled else "Similarity detection disabled for this exam.")
+        else:
+            self.flash_message(
+                "Similarity detection is already "
+                + ("enabled." if enabled else "disabled."))
+        return self.redirect_to("teacher.exam_similarity", exam_id=exam.id)
+
+    def toggle_question_similarity(self, exam_id, question_id):
+        """Opt one question of an enabled exam in or out of similarity detection."""
+        exam = self._owned_exam(exam_id)
+        if not exam.similarity_enabled:
+            abort(403)
+        question = Question.find_by_id(question_id)
+        if question is None or question.exam_id != exam.id:
+            abort(404)
+        enabled = self._parse_toggle()
+        previous = bool(question.similarity_enabled)
+        if enabled != previous:
+            with self.transaction():
+                question = question.set_similarity_enabled(enabled)
+                self.audit("similarity_question_toggle", "question", question.id, {
+                    "exam_id": exam.id,
+                    "old_enabled": previous,
+                    "new_enabled": enabled,
+                })
+                if enabled:
+                    analyse_question(question)
+            self.flash_message(
+                "Similarity detection enabled for this question."
+                if enabled else "Similarity detection disabled for this question.")
+        else:
+            self.flash_message(
+                "Similarity detection is already "
+                + ("enabled for this question." if enabled
+                   else "disabled for this question."))
+        return self.redirect_to("teacher.exam_similarity", exam_id=exam.id)
+
+    def refresh_exam_similarity(self, exam_id):
+        """Recompute every opted-in question; unchanged snapshots reuse stored rows."""
+        exam = self._owned_exam(exam_id)
+        if not exam.similarity_enabled:
+            abort(403)
+        question_ids = []
+        with self.transaction():
+            for question in Question.list_for_exam(exam.id):
+                if question.similarity_enabled:
+                    question_ids.append(question.id)
+                    analyse_question(question)
+            self.audit("similarity_refresh", "exam", exam.id, {
+                "question_ids": question_ids,
+            })
+        if question_ids:
+            self.flash_message("Similarity analysis refreshed.")
+        else:
+            self.flash_message("No questions are opted in for similarity detection.",
+                               "error")
+        return self.redirect_to("teacher.exam_similarity", exam_id=exam.id)
+
+    def similarity_pair(self, pair_id):
+        """Pair detail; redirects to the feature screen unless the pair is current."""
+        pair, exam = self._owned_similarity_pair(pair_id)
+        if not self._pair_is_current_and_enabled(pair, exam):
+            self.flash_message(
+                "Similarity detection is not enabled for this pair.", "error")
+            return self.redirect_to("teacher.exam_similarity", exam_id=exam.id)
+        return self.render("teacher/similarity_pair.html", active_page="similarity",
+                           **self._similarity_pair_context(pair, exam))
+
+    def review_similarity_pair(self, pair_id):
+        """Record a teacher's dismiss or follow-up decision on one current pair."""
+        pair, exam = self._owned_similarity_pair(pair_id)
+        if not self._pair_is_current_and_enabled(pair, exam):
+            abort(403)
+        decision = (self.form_value("decision")
+                    or self.form_value("review_decision") or "").strip()
+        note = (self.form_value("note") or "").strip()
+        error = None
+        if decision not in REVIEW_DECISIONS:
+            error = "Choose dismiss or follow up."
+        elif len(note) > MAX_REVIEW_NOTE_CHARS:
+            error = f"Note must be {MAX_REVIEW_NOTE_CHARS} characters or fewer."
+        if error is not None:
+            return self.render(
+                "teacher/similarity_pair.html", active_page="similarity",
+                **self._similarity_pair_context(
+                    pair, exam, note_value=note, error=error)), 400
+        with self.transaction():
+            pair.record_review(decision, self.current_user.id, note or None)
+            self.audit("similarity_review", "similarity_pair", pair.id, {
+                "exam_id": exam.id,
+                "question_id": pair.question_id,
+                "decision": decision,
+                "note": note or None,
+            })
+        self.flash_message("Review saved.")
+        return self.redirect_to("teacher.similarity_pair", pair_id=pair.id)
+
+    def _owned_similarity_pair(self, pair_id):
+        pair = SimilarityPair.find_by_id(pair_id)
+        if pair is None:
+            abort(404)
+        exam = Exam.find_by_id(pair.exam_id)
+        if exam is None:
+            abort(404)
+        if not exam.is_owned_by(self.current_user):
+            abort(403)
+        return pair, exam
+
+    @staticmethod
+    def _pair_is_current_and_enabled(pair, exam):
+        if not exam.similarity_enabled:
+            return False
+        question = Question.find_by_id(pair.question_id)
+        if (question is None or question.exam_id != exam.id
+                or not question.similarity_enabled):
+            return False
+        submissions = list_eligible_submissions(question.id)
+        return pair.snapshot_hash == snapshot_hash(submissions)
+
+    def _similarity_questions(self, exam):
+        """Per-question status and flagged pairs for the On-state feature screen."""
+        questions = []
+        for question in Question.list_for_exam(exam.id):
+            item = {
+                "id": question.id,
+                "position": question.position,
+                "title": question.title,
+                "similarity_enabled": bool(question.similarity_enabled),
+                "status": "not_opted_in",
+                "status_label": "Not opted in",
+                "eligible_count": 0,
+                "flagged_pairs": [],
+            }
+            if question.similarity_enabled:
+                result = analyse_question(question)
+                item["eligible_count"] = result.eligible_count
+                if result.eligible_count < 2:
+                    item["status"] = "not_enough_submissions"
+                    item["status_label"] = "Not enough submissions"
+                else:
+                    item["status"] = "done"
+                    item["status_label"] = "Done"
+                    item["flagged_pairs"] = self._flagged_pair_rows(
+                        [pair for pair in result.pairs if pair.flagged])
+            questions.append(item)
+        return questions
+
+    def _flagged_pair_rows(self, pairs):
+        ids = sorted({pair.submission_a_id for pair in pairs}
+                     | {pair.submission_b_id for pair in pairs})
+        names = self._submission_student_names(ids)
+        return [{
+            "id": pair.id,
+            "student_a": names.get(pair.submission_a_id,
+                                   f"Submission {pair.submission_a_id}"),
+            "student_b": names.get(pair.submission_b_id,
+                                   f"Submission {pair.submission_b_id}"),
+            "local_score": float(pair.local_score),
+            "review_decision": pair.review_decision,
+        } for pair in pairs if pair.flagged]
+
+    def _similarity_pair_context(self, pair, exam, *, note_value=None, error=None):
+        question = Question.find_by_id(pair.question_id)
+        submission_a = Submission.find_by_id(pair.submission_a_id)
+        submission_b = Submission.find_by_id(pair.submission_b_id)
+        names = self._submission_student_names(
+            [pair.submission_a_id, pair.submission_b_id])
+        if note_value is None:
+            note_value = pair.review_note or ""
+        return {
+            "exam": exam,
+            "question": question,
+            "pair": pair,
+            "submission_a": submission_a,
+            "submission_b": submission_b,
+            "student_a": names.get(pair.submission_a_id, "Student A"),
+            "student_b": names.get(pair.submission_b_id, "Student B"),
+            "shared_features": list(pair.shared_features or []),
+            "note_value": note_value,
+            "error": error,
+            "max_comment": MAX_REVIEW_NOTE_CHARS,
+        }
+
+    def _submission_student_names(self, submission_ids):
+        ids = sorted({int(item) for item in submission_ids if item is not None})
+        if not ids:
+            return {}
+        marks = ", ".join(["%s"] * len(ids))
+        rows = get_db().fetch_all(
+            f"""SELECT s.id, u.name
+                FROM submissions s
+                JOIN exam_sessions es ON es.id = s.session_id
+                JOIN users u ON u.id = es.student_id
+                WHERE s.id IN ({marks})""", tuple(ids))
+        return {row["id"]: row["name"] for row in rows}
+
+    @staticmethod
+    def _parse_toggle(field_name="enabled"):
+        raw = request.form.get(field_name)
+        if raw is None and field_name == "enabled":
+            raw = request.form.get("similarity_enabled")
+        raw = (raw or "").strip().lower()
+        if raw in ("1", "true", "on", "yes", "enabled"):
+            return True
+        if raw in ("0", "false", "off", "no", "disabled"):
+            return False
+        abort(400)
 
     # ------------------------------------------------------------------ helpers
     def _owned_exam(self, exam_id):

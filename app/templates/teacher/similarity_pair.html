@@ -1,0 +1,89 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Similarity pair · {{ exam.title }} · CodeExam{% endblock %}
+{% block teacher_content %}
+<div class="dash-head">
+  <div>
+    <p>
+      <a href="{{ url_for('teacher.exam_similarity', exam_id=exam.id) }}">← Back to token similarity detection</a>
+    </p>
+    <h1>Potential similarity pair</h1>
+    <p class="muted">{{ exam.title }} · Q{{ question.position if question else "?" }} · {{ question.title if question else "Question" }}</p>
+  </div>
+</div>
+
+<section class="card" id="similarityDisclaimer">
+  <p>
+    <strong>Potential similarity only — not proof of misconduct.</strong>
+    Review the code and shared token evidence yourself; the teacher decides what
+    happens next. This analysis never changes grades or student access.
+  </p>
+</section>
+
+<section class="card" id="similarityScores">
+  <h2>Scores and evidence</h2>
+  <p>Local token score: <strong>{{ '%.4f'|format(pair.local_score|float) }}</strong></p>
+  <p class="muted">Analysed: {{ pair.created_at }}</p>
+  {% if shared_features %}
+  <h3>Shared features</h3>
+  <ul>
+    {% for feature in shared_features %}
+    <li><code>{{ feature }}</code></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No shared features were recorded for this pair.</p>
+  {% endif %}
+</section>
+
+<section class="card" id="similarityCode">
+  <h2>Original code</h2>
+  <div class="similarity-code-grid">
+    <div>
+      <h3>A · {{ student_a }}</h3>
+      <pre>{{ submission_a.code if submission_a else "Code unavailable" }}</pre>
+    </div>
+    <div>
+      <h3>B · {{ student_b }}</h3>
+      <pre>{{ submission_b.code if submission_b else "Code unavailable" }}</pre>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="similarityReview">
+  <h2>Teacher review</h2>
+  {% if pair.review_decision %}
+  <p>
+    Current decision:
+    <strong>{{ "Dismissed" if pair.review_decision == "dismissed" else "Follow up" }}</strong>
+    {% if pair.reviewed_at %} · {{ pair.reviewed_at }}{% endif %}
+  </p>
+  {% if pair.review_note %}
+  <p>Note: {{ pair.review_note }}</p>
+  {% endif %}
+  {% endif %}
+  {% if error %}
+  <p role="alert">{{ error }}</p>
+  {% endif %}
+  <form method="post"
+        action="{{ url_for('teacher.review_similarity_pair', pair_id=pair.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset>
+      <legend>Decision</legend>
+      <label>
+        <input type="radio" name="decision" value="dismissed"
+               {% if pair.review_decision == "dismissed" %}checked{% endif %}>
+        Dismiss
+      </label>
+      <label>
+        <input type="radio" name="decision" value="follow_up"
+               {% if pair.review_decision == "follow_up" %}checked{% endif %}>
+        Follow up
+      </label>
+    </fieldset>
+    <label for="reviewNote">Note (optional)</label>
+    <textarea id="reviewNote" name="note" rows="4"
+              maxlength="{{ max_comment }}">{{ note_value }}</textarea>
+    <button type="submit">Save review</button>
+  </form>
+</section>
+{% endblock %}

@@ -21,6 +21,11 @@
       </p>
     </div>
     <div class="results-tools">
+      <a class="results-export" id="similarityLink"
+         href="{{ url_for('teacher.exam_similarity', exam_id=exam.id) }}">
+        Token similarity detection
+        <span class="pill">{{ "On" if exam.similarity_enabled else "Off" }}</span>
+      </a>
       <a class="results-export" id="exportCsv"
          href="{{ url_for('teacher.exam_results_export', exam_id=exam.id) }}">Export CSV</a>
     </div>

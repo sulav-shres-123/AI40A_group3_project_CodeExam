@@ -397,6 +397,16 @@ EXPECTED_URLS = {
     "teacher.submission_review": ("/teacher/submissions/<int:submission_id>", {"GET"}),
     "teacher.override_submission_score": (
         "/teacher/submissions/<int:submission_id>/override", {"POST"}),
+    "teacher.exam_similarity": ("/teacher/exams/<int:exam_id>/similarity", {"GET"}),
+    "teacher.toggle_exam_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/toggle", {"POST"}),
+    "teacher.refresh_exam_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/refresh", {"POST"}),
+    "teacher.toggle_question_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/questions/<int:question_id>", {"POST"}),
+    "teacher.similarity_pair": ("/teacher/similarity-pairs/<int:pair_id>", {"GET"}),
+    "teacher.review_similarity_pair": (
+        "/teacher/similarity-pairs/<int:pair_id>/review", {"POST"}),
     "student.dashboard": ("/student/dashboard", {"GET"}),
     "student.exams": ("/student/exams", {"GET"}),
     "student.practice_bank": ("/practice", {"GET"}),

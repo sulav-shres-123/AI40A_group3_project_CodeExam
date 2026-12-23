@@ -31,4 +31,21 @@ class TeacherRoutes(BaseRoutes):
         self.add("/teacher/submissions/<int:submission_id>/override",
                  "override_submission_score", self.controller.override_submission_score,
                  roles=("teacher", "admin"), methods=["POST"])
+        self.add("/teacher/exams/<int:exam_id>/similarity", "exam_similarity",
+                 self.controller.exam_similarity, roles=("teacher", "admin"))
+        self.add("/teacher/exams/<int:exam_id>/similarity/toggle",
+                 "toggle_exam_similarity", self.controller.toggle_exam_similarity,
+                 roles=("teacher", "admin"), methods=["POST"])
+        self.add("/teacher/exams/<int:exam_id>/similarity/refresh",
+                 "refresh_exam_similarity", self.controller.refresh_exam_similarity,
+                 roles=("teacher", "admin"), methods=["POST"])
+        self.add("/teacher/exams/<int:exam_id>/similarity/questions/<int:question_id>",
+                 "toggle_question_similarity",
+                 self.controller.toggle_question_similarity,
+                 roles=("teacher", "admin"), methods=["POST"])
+        self.add("/teacher/similarity-pairs/<int:pair_id>", "similarity_pair",
+                 self.controller.similarity_pair, roles=("teacher", "admin"))
+        self.add("/teacher/similarity-pairs/<int:pair_id>/review",
+                 "review_similarity_pair", self.controller.review_similarity_pair,
+                 roles=("teacher", "admin"), methods=["POST"])
         return self.bp
