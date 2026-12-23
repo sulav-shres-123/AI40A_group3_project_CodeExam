@@ -99,24 +99,30 @@ $("addUser").addEventListener("submit", async (event) => {
 
 function renderUsers() {
   const filter = $("roleFilter").value;
-  const shown = users.filter((u) => !filter || u.role === filter);
+  const query = $("userSearch").value.trim().toLowerCase();
+  const matches = (u) => !query || [u.name, u.email, ...(u.classes || [])]
+    .some((text) => String(text).toLowerCase().includes(query));
+  const shown = users.filter((u) => (!filter || u.role === filter) && matches(u));
   $("usersTitle").textContent = `${filter ? ROLE_NAMES[filter] + "s" : "Everyone"} (${shown.length})`;
   $("users").innerHTML = shown.length
     ? shown.map((u) => `<tr>
         <td><span class="user-cell"><img class="avatar" src="/avatars/${Number(u.id)}.svg" alt="" width="28" height="28">${esc(u.name)}</span></td>
         <td>${esc(u.email)}</td>
         <td>${esc(ROLE_NAMES[u.role] || u.role)}</td>
-        <td>${u.active ? '<span class="pill p-ok">Active</span>' : '<span class="pill p-bad">Inactive</span>'}</td>
+        <td>${(u.classes || []).length ? esc(u.classes.join(", ")) : '<span class="muted">—</span>'}</td>
+        <td>${u.active ? '<span class="pill p-ok">Active</span>' : '<span class="pill p-bad">Inactive</span>'}${u.first_login_pending
+          ? ' <span class="pill" title="Must choose a new password at the next sign-in">Temporary password</span>' : ""}</td>
         <td>
           <button class="btn" type="button" data-action="edit" data-id="${Number(u.id)}">Edit</button>
           <button class="btn" type="button" data-action="reset" data-id="${Number(u.id)}">Reset password</button>
           <button class="btn" type="button" data-action="active" data-id="${Number(u.id)}">${u.active ? "Deactivate" : "Activate"}</button>
         </td>
       </tr>`).join("")
-    : '<tr><td colspan="5" class="muted">Nobody here yet.</td></tr>';
+    : `<tr><td colspan="6" class="muted">${query ? "Nobody matches that search." : "Nobody here yet."}</td></tr>`;
 }
 
 $("roleFilter").addEventListener("change", renderUsers);
+$("userSearch").addEventListener("input", renderUsers);
 
 $("users").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
@@ -136,6 +142,8 @@ $("users").addEventListener("click", async (event) => {
     try {
       const result = await api(`/api/admin/users/${user.id}/reset-password`, { method: "POST" });
       showLoginDetails(`New password for ${user.name}`, user, result.temporary_password, result.email_sent);
+      user.first_login_pending = true;
+      renderUsers();
       $("created").scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
       showError("err", err.message);
