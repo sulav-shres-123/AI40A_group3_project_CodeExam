@@ -102,6 +102,8 @@ def _ensure_column(db, table, column, definition, changes):
 
 def _ensure_columns(db, changes):
     columns = [
+        ("exams", "instructions", "TEXT NULL AFTER status"),
+        ("exams", "tab_warning_after", "INT NOT NULL DEFAULT 3 AFTER instructions"),
         ("users", "must_change_password", "TINYINT(1) NOT NULL DEFAULT 0 AFTER active"),
         ("users", "profile_photo", "VARCHAR(255) NULL AFTER must_change_password"),
         ("questions", "topic", "VARCHAR(120) NOT NULL DEFAULT 'General' AFTER title"),

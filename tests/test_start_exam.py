@@ -182,6 +182,7 @@ def test_instructions_show_the_rules_and_no_question_content(app, client, login,
     assert body == {
         "title": "Midterm", "duration_minutes": DURATION, "question_count": 2,
         "total_points": 25.0, "opens_at": iso(OPENS), "closes_at": iso(CLOSES),
+        "instructions": "",
         "monitored": ["tab switches", "full-screen exits", "paste attempts"],
         "state": "open",
     }

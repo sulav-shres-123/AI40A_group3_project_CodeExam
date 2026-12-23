@@ -34,6 +34,7 @@ def instructions_for(exam, student_id):
         "total_points": total_points,
         "opens_at": iso(exam.opens_at),
         "closes_at": iso(exam.closes_at),
+        "instructions": exam.instructions or "",
         "monitored": list(MONITORED),
         "state": exam_state(exam, session, clock.now()),
     }

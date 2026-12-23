@@ -546,12 +546,23 @@
   function startIntegrityMonitor() {
     if (!SESSION_ID) return;
     let lastTabBlurAt = 0;
+    // The teacher picks when to warn (0 = never). The count starts from the switches the
+    // server already has for this session, so reloading the page does not reset it.
+    const warnAfter = Number(workspaceRoot && workspaceRoot.dataset.tabWarningAfter) || 0;
+    let tabSwitches = Number(workspaceRoot && workspaceRoot.dataset.tabSwitches) || 0;
 
     function noteTabBlur(detail) {
       const now = Date.now();
       if (now - lastTabBlurAt < 1000) return;   // one tab switch can fire blur + visibilitychange
       lastTabBlurAt = now;
       recordIntegrityEvent("tab_blur", detail);
+      tabSwitches += 1;
+      // Advisory only: a reminder at the limit and at each multiple of it. Nothing is
+      // blocked, locked or graded differently.
+      if (warnAfter > 0 && tabSwitches % warnAfter === 0) {
+        showToast("You have left the exam tab " + tabSwitches + " times. Your teacher can see "
+          + "this. Your code and timer are not affected.", "warning", 10000);
+      }
     }
 
     document.addEventListener("visibilitychange", () => {

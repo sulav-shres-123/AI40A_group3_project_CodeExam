@@ -49,6 +49,8 @@
      data-question-id="{{ question_id|default('') if question_id is not none else '' }}"
      data-seconds-left="{{ seconds_left if seconds_left is not none else '' }}"
      data-exam-title="{{ exam_title or '' }}"
+     data-tab-warning-after="{{ tab_warning_after|default(0) }}"
+     data-tab-switches="{{ tab_switches|default(0) }}"
      data-pyodide-url="{{ config.PYODIDE_INDEX_URL }}"
      data-python-worker="{{ url_for('static', filename='js/python_worker.js') }}"
      data-run-time-limit="{{ config.JUDGE0_CPU_TIME_LIMIT }}"{% if resumed %} data-resumed="1"{% endif %}>
@@ -143,7 +145,7 @@
             <span aria-hidden="true"{% if is_untimed %} hidden{% endif %}>·</span>
             <span id="memoryMeta"{% if is_untimed %} hidden{% endif %}>Memory <strong id="problemMemory">{{ '–' if is_untimed else '128 MB' }}</strong></span>
             <span aria-hidden="true"{% if is_untimed %} hidden{% endif %}>·</span>
-            <span>Judge <strong>Judge0</strong></span>
+            <span>Graded by <strong>Judge0</strong></span>
           </p>
         </header>
 

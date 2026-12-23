@@ -26,6 +26,11 @@ CREATE TABLE exams (
     closes_at        DATETIME NULL,
     language         VARCHAR(50) NOT NULL,
     status           VARCHAR(20) NOT NULL,
+    -- Shown to students on the instructions page; optional.
+    instructions     TEXT NULL,
+    -- The exam screen warns the student after this many tab switches (0 = never warn).
+    -- The warning is advisory only: it never blocks, locks or changes a grade.
+    tab_warning_after INT NOT NULL DEFAULT 3,
     CONSTRAINT fk_exams_teacher FOREIGN KEY (teacher_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_exams_status CHECK (status IN ('draft', 'published', 'closed', 'archived'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

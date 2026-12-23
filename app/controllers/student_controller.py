@@ -204,7 +204,8 @@ class StudentController(BaseController):
     def submissions(self):
         """Submissions & Feedback: the student's final exam submissions and their results."""
         from app.database import get_db
-        from app.services.results import score_text
+        from app.services import clock
+        from app.services.results import score_text, status_label
 
         rows = get_db().fetch_all(
             """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
@@ -218,18 +219,15 @@ class StudentController(BaseController):
                WHERE es.student_id = %s AND s.is_final = 1
                ORDER BY s.submitted_at DESC, s.id DESC""",
             (self.current_user.id,))
-        status_labels = {"queued": "Grading in progress", "running": "Grading in progress",
-                         "graded": "Graded", "error": "Grading failed"}
+        now = clock.now()
         submissions = []
         for row in rows:
             submissions.append({
                 "exam": row["exam_title"],
                 "question": row["question_title"],
-                "submitted_at": (row["submitted_at"].strftime("%Y-%m-%d %H:%M")
-                                 if hasattr(row["submitted_at"], "strftime")
-                                 else str(row["submitted_at"] or "")),
+                "submitted_at": row["submitted_at"],      # shown with |local_time
                 "status": row["status"],
-                "status_label": status_labels.get(row["status"], row["status"]),
+                "status_label": status_label(row["status"], row["submitted_at"], now),
                 "score_text": score_text(row["status"], row["auto_score"],
                                          row["manual_score"], row["points"]),
                 "overridden": row["manual_score"] is not None,
@@ -267,6 +265,7 @@ class StudentController(BaseController):
         """The workspace for one active session (US-13). The session API supplies the
         questions; this page sets the session id and the server-clock time left."""
         from app.models.exam import Exam
+        from app.models.integrity_event import IntegrityEvent
         from app.models.school_class import SchoolClass
         from app.services import clock
         from app.services.sessions import SessionRefused, require_active_session, seconds_left
@@ -289,6 +288,9 @@ class StudentController(BaseController):
             seconds_left=seconds_left(session, clock.now()),
             exam_title=exam.title if exam else "Exam",
             resumed=True,
+            tab_warning_after=exam.tab_warning_after if exam else 3,
+            tab_switches=IntegrityEvent.count_where(session_id=session.id,
+                                                    event_type="tab_blur"),
         )
 
     def exam_instructions(self, exam_id):
