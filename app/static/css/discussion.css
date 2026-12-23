@@ -26,3 +26,6 @@
 .discussion-blocked h2 { margin: 0 0 6px; font-size: 1.05rem; }
 .discussion-blocked .btn { align-self: flex-start; margin-top: 4px; text-decoration: none; }
 .form-success { color: var(--color-success, #067647); }
+.discussion-empty { text-align: center; padding: 28px 20px; }
+.discussion-empty h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.discussion-empty p { max-width: 46ch; margin: 0 auto 14px; }

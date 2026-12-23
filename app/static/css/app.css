@@ -47,7 +47,7 @@ input, select, textarea { width: 100%; padding: var(--space); margin-top: 4px;
 
 /* Buttons */
 .btn { display: inline-block; padding: var(--space) calc(var(--space) * 2); border-radius: var(--radius);
-       border: 1px solid transparent; font: inherit; cursor: pointer; }
+       border: 1px solid transparent; font: inherit; cursor: pointer; text-decoration: none; }
 .btn-primary { background: var(--color-primary); color: #fff; margin-top: calc(var(--space) * 3); }
 .btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
 .btn-danger { background: var(--color-danger); color: #fff; }

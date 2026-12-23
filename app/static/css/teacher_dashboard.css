@@ -11,7 +11,8 @@ h2 { font-size: 1.1rem; margin: 0; }
 [hidden] { display: none !important; }
 
 main.container { max-width: 1920px; padding-top: 0; padding-left: 0; }
-.page { max-width: none; margin: 0; padding: 0 32px 24px 0; }
+/* min-height keeps the footer at the bottom of the window on short pages */
+.page { max-width: none; margin: 0; padding: 0 32px 24px 0; min-height: calc(100vh - 150px); }
 .dash-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 22px; align-items: start; }
 .dash-layout.nav-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
 .dash-main { min-width: 0; }

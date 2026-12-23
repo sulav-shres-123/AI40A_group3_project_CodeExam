@@ -34,7 +34,13 @@
       <h2 id="discussionFeedHeading">Posts</h2>
       <p class="muted" id="discussionLoading">Loading posts…</p>
       <p class="form-error" id="discussionError" role="alert" hidden></p>
-      <p class="muted" id="discussionEmpty" hidden>No posts yet. Start the conversation.</p>
+      <div class="card discussion-empty" id="discussionEmpty" hidden>
+        <h3>No posts in this class yet</h3>
+        <p class="muted">Be the first to post. Ask about a practice question, share a tip, or tag a
+          question so classmates know what you mean. Everyone in this class and your teacher can
+          read posts here.</p>
+        <button type="button" class="btn btn-secondary" id="discussionStartPost">Write the first post</button>
+      </div>
       <div class="discussion-posts" id="discussionPosts"></div>
     </section>
 

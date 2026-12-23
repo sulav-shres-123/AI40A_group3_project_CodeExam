@@ -43,6 +43,7 @@ button { cursor: pointer; }
 }
 .logo svg { width: 28px; height: 28px; }
 .sub { color: var(--mute); margin: 0 0 22px; }
+.help { color: var(--mute); font-size: .88rem; margin: 18px 0 0; text-align: center; }
 
 /* fields */
 label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
