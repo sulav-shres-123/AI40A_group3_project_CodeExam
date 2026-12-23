@@ -101,6 +101,12 @@ class SchoolClass(BaseModel):
             "SELECT 1 AS found FROM exam_classes WHERE class_id = %s LIMIT 1",
             (self.id,)) is not None
 
+    def has_homework(self):
+        """True if any homework is assigned to this class (then it can't be deleted)."""
+        return self.db().fetch_one(
+            "SELECT 1 AS found FROM homework_assignments WHERE class_id = %s LIMIT 1",
+            (self.id,)) is not None
+
     def to_dict(self):
         return {
             "id": self.id,

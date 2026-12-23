@@ -1,5 +1,9 @@
 """US-29: an admin manages classes, sections and who is in them; teachers see their own."""
+from datetime import datetime
+
 import pytest
+
+from app.models.homework_assignment import HomeworkAssignment
 
 from tests.conftest import ADMIN, STUDENT, TEACHER
 
@@ -270,6 +274,21 @@ def test_every_change_writes_an_audit_row(client, login, new_class, user_id, aud
     assert [r["action"] for r in audit_rows()] == [
         "class.created", "class.student_added", "class.student_removed", "class.deleted"]
     assert {r["actor_id"] for r in audit_rows()} == {user_id(ADMIN)}
+
+
+def test_deleting_a_class_with_homework_is_409(
+        app, client, login, new_class, user_id, audit_rows):
+    class_id = new_class()
+    with app.app_context():
+        HomeworkAssignment.create(user_id(TEACHER), class_id, "Week 1",
+                                  datetime(2026, 12, 22, 12, 0))
+
+    login(ADMIN)
+    response = client.delete(f"/api/classes/{class_id}")
+    assert response.status_code == 409
+    assert response.get_json()["message"] == "This class has homework assigned."
+    assert client.get(f"/api/classes/{class_id}").status_code == 200
+    assert "class.deleted" not in [row["action"] for row in audit_rows()]
 
 
 # ---------- page ----------
