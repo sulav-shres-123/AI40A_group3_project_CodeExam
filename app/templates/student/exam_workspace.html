@@ -1,17 +1,10 @@
 {% extends "base.html" %}
-<<<<<<< HEAD
-{% set workspace_kind = workspace_mode|default('exam') %}
-{% set is_homework = workspace_kind == 'homework' %}
-{% set is_practice = workspace_kind == 'practice' or is_homework %}
-{% block title %}{{ 'Homework' if is_homework else ('Practice question' if is_practice else 'Exam Workspace') }} · CodeExam{% endblock %}
-=======
 {% set workspace_mode = workspace_mode|default('exam') %}
 {% set is_practice = workspace_mode == 'practice' %}
 {% set is_homework = workspace_mode == 'homework' %}
 {% set is_practice_set = workspace_mode == 'practice_set' %}
 {% set is_untimed = is_practice or is_homework or is_practice_set %}
 {% block title %}{{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Exam Workspace')) }} · CodeExam{% endblock %}
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
 
 {% block styles %}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -47,17 +40,8 @@
 {%- endmacro %}
 
 {% block body %}
-<<<<<<< HEAD
-<div class="workspace{% if is_practice %} is-practice{% endif %}{% if is_homework %} is-homework{% endif %}" id="workspaceRoot"
-     data-mode="{{ 'practice' if is_practice else 'exam' }}"
-     data-homework-id="{{ homework_id|default('') }}"
-     data-due-at="{{ due_at|default('') }}"
-     data-due-display="{{ due_display|default('') }}"
-     data-late="{{ '1' if is_late|default(false) else '' }}"
-=======
 <div class="workspace{% if is_untimed %} is-practice{% endif %}" id="workspaceRoot"
      data-mode="{{ workspace_mode }}"
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
      data-session-id="{{ session_id or '' }}"
      data-homework-id="{{ homework_id|default('') }}"
      data-practice-set-id="{{ practice_set_id|default('') }}"
@@ -70,16 +54,6 @@
      data-run-time-limit="{{ config.JUDGE0_CPU_TIME_LIMIT }}"{% if resumed %} data-resumed="1"{% endif %}>
 
   {% if resumed %}<div class="resume-notice" id="resumeNotice" role="status">Session resumed. Your saved code was restored and the timer kept running.</div>{% endif %}
-  {% if is_homework %}
-  <div class="homework-due-banner{% if is_late|default(false) %} is-late{% endif %}" id="homeworkDueBanner">
-    <span>Due <strong id="homeworkDueDate">{{ due_display }}</strong></span>
-    {% if is_late|default(false) %}
-    <span class="pill pill-red" id="homeworkLateBadge">Past due · late attempts accepted</span>
-    {% else %}
-    <span class="pill pill-blue">Homework · untimed</span>
-    {% endif %}
-  </div>
-  {% endif %}
 
   <header class="ws-topbar">
     <div class="ws-brand">
@@ -87,13 +61,9 @@
         <img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam">
       </a>
       <div class="ws-course">
-        <span class="ws-course-name">{{ 'Homework' if is_homework else ('Practice' if is_practice else course_name|default('') or 'CodeExam') }}</span>
+        <span class="ws-course-name">{{ 'Practice' if is_practice else course_name|default('') or 'CodeExam' }}</span>
         <span class="ws-sep">/</span>
-<<<<<<< HEAD
-        <span class="ws-exam-badge" id="examTitle">{{ (homework_title or 'Homework') ~ ' · Untimed' if is_homework else ('Practice · Untimed' if is_practice else exam_title or 'Exam') }}</span>
-=======
         <span class="ws-exam-badge" id="examTitle">{{ (homework_title or 'Homework') ~ ' · Homework' if is_homework else ((practice_set_title or 'Practice set') ~ ' · Practice set' if is_practice_set else ('Practice · Untimed' if is_practice else exam_title or 'Exam')) }}</span>
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
       </div>
     </div>
 
@@ -101,17 +71,12 @@
     <div class="ws-top-actions">
       {% if is_homework %}
       <a class="btn btn-quiet btn-sm ws-back" href="{{ url_for('student.practice') }}">{{ icon("arrow-left") }} Back to homework</a>
-<<<<<<< HEAD
-      {% else %}
-=======
       {% elif is_practice_set %}
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
       <a class="btn btn-quiet btn-sm ws-back" href="{{ url_for('student.practice_bank') }}">{{ icon("arrow-left") }} Back to practice bank</a>
       {% else %}
       <a class="btn btn-quiet btn-sm ws-back" href="{{ url_for('student.practice_bank') }}">{{ icon("arrow-left") }} Back to practice bank</a>
       {% endif %}
       <a class="btn btn-quiet btn-sm" href="{{ url_for('student.practice_history') }}">{{ icon("refresh") }} History</a>
-      {% endif %}
       <div class="ws-avatar" title="{{ current_user.name if current_user else 'Student' }}">
         <span>{{ current_user.name[:2]|upper if current_user else "ST" }}</span>
         <i aria-hidden="true"></i>
@@ -153,25 +118,15 @@
     <section class="ws-problem" aria-label="Problem description">
       <div class="qnav">
         <div class="qnav-head">
-<<<<<<< HEAD
-          <span class="qnav-title">{{ icon("terminal") }} {{ 'Homework questions' if is_homework else ('Practice question' if is_practice else 'Exam questions') }}</span>
-          <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_practice else '45 marks total' }}</span>
-=======
           <span class="qnav-title">{{ icon("terminal") }} {{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Exam questions')) }}</span>
           <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_untimed else '45 marks total' }}</span>
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
         </div>
 
         <div class="qnav-current">
           <span class="qnav-check">{{ icon("check-box") }}</span>
           <div class="qnav-label">
-<<<<<<< HEAD
-            <strong id="currentQuestionLabel">{{ 'Homework question' if is_homework else ('Practice question' if is_practice else 'Q1 of 3') }}</strong>
-            <span id="currentQuestionTitle">{{ 'Loading homework…' if is_homework else ('Loading practice question…' if is_practice else 'Reverse Singly Linked List') }}</span>
-=======
             <strong id="currentQuestionLabel">{{ 'Homework question' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Q1 of 3')) }}</strong>
             <span id="currentQuestionTitle">{{ 'Loading homework question…' if is_homework else ('Loading practice set…' if is_practice_set else ('Loading practice question…' if is_practice else 'Reverse Singly Linked List')) }}</span>
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
           </div>
           <span class="pill pill-blue" id="currentQuestionPoints">{{ '–' if is_untimed else '10 marks' }}</span>
         </div>
@@ -180,13 +135,8 @@
       <div class="problem-scroll">
         <header class="problem-head">
           <div class="problem-title-row">
-<<<<<<< HEAD
-            <h1 id="problemTitle">{{ 'Loading homework…' if is_homework else ('Loading practice question…' if is_practice else '1. Reverse a Singly Linked List') }}</h1>
-            <span class="pill pill-blue" id="problemBadge">{{ 'Homework' if is_homework else ('Practice' if is_practice else 'Easy · 10 marks') }}</span>
-=======
             <h1 id="problemTitle">{{ ('Loading homework question…' if is_homework else ('Loading practice set…' if is_practice_set else 'Loading practice question…')) if is_untimed else '1. Reverse a Singly Linked List' }}</h1>
             <span class="pill pill-blue" id="problemBadge">{{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice' if is_practice else 'Easy · 10 marks')) }}</span>
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
           </div>
           <p class="problem-meta">
             <span id="timeLimitMeta"{% if is_untimed %} hidden{% endif %}>Time limit <strong id="problemTimeLimit">{{ '–' if is_untimed else '1.0 s' }}</strong></span>
@@ -202,11 +152,7 @@
         <section class="problem-block">
           <h2 class="block-title">Problem statement</h2>
           <p id="problemStatement">
-<<<<<<< HEAD
-            {% if is_homework %}Loading homework question…{% elif is_practice %}Loading practice question…{% else %}Given the <code>head</code> of a singly linked list, reverse the list and return the
-=======
             {% if is_homework %}Loading homework question…{% elif is_practice_set %}Loading practice set question…{% elif is_practice %}Loading practice question…{% else %}Given the <code>head</code> of a singly linked list, reverse the list and return the
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
             reversed list.{% endif %}
           </p>
         </section>
@@ -230,13 +176,8 @@
         <section class="problem-block">
           <h2 class="block-title">Sample test cases</h2>
           <div id="problemSamples">
-<<<<<<< HEAD
-            {% if is_practice %}
-            <p class="notice">{{ 'Loading sample tests…' if is_homework else 'Loading sample tests…' }}</p>
-=======
             {% if is_untimed %}
             <p class="notice">Loading sample tests…</p>
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
             {% else %}
             <article class="sample">
               <h3>Example 1 · Multiple nodes</h3>
@@ -273,15 +214,10 @@
             </select>
           </label>
           {% if is_homework %}
-<<<<<<< HEAD
-=======
           <span class="autosave" id="autosave" role="status" aria-live="polite">Auto-save on</span>
           {% endif %}
           {% if not is_untimed %}
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
           <span class="autosave" id="autosave" role="status" aria-live="polite">Auto-save on</span>
-          {% endif %}
-          {% if not is_practice %}
           <div class="qcategory" id="questionCategory" role="group" aria-label="Current question category">
             <button type="button" class="qcat" data-q-category="completed" aria-pressed="false"
                     title="Completed — click to set this question completed">Completed</button>
@@ -309,15 +245,9 @@
       <div class="editor-navbar" aria-label="Question navigation">
         <div class="editor-nav-info">
           <span class="editor-nav-kicker">Question</span>
-<<<<<<< HEAD
-          <span class="editor-nav-label" id="editorNavLabel">{{ 'Homework' if is_homework else ('Practice' if is_practice else 'Q1 of 12') }}</span>
-          <span class="editor-nav-sep" aria-hidden="true">·</span>
-          <span class="editor-nav-title" id="editorNavTitle">{{ 'Loading homework…' if is_homework else ('Loading practice question…' if is_practice else 'Reverse Singly Linked List') }}</span>
-=======
           <span class="editor-nav-label" id="editorNavLabel">{{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice' if is_practice else 'Q1 of 12')) }}</span>
           <span class="editor-nav-sep" aria-hidden="true">·</span>
           <span class="editor-nav-title" id="editorNavTitle">{{ ('Loading homework question…' if is_homework else ('Loading practice set question…' if is_practice_set else 'Loading practice question…')) if is_untimed else 'Reverse Singly Linked List' }}</span>
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
         </div>
         <div class="editor-nav-actions">
           <button type="button" class="btn qnav-step qnav-prev" data-question-nav="prev">
@@ -415,19 +345,6 @@
     <!-- ============================================================ -->
     <!-- Pane 3: question sidebar and submission state -->
     <!-- ============================================================ -->
-<<<<<<< HEAD
-    <aside class="ws-side" aria-label="{{ 'Practice and sandbox information' if is_practice else 'Exam and sandbox information' }}">
-      {% if is_homework %}
-      <section class="side-block">
-        <h2>Homework mode</h2>
-        <dl class="facts">
-          <div><dt>Due</dt><dd id="sideDueDate">{{ due_display }}</dd></div>
-          <div><dt>Timer</dt><dd>Off</dd></div>
-          <div><dt>Runs</dt><dd>Unlimited</dd></div>
-          <div><dt>Saved</dt><dd>While you work</dd></div>
-        </dl>
-        <p class="side-note">No timer. Work at your own pace and return later — saved drafts restore when you come back. Late attempts are accepted and marked as late.</p>
-=======
     <aside class="ws-side" aria-label="{{ 'Practice and sandbox information' if is_untimed else 'Exam and sandbox information' }}">
       {% if is_homework %}
       <section class="side-block">
@@ -439,7 +356,6 @@
         </dl>
         <p class="side-note" id="homeworkLate"{% if not homework_is_late %} hidden{% endif %}>Past the due date. Late submissions are accepted and marked as late.</p>
         <p class="side-note" id="homeworkNoTimer">No timer and no exam rules. Your saved work restores when you return to this homework.</p>
->>>>>>> 284fb67cbc0c098f184402f2bf2d4784774d7e36
       </section>
       {% elif is_practice %}
       <section class="side-block">
