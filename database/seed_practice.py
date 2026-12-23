@@ -14,7 +14,7 @@ PRACTICE_QUESTIONS = [
         "topic": "Arrays",
         "difficulty": "Easy",
         "statement": "Read two integers from one line and print their sum.",
-        "starter_code": "a, b = map(int, input().split())\nprint(a + b)\n",
+        "starter_code": "a, b = map(int, input().split())\n# print the sum\n",
         "tests": [
             {"stdin": "2 3\n", "expected_stdout": "5\n", "is_hidden": False},
             {"stdin": "-4 10\n", "expected_stdout": "6\n", "is_hidden": True},
@@ -25,7 +25,7 @@ PRACTICE_QUESTIONS = [
         "topic": "Strings",
         "difficulty": "Easy",
         "statement": "Read one line of text and print it reversed.",
-        "starter_code": "text = input()\nprint(text[::-1])\n",
+        "starter_code": "text = input()\n# print the text reversed\n",
         "tests": [
             {"stdin": "hello\n", "expected_stdout": "olleh\n", "is_hidden": False},
             {"stdin": "CodeExam\n", "expected_stdout": "maxEedoC\n", "is_hidden": True},
@@ -36,7 +36,7 @@ PRACTICE_QUESTIONS = [
         "topic": "Strings",
         "difficulty": "Medium",
         "statement": "Count the vowels in one line of text, ignoring case.",
-        "starter_code": "text = input().lower()\nprint(sum(ch in 'aeiou' for ch in text))\n",
+        "starter_code": "text = input()\n# print how many vowels the text has\n",
         "tests": [
             {"stdin": "CodeExam\n", "expected_stdout": "4\n", "is_hidden": False},
             {"stdin": "rhythm\n", "expected_stdout": "0\n", "is_hidden": True},
@@ -122,6 +122,33 @@ PRACTICE_QUESTIONS = [
 ]
 
 
+# Early versions of this seed shipped the full answer as the starter code for the first three
+# questions. Local databases seeded back then still show the answer, so the seed replaces
+# those exact starters. A teacher's own edits never match these strings and are left alone.
+OLD_ANSWER_STARTERS = {
+    "Add Two Numbers": "a, b = map(int, input().split())\nprint(a + b)\n",
+    "Reverse a String": "text = input()\nprint(text[::-1])\n",
+    "Count Vowels": "text = input().lower()\nprint(sum(ch in 'aeiou' for ch in text))\n",
+}
+
+
+def replace_answer_starters():
+    """Swap the old answer-as-starter code for the hint starters; return rows changed."""
+    db = Question.db()
+    starters = {item["title"]: item["starter_code"] for item in PRACTICE_QUESTIONS}
+    changed = 0
+    with db.transaction():
+        for title, old_code in OLD_ANSWER_STARTERS.items():
+            where = "WHERE exam_id IS NULL AND title = %s AND starter_code = %s"
+            row = db.fetch_one("SELECT COUNT(*) AS n FROM questions " + where,
+                               (title, old_code))
+            if row["n"]:
+                db.execute("UPDATE questions SET starter_code = %s " + where,
+                           (starters[title], title, old_code))
+                changed += row["n"]
+    return changed
+
+
 def _already_seeded(title):
     return Question.db().fetch_one(
         "SELECT id FROM questions WHERE exam_id IS NULL AND title = %s LIMIT 1", (title,)
@@ -157,5 +184,8 @@ if __name__ == "__main__":
     app = create_app()
     with app.app_context():
         count = seed_practice()
+        fixed = replace_answer_starters()
+        if fixed:
+            print(f"Replaced the answer starter code on {fixed} older practice question(s).")
         print(f"Created {count} practice question(s); "
               f"{Question.count_practice()} now in the bank.")
