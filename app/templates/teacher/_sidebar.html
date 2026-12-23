@@ -36,5 +36,9 @@
       <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 5-2 14"/></svg></span>
       <span class="side-nav-label">Practice Authoring</span>
     </a>
+    <a class="side-nav-link{% if active_page == 'homework' %} is-active{% endif %}" id="navHomework" href="{{ url_for('teacher.homework_list') }}"{% if active_page == 'homework' %} aria-current="page"{% endif %}>
+      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l1 2h3v14H5V6h3z"/><path d="M9 11h6M9 15h6"/></svg></span>
+      <span class="side-nav-label">Homework</span>
+    </a>
   </nav>
 </aside>
