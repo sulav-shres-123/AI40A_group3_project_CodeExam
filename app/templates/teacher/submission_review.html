@@ -21,7 +21,7 @@
   <section class="review-meta" aria-label="Submission summary">
     <div class="meta-card">
       <span class="meta-label">Submitted</span>
-      <strong>{{ submission.submitted_at }}</strong>
+      <strong>{{ submission.submitted_at|local_time }}</strong>
     </div>
     <div class="meta-card">
       <span class="meta-label">Grading status</span>
@@ -80,7 +80,7 @@
           {% endif %}
           {% if item.is_final %}<span class="history-tag">Final</span>{% endif %}
         </div>
-        <span class="history-meta">{{ item.submitted_at }}</span>
+        <span class="history-meta">{{ item.submitted_at|local_time }}</span>
         <span class="history-meta">{{ item.status }}</span>
         <span class="history-score">
           {% if item.auto_score is not none %}

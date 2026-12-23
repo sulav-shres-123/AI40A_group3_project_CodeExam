@@ -48,10 +48,12 @@
       <option value="teacher">Teachers</option>
       <option value="admin">Admins</option>
     </select>
+    <label for="userSearch" class="muted">Search</label>
+    <input id="userSearch" type="search" placeholder="Name, email or class" autocomplete="off">
   </div>
   <p class="err hidden" id="err" role="alert"></p>
   <div class="tw"><table>
-    <thead><tr><th>Name</th><th>Email (username)</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Name</th><th>Email (username)</th><th>Role</th><th>Classes</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody id="users">
       {# First paint from the server; admin_users.js redraws it with the action buttons. #}
       {% for user in users %}
@@ -59,11 +61,12 @@
         <td><span class="user-cell"><img class="avatar" src="{{ url_for('main.avatar', user_id=user.id) }}" alt="" width="28" height="28">{{ user.name }}</span></td>
         <td>{{ user.email }}</td>
         <td>{{ user.role|capitalize }}</td>
+        <td></td>
         <td>{{ "Active" if user.active else "Inactive" }}</td>
         <td></td>
       </tr>
       {% else %}
-      <tr><td colspan="5" class="muted">Nobody here yet.</td></tr>
+      <tr><td colspan="6" class="muted">Nobody here yet.</td></tr>
       {% endfor %}
     </tbody>
   </table></div>

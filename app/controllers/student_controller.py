@@ -1,6 +1,8 @@
 """Student pages, and the small JSON endpoint the student dashboard reads."""
 from datetime import timedelta
 
+from flask import request
+
 from app.controllers.base_controller import BaseController
 
 
@@ -31,6 +33,62 @@ class StudentController(BaseController):
     def practice_history(self):
         """The student's own practice attempts and pass rate (US-30)."""
         return self.render("practice/history.html", active_page="practice_history")
+
+    def practice_new(self):
+        """Author a practice question for teacher approval (US-60)."""
+        if request.method == "POST":
+            return self._submit_practice_question()
+        return self._render_practice_new()
+
+    def _render_practice_new(self, form=None, tests=None, errors=None, status=200):
+        from app.models.question import Question
+
+        defaults = {"title": "", "statement": "", "starter_code": "",
+                    "topic": "General", "difficulty": "Medium"}
+        context = {
+            "active_page": "practice",
+            "authored": Question.list_authored_by_student(self.current_user.id),
+            "form": {**defaults, **(form or {})},
+            "tests": tests or [{"stdin": "", "expected_stdout": "", "is_hidden": False}],
+            "errors": errors or [],
+        }
+        page = self.render("practice/author.html", **context)
+        return (page, status) if status != 200 else page
+
+    def _submit_practice_question(self):
+        from app.models.question import Question
+        from app.models.test_case import TestCase
+        from app.services.practice_questions import read_question_form, read_tests
+
+        values, errors = read_question_form(request.form)
+        tests, test_errors = read_tests(request.form)
+        errors.extend(test_errors)
+        if errors:
+            return self._render_practice_new(form=values, tests=tests or None,
+                                             errors=errors, status=400)
+
+        with self.transaction():
+            question = Question.create(
+                exam_id=None,
+                author_id=self.current_user.id,
+                title=values["title"],
+                statement=values["statement"],
+                starter_code=values["starter_code"],
+                topic=values["topic"],
+                difficulty=values["difficulty"],
+                source="student",
+                moderation_status="pending",
+            )
+            for test in tests:
+                TestCase.create(question.id, test["stdin"], test["expected_stdout"],
+                                is_hidden=test["is_hidden"])
+            self.audit("practice_question_submitted", "question", question.id,
+                       {"title": question.title})
+
+        self.flash_message(
+            "Practice question submitted. It will appear in the practice bank after a "
+            "teacher approves it.")
+        return self.redirect_to("student.practice_new")
 
     def practice_attempt(self, question_id):
         """The untimed practice editor (US-30). It never starts an exam session or timer."""
@@ -146,7 +204,8 @@ class StudentController(BaseController):
     def submissions(self):
         """Submissions & Feedback: the student's final exam submissions and their results."""
         from app.database import get_db
-        from app.services.results import score_text
+        from app.services import clock
+        from app.services.results import score_text, status_label
 
         rows = get_db().fetch_all(
             """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
@@ -160,18 +219,15 @@ class StudentController(BaseController):
                WHERE es.student_id = %s AND s.is_final = 1
                ORDER BY s.submitted_at DESC, s.id DESC""",
             (self.current_user.id,))
-        status_labels = {"queued": "Grading in progress", "running": "Grading in progress",
-                         "graded": "Graded", "error": "Grading failed"}
+        now = clock.now()
         submissions = []
         for row in rows:
             submissions.append({
                 "exam": row["exam_title"],
                 "question": row["question_title"],
-                "submitted_at": (row["submitted_at"].strftime("%Y-%m-%d %H:%M")
-                                 if hasattr(row["submitted_at"], "strftime")
-                                 else str(row["submitted_at"] or "")),
+                "submitted_at": row["submitted_at"],      # shown with |local_time
                 "status": row["status"],
-                "status_label": status_labels.get(row["status"], row["status"]),
+                "status_label": status_label(row["status"], row["submitted_at"], now),
                 "score_text": score_text(row["status"], row["auto_score"],
                                          row["manual_score"], row["points"]),
                 "overridden": row["manual_score"] is not None,
@@ -209,6 +265,7 @@ class StudentController(BaseController):
         """The workspace for one active session (US-13). The session API supplies the
         questions; this page sets the session id and the server-clock time left."""
         from app.models.exam import Exam
+        from app.models.integrity_event import IntegrityEvent
         from app.models.school_class import SchoolClass
         from app.services import clock
         from app.services.sessions import SessionRefused, require_active_session, seconds_left
@@ -231,6 +288,9 @@ class StudentController(BaseController):
             seconds_left=seconds_left(session, clock.now()),
             exam_title=exam.title if exam else "Exam",
             resumed=True,
+            tab_warning_after=exam.tab_warning_after if exam else 3,
+            tab_switches=IntegrityEvent.count_where(session_id=session.id,
+                                                    event_type="tab_blur"),
         )
 
     def exam_instructions(self, exam_id):

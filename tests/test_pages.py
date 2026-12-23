@@ -33,7 +33,13 @@ def test_teacher_dashboard_sidebar_lists_teacher_sections(client, login):
     assert b'id="navMonitor"' in page
     assert b'id="newExamBtn"' in page
     assert b"4 active" not in page
-    assert b"3 pending" in page
+    assert b"3 pending" not in page   # no made-up counts in the sidebar
+
+
+def test_login_page_says_who_resets_passwords(client):
+    page = client.get("/login").get_data(as_text=True)
+    assert 'id="login-help"' in page
+    assert "Ask" in page and "admin" in page
 
 
 def test_teacher_header_shows_only_logo_and_account(client, login):
@@ -320,6 +326,9 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/js/profile_photo.js",
     "/static/css/live_monitor.css",
     "/static/css/results.css",
+    "/static/css/practice_author.css",
+    "/static/css/teacher_moderation.css",
+    "/static/css/homework.css",
     "/static/js/login.js",
     "/static/js/landing.js",
     "/static/js/teacher_dashboard.js",
@@ -334,6 +343,7 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/js/admin_roster.js",
     "/static/js/live_monitor.js",
     "/static/js/results.js",
+    "/static/js/test_rows.js",
     "/static/images/logo.png",
 ])
 def test_static_files_exist(client, path):

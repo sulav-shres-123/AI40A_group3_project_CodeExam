@@ -12,6 +12,14 @@ class TeacherRoutes(BaseRoutes):
                  roles=("teacher",))
         self.add("/teacher/practice", "practice_bank", self.controller.practice_bank,
                  roles=("teacher",))
+        self.add("/teacher/practice/moderation", "practice_moderation",
+                 self.controller.practice_moderation, roles=("teacher",))
+        self.add("/teacher/practice/moderation/<int:question_id>", "moderate_question",
+                 self.controller.moderate_question, roles=("teacher",), methods=["POST"])
+        self.add("/homework/new", "homework_new", self.controller.homework_new,
+                 roles=("teacher",), methods=["GET", "POST"])
+        self.add("/homework/<int:homework_id>/edit", "homework_edit",
+                 self.controller.homework_edit, roles=("teacher",), methods=["GET", "POST"])
         self.add("/teacher/homework", "homework_list", self.controller.homework_list,
                  roles=("teacher",))
         self.add("/teacher/homework/new", "assign_homework",

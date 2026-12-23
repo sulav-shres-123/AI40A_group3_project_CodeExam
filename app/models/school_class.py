@@ -60,6 +60,17 @@ class SchoolClass(BaseModel):
             _SELECT + " WHERE c.id IN (SELECT class_id FROM class_students WHERE student_id = %s)"
                       " ORDER BY c.name, c.section, c.id", (student_id,)))
 
+    @classmethod
+    def teacher_teaches_student(cls, teacher_id, student_id):
+        """True if the student is enrolled in one of this teacher's classes (US-61)."""
+        if student_id is None:
+            return False
+        return cls.db().fetch_one(
+            """SELECT 1 AS found FROM class_students cs
+               JOIN classes c ON c.id = cs.class_id
+               WHERE c.teacher_id = %s AND cs.student_id = %s LIMIT 1""",
+            (teacher_id, student_id)) is not None
+
     # ---- its students (the class_students table) ----
     def add_student(self, student_id):
         """Returns True if the student was added, False if they were already in the class."""

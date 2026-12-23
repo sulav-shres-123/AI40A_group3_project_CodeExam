@@ -22,6 +22,11 @@
     <div><b>{{ info.duration_minutes }} min</b><span>time allowed</span></div>
   </div>
 
+  {% if info.instructions %}
+  <h3>From your teacher</h3>
+  <p class="teacher-instructions" id="teacherInstructions">{{ info.instructions }}</p>
+  {% endif %}
+
   <h3>What is logged</h3>
   <ul class="monitored">
     {% for item in info.monitored %}<li>{{ item }}</li>{% endfor %}
@@ -53,6 +58,7 @@
     session.</p>
   {% elif info.state == "submitted" %}
   <p class="notice">You have already submitted this exam.</p>
+  <a class="btn" id="view-result" href="{{ url_for('student.submissions') }}">See your submission and score</a>
   {% else %}
   <p class="notice">This exam has closed, so it can no longer be started.</p>
   {% endif %}

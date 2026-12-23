@@ -15,6 +15,7 @@ from app.controllers.api.class_api import ClassApiController
 from app.controllers.api.discussion_api import DiscussionApiController
 from app.controllers.api.exam_api import ExamApiController
 from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.homework_api import HomeworkApiController
 from app.controllers.api.monitoring_api import MonitoringApiController
 from app.controllers.api.question_api import QuestionApiController
 from app.controllers.api.run_api import RunApiController
@@ -32,6 +33,7 @@ from app.models.discussion_post import DiscussionPost
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
+from app.models.homework_assignment import HomeworkAssignment
 from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.user import User
@@ -40,6 +42,7 @@ from app.routes.api.admin_api_routes import AdminApiRoutes
 from app.routes.api.class_api_routes import ClassApiRoutes
 from app.routes.api.discussion_api_routes import DiscussionApiRoutes
 from app.routes.api.exam_api_routes import ExamApiRoutes
+from app.routes.api.homework_api_routes import HomeworkApiRoutes
 from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
 from app.routes.api.question_api_routes import QuestionApiRoutes
 from app.routes.api.run_api_routes import RunApiRoutes
@@ -325,7 +328,7 @@ def test_exam_content_controllers_are_three_levels_deep(controller):
 
 
 @pytest.mark.parametrize("controller", [RunApiController, SessionApiController,
-                                        SessionQuestionApiController,
+                                        SessionQuestionApiController, HomeworkApiController,
                                         StudentExamApiController, MonitoringApiController])
 def test_other_api_controllers_inherit_base_controller(controller):
     assert controller.__mro__[1] is BaseController
@@ -404,9 +407,14 @@ EXPECTED_URLS = {
     "student.practice_set": ("/practice/sets/<int:set_id>", {"GET"}),
     "student.homework": ("/homework/<int:homework_id>", {"GET"}),
     "teacher.practice_bank": ("/teacher/practice", {"GET"}),
+    "teacher.practice_moderation": ("/teacher/practice/moderation", {"GET"}),
+    "teacher.moderate_question": ("/teacher/practice/moderation/<int:question_id>", {"POST"}),
     "teacher.homework_list": ("/teacher/homework", {"GET"}),
     "teacher.assign_homework": ("/teacher/homework/new", {"GET"}),
     "teacher.homework_detail": ("/teacher/homework/<int:homework_id>", {"GET"}),
+    "teacher.homework_new": ("/homework/new", {"GET", "POST"}),
+    "teacher.homework_edit": ("/homework/<int:homework_id>/edit", {"GET", "POST"}),
+    "student.practice_new": ("/practice/new", {"GET", "POST"}),
     "student.classes": ("/student/classes", {"GET"}),
     "student.practice": ("/student/practice", {"GET"}),
     "student.submissions": ("/student/submissions", {"GET"}),

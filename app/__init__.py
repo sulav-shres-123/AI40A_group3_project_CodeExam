@@ -20,6 +20,9 @@ def create_app(test_config=None):
     app.before_request(require_password_change)   # temporary password -> set your own first
     app.teardown_appcontext(close_db)       # always close the DB connection
 
+    from app.services.timefmt import local_time
+    app.add_template_filter(local_time)     # {{ when|local_time }}: UTC -> viewer's time
+
     @app.context_processor
     def inject_current_user():
         # Every template can use {{ current_user }}

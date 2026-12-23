@@ -8,10 +8,12 @@
   <h1>Practice &amp; Homework</h1>
   <p class="muted">Practice questions and homework sets assigned to your classes.</p>
 </div>
+
 <div class="card">
   <p class="muted">Browse untimed questions in the practice bank and review every submitted attempt in your practice history.</p>
   <p><a class="btn btn-primary" href="{{ url_for('student.practice_bank') }}">Open practice bank</a>
-     <a class="btn btn-secondary" href="{{ url_for('student.practice_history') }}">Practice history</a></p>
+     <a class="btn btn-secondary" href="{{ url_for('student.practice_history') }}">Practice history</a>
+     <a class="btn btn-secondary" href="{{ url_for('student.practice_new') }}">Submit a question</a></p>
 </div>
 
 <section class="card" aria-labelledby="homeworkHeading">

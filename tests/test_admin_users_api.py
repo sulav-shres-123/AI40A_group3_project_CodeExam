@@ -39,6 +39,24 @@ def test_admin_pages_refuse_teachers_students_and_visitors(client, login, url):
 
 # ---------- list users ----------
 
+def test_user_list_shows_classes_and_temporary_password_state(app, client, login, user_id):
+    from app.models.school_class import SchoolClass
+    from app.models.user import User
+
+    with app.app_context():
+        school_class = SchoolClass.create("CS200", "A", user_id(TEACHER))
+        school_class.add_student(user_id(STUDENT))
+        User.find_by_id(user_id(STUDENT)).save(must_change_password=1)
+
+    login(ADMIN)
+    users = {u["email"]: u for u in client.get("/api/admin/users").get_json()}
+    assert users[STUDENT["email"]]["classes"] == ["CS200 – A"]
+    assert users[TEACHER["email"]]["classes"] == ["CS200 – A"]
+    assert users[ADMIN["email"]]["classes"] == []
+    assert users[STUDENT["email"]]["first_login_pending"] is True
+    assert users[TEACHER["email"]]["first_login_pending"] is False
+
+
 def test_admin_lists_users_without_password_hash(client, login):
     login(ADMIN)
     response = client.get("/api/admin/users")
@@ -46,7 +64,8 @@ def test_admin_lists_users_without_password_hash(client, login):
     users = response.get_json()
     assert {u["email"] for u in users} >= {ADMIN["email"], TEACHER["email"], STUDENT["email"]}
     for user in users:
-        assert set(user) == {"id", "name", "email", "role", "active"}
+        assert set(user) == {"id", "name", "email", "role", "active", "classes",
+                             "first_login_pending"}
     assert b"password" not in response.data
     assert b"pbkdf2" not in response.data and b"scrypt" not in response.data
 

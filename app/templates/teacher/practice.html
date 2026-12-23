@@ -11,6 +11,8 @@
     <h1>Practice questions</h1>
     <p class="muted">Create exam-less questions with test cases for the student practice bank.</p>
     <a class="btn btn-secondary" href="{{ url_for('teacher.dashboard') }}">Back to dashboard</a>
+    <a class="btn btn-secondary" id="moderationQueueLink" href="{{ url_for('teacher.practice_moderation') }}">Moderation queue</a>
+    <a class="btn btn-secondary" id="assignHomeworkLink" href="{{ url_for('teacher.homework_new') }}">Assign homework</a>
   </header>
 
   <div class="practice-author-grid">

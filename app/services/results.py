@@ -17,6 +17,21 @@ def score_text(status, auto_score, manual_score, points):
     return f"{float(score):g} / {float(points or 0):g}"
 
 
+# After this long in the queue the page stops saying "in progress": usually the grading
+# worker is not running. The submission itself is safe and is graded once it runs.
+SLOW_QUEUE_MINUTES = 10
+STATUS_LABELS = {"queued": "Grading in progress", "running": "Grading in progress",
+                 "graded": "Graded", "error": "Grading failed"}
+
+
+def status_label(status, submitted_at, now):
+    """The grading status shown in submission lists."""
+    if (status == "queued" and submitted_at is not None
+            and (now - submitted_at).total_seconds() > SLOW_QUEUE_MINUTES * 60):
+        return "Waiting to be graded (saved, grading is delayed)"
+    return STATUS_LABELS.get(status, status)
+
+
 def build_results(exam):
     """One row per assigned student, one cell per question, plus the effective total.
 
