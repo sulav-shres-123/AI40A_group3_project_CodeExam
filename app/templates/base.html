@@ -7,6 +7,7 @@
   <title>{% block title %}CodeExam{% endblock %}</title>
   {# Pages with their own full design (landing, login, teacher dashboard) replace this block with their own CSS #}
   {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">{% endblock %}
+  <script src="{{ url_for('static', filename='js/local_time.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
