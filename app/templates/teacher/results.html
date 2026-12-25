@@ -41,7 +41,8 @@
           {% for row in rows %}
           <tr class="result-row" data-student-id="{{ row.student_id }}"
               data-name="{{ row.name }}" data-total="{{ '%.2f'|format(row.total) }}">
-            <td class="student-cell"><span class="title">{{ row.name }}</span><span class="sub">{{ row.email }}</span></td>
+            {% set checking = current_user.role == "teacher" and row.session_id is not none %}
+            <td class="student-cell">{% if checking %}<a class="title" href="{{ url_for('teacher.grade_attempt', session_id=row.session_id) }}">{{ row.name }}<span class="sr-only">, check all answers</span></a>{% else %}<span class="title">{{ row.name }}</span>{% endif %}<span class="sub">{{ row.email }}</span></td>
             {% if row.session_id is none %}
             <td class="num not-started-cell" colspan="{{ questions|length }}"><span class="muted">Not started</span></td>
             <td class="num total-cell"><span class="muted">Not started</span></td>
@@ -51,7 +52,7 @@
                 data-overridden="{{ 'true' if cell.overridden else 'false' }}"{% if cell.overridden and cell.auto_score is not none %} title="Overridden. Automatic score {{ '%.2f'|format(cell.auto_score) }}"{% endif %}>
               {% if cell.score is not none %}
                 {% if cell.submission_id is not none %}
-                <a class="score-link" href="{{ url_for('teacher.submission_review', submission_id=cell.submission_id) }}">{{ '%.2f'|format(cell.score) }}</a>
+                <a class="score-link" href="{{ url_for('teacher.grade_attempt', session_id=row.session_id, _anchor='q' ~ cell.position) if checking else url_for('teacher.submission_review', submission_id=cell.submission_id) }}">{{ '%.2f'|format(cell.score) }}</a>
                 {%- else %}
                 <span class="score-value">{{ '%.2f'|format(cell.score) }}</span>
                 {%- endif %}
@@ -60,7 +61,7 @@
                 {% if cell.auto_score is not none %}<span class="auto-score">auto {{ '%.2f'|format(cell.auto_score) }}</span>{% endif %}
                 {% endif %}
               {% elif cell.submission_id is not none %}
-                <a class="review-link" href="{{ url_for('teacher.submission_review', submission_id=cell.submission_id) }}">{% if cell.status == "error" %}<span class="tag tag-warn">Grader retrying</span>{% else %}<span class="tag tag-info">Queued</span>{% endif %}<span class="sr-only">, review</span></a>
+                <a class="review-link" href="{{ url_for('teacher.grade_attempt', session_id=row.session_id, _anchor='q' ~ cell.position) if checking else url_for('teacher.submission_review', submission_id=cell.submission_id) }}">{% if cell.status == "error" %}<span class="tag tag-warn">Grader retrying</span>{% else %}<span class="tag tag-info">Queued</span>{% endif %}<span class="sr-only">, review</span></a>
               {% else %}
                 <span class="muted">Not submitted</span>
               {% endif %}

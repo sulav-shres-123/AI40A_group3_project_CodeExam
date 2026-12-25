@@ -117,6 +117,7 @@ def test_grading_leads_from_the_exam_to_each_answers_review(app, client, login, 
     attempt_url = f"/teacher/grading/sessions/{submission.session_id}"
     assert f'href="{attempt_url}"' in page
 
+    # the whole attempt is checked in one place: each answer's override form is right there
     attempt = client.get(attempt_url).get_data(as_text=True)
-    assert "Review &amp; override" in attempt
-    assert f'href="{review_url(submission.id)}"' in attempt
+    assert f'action="/teacher/submissions/{submission.id}/override"' in attempt
+    assert f'href="{review_url(submission.id)}"' not in attempt

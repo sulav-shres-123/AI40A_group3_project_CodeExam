@@ -69,10 +69,7 @@
           <label for="overrideComment{{ q.position }}">Comment</label>
           <textarea id="overrideComment{{ q.position }}" name="comment" rows="3" maxlength="{{ max_comment }}">{{ item.comment_value }}</textarea>
         </div>
-        <div class="row">
-          <button class="btn btn-primary btn-sm" type="submit">Save override</button>
-          <a class="btn btn-ghost btn-sm" href="{{ url_for('teacher.submission_review', submission_id=sub.id) }}" aria-label="Review &amp; override: {{ student.name }}, {{ q.title }}">Full review</a>
-        </div>
+        <button class="btn btn-primary btn-sm" type="submit">Save override</button>
       </form>
     </div>
     {% else %}

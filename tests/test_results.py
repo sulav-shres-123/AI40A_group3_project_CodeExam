@@ -164,9 +164,11 @@ def test_results_table_and_csv_export_for_30_students_with_overrides(
                   "aria-sort", "appendChild"):
         assert token in js
 
-    # Clicking a score opens that submission's review page.
-    first_submission = world["submissions"][(0, 0)].id
-    assert f'href="{review_url(first_submission)}"' in page
+    # A teacher checks a whole attempt: a score opens that student's answers at that question.
+    first = world["submissions"][(0, 0)]
+    first_submission = first.id
+    assert f'href="/teacher/grading/sessions/{first.session_id}#q1"' in page
+    assert f'href="{review_url(first_submission)}"' not in page
     review = client.get(review_url(first_submission))
     assert review.status_code == 200
     review_page = review.get_data(as_text=True)
@@ -328,12 +330,11 @@ def test_override_form_rejects_invalid_scores_without_touching_data(
         assert float(Submission.find_by_id(submission_id).auto_score) == 5.00
 
 
-def test_results_include_not_started_students_and_show_review_links_for_scores(
+def test_results_include_not_started_students_and_link_scores_to_the_attempt(
         app, client, login, user_id):
     teacher = user_id(TEACHER)
     started, not_started = create_students(app, 2)
     world = seed_exam(app, teacher, [started])
-    submission_id = world["submissions"][(0, 0)].id
     with app.app_context():
         school_class = SchoolClass.find_by_id(world["class_id"])
         school_class.add_student(not_started)
@@ -347,7 +348,9 @@ def test_results_include_not_started_students_and_show_review_links_for_scores(
     assert len(re.findall(r'<tr class="result-row"', page)) == 2
     assert "Student 01" in page and "Student 02" in page
     assert "student02@test.local" in page
-    assert f'href="{review_url(submission_id)}"' in page
+    session_id = world["submissions"][(0, 0)].session_id
+    assert f'href="/teacher/grading/sessions/{session_id}#q1"' in page   # the score
+    assert f'href="/teacher/grading/sessions/{session_id}"' in page       # the name
     rows = csv_rows(client.get(export_url(world["exam"])))
     by_email = {row[1]: row for row in rows[1:]}
     assert by_email["student02@test.local"][2:] == ["", "", "", "0.00"]

@@ -5,7 +5,7 @@ from decimal import Decimal
 from app.models.grade_override import GradeOverride
 from app.models.submission import Submission
 from tests.conftest import STUDENT, TEACHER
-from tests.test_results import create_students, review_url, seed_exam
+from tests.test_results import create_students, seed_exam
 
 
 def attempt_url(session_id):
@@ -60,7 +60,7 @@ def test_the_attempt_shows_every_question_in_order_and_steps_between_students(
     for question_index in range(3):
         submission = world["submissions"][(1, question_index)]
         assert f"print({1 + question_index})" in page        # that student's own code
-        assert f'href="{review_url(submission.id)}"' in page
+        assert f'action="/teacher/submissions/{submission.id}/override"' in page
 
 
 def test_an_override_from_the_attempt_returns_to_that_question(
