@@ -11,12 +11,12 @@
   {% if exams %}
   <div class="table-wrap">
     <table class="stack-table">
-      <thead><tr><th>Exam</th><th>Submitted</th><th>Grading</th><th class="num">Score</th></tr></thead>
+      <thead><tr><th>Exam</th><th>Submitted</th><th>Grading</th><th class="num">Score</th><th><span class="sr-only">Result</span></th></tr></thead>
       <tbody>
         {% for item in exams %}
         <tr>
-          <td class="first"><span class="title">{{ item.title }}</span><span class="sub">{{ item.answers }} answer{{ "" if item.answers == 1 else "s" }} submitted</span></td>
-          <td data-label="Submitted">{{ item.submitted_at|local_time }}</td>
+          <td class="first"><span class="title">{{ item.title }}</span><span class="sub">{{ item.answers }} answer{{ "" if item.answers == 1 else "s" }} submitted{% if item.has_feedback %}, with feedback from your teacher{% endif %}</span></td>
+          <td data-label="Submitted">{{ item.submitted_at|local_time }}{% if item.auto_submitted %}<span class="sub">Time ran out</span>{% endif %}</td>
           <td data-label="Grading">
             {% if item.retrying %}<span class="tag tag-warn">Grader retrying</span>
             {% elif item.waiting %}<span class="tag tag-info">Grading in progress</span>
@@ -26,6 +26,7 @@
             {% if item.score_text %}<strong>{{ item.score_text }}</strong>{% else %}<span class="muted">Waiting</span>{% endif %}
             {% if item.overridden %}<span class="sub">Includes a score set by your teacher</span>{% endif %}
           </td>
+          <td class="row-action"><a class="btn btn-sm" href="{{ url_for('student.exam_result', exam_id=item.exam_id) }}">View result<span class="sr-only"> for {{ item.title }}</span></a></td>
         </tr>
         {% endfor %}
       </tbody>

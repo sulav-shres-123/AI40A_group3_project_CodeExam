@@ -21,7 +21,7 @@
           {# First paint from the server; admin_classes.js redraws it with the actions. #}
           {% for school_class in classes %}
           <tr>
-            <td class="first"><span class="title">{{ school_class.name }} ({{ school_class.section }})</span></td>
+            <td class="first"><span class="title">{{ school_class.name }} {{ school_class.section }}</span></td>
             <td data-label="Teacher">{{ school_class.teacher_name }}</td>
             <td class="num" data-label="Students">{{ school_class.student_count }}</td>
             <td class="cell-actions"></td>
@@ -32,7 +32,7 @@
         </tbody>
       </table>
     </div>
-    <p class="muted small class-note">A class with exams assigned cannot be deleted.</p>
+    <p class="muted small class-note">A class with exams assigned can't be deleted, so its Delete button is off.</p>
   </section>
 
   <form class="panel stack" id="newClass" novalidate aria-labelledby="ncH">

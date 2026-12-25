@@ -24,10 +24,11 @@
         <input id="userSearch" type="search" placeholder="Name, email or class" autocomplete="off"></div>
     </div>
     <div class="users-alert" id="err" role="alert" hidden></div>
+    <div class="users-alert" role="status"><div class="alert alert-ok" id="ok" hidden></div></div>
     <div class="table-wrap">
       <table class="stack-table">
         <thead><tr><th>Name</th><th>Role</th><th>Classes</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
-        <tbody id="users">
+        <tbody id="users" data-me="{{ current_user.id }}">
           {# First paint from the server; admin_users.js redraws it with the actions. #}
           {% for user in users %}
           <tr>
@@ -81,12 +82,12 @@
 <dialog id="editDialog" class="edit-dialog" aria-labelledby="editTitle">
   <form id="editUser" novalidate>
     <div class="dlg-body stack">
-      <h2 id="editTitle">Edit name or email</h2>
+      <h2 id="editTitle">Edit user</h2>
       <input type="hidden" id="euId">
       <div class="alert alert-err" id="euErr" role="alert" hidden></div>
       <div class="field"><label for="euName">Full name</label><input id="euName" name="name" maxlength="120" autocomplete="off"></div>
       <div class="field"><label for="euEmail">Email (their username)</label><input id="euEmail" name="email" type="email" maxlength="255" autocomplete="off"></div>
-      <div class="field"><label for="euRole">Role</label>
+      <div class="field" id="euRoleField"><label for="euRole">Role</label>
         <select id="euRole" name="role">
           <option value="student">Student</option>
           <option value="teacher">Teacher</option>

@@ -90,17 +90,16 @@
         {% if has_many and not is_exam %}
         <div class="q-progress"><strong id="questionProgressText">0 of 0</strong><span class="muted small">{{ 'submitted' if is_exam else 'done' }}</span><span class="spacer"></span><span class="muted small" id="currentQuestionLabel">Question 1</span></div>
         <span class="meter ok" id="questionMeter" role="img" aria-label="Questions done"><span id="questionProgressBar" style="--v:0%"></span></span>
-        <div class="palette" id="questionIndex" role="group" aria-label="Questions"></div>
-        <div class="legend"><span>Green: {{ 'submitted' if is_exam else 'done' }}</span><span>Dashed: saved, not submitted</span>{% if is_exam %}<span>Flag: marked for review</span>{% endif %}</div>
+        <ol class="q-rail q-rail-left" id="questionIndex" aria-label="Questions"></ol>
 
         <details class="q-find">
-          <summary>All questions <span class="count" id="questionCount">0</span></summary>
+          <summary>Find a question <span class="count" id="questionCount">0</span>{{ icon("chev-d") }}</summary>
           <div class="q-find-tools">
             <input type="search" id="questionFilter" placeholder="Find by number or title" autocomplete="off" aria-label="Filter questions">
             <div class="question-filter-status row" role="group" aria-label="Filter questions by status">
               <button type="button" class="btn btn-sm qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
-              <button type="button" class="btn btn-sm qfilter" data-status-filter="open" aria-pressed="false">Not submitted</button>
-              <button type="button" class="btn btn-sm qfilter" data-status-filter="done" aria-pressed="false">Submitted</button>
+              <button type="button" class="btn btn-sm qfilter" data-status-filter="open" aria-pressed="false">Not done</button>
+              <button type="button" class="btn btn-sm qfilter" data-status-filter="done" aria-pressed="false">Done</button>
               {% if is_exam %}<button type="button" class="btn btn-sm qfilter" data-gui-filter="marked" aria-pressed="false">Marked</button>{% endif %}
             </div>
           </div>
@@ -124,24 +123,14 @@
           <h3>Sample tests</h3>
           <div id="problemSamples"><p class="muted small">Loading sample tests…</p></div>
           {# the limits the grader really applies to every test (config JUDGE0_*); questions have no limits of their own #}
-          <p class="muted small">Python 3, no network. Each test may use {{ '%g'|format(config.JUDGE0_CPU_TIME_LIMIT) }} s of CPU time and {{ (config.JUDGE0_MEMORY_LIMIT_KB / 1000)|round|int }} MB of memory.</p>
-          <details class="limits">
-            <summary>Sandbox limits</summary>
-            <dl class="limits-list">
-              <div><dt>CPU time</dt><dd>{{ '%g'|format(config.JUDGE0_CPU_TIME_LIMIT) }} s</dd></div>
-              <div><dt>Wall time</dt><dd>{{ '%g'|format(config.JUDGE0_WALL_TIME_LIMIT) }} s</dd></div>
-              <div><dt>Memory</dt><dd>{{ (config.JUDGE0_MEMORY_LIMIT_KB / 1000)|round|int }} MB</dd></div>
-              <div><dt>Processes</dt><dd>{{ config.JUDGE0_MAX_PROCESSES }}</dd></div>
-              <div><dt>Network</dt><dd>Disabled</dd></div>
-            </dl>
-          </details>
+          <p class="muted small">Python 3, no network. Each test may use {{ '%g'|format(config.JUDGE0_CPU_TIME_LIMIT) }} s of CPU time ({{ '%g'|format(config.JUDGE0_WALL_TIME_LIMIT) }} s in all) and {{ (config.JUDGE0_MEMORY_LIMIT_KB / 1000)|round|int }} MB of memory, with up to {{ config.JUDGE0_MAX_PROCESSES }} processes.</p>
 
           {% if is_exam %}
           <p class="muted small">Your answers save as you type. Submit exam sends them all at once; at the deadline your saved answers are submitted for you.</p>
           {% elif is_homework %}
           <p class="muted small" id="homeworkNoTimer">No timer and no exam rules. Your saved work restores when you return to this homework.</p>
           {% else %}
-          <p class="muted small">No timer and no exam rules. Submitting stores an attempt in your practice history, not exam marks.</p>
+          <p class="muted small">No timer and no exam rules. Submitting stores an attempt in your practice history, not exam points.</p>
           {% endif %}
         </article>
       </div>
@@ -218,7 +207,7 @@
         <h2 class="rail-h" id="railQuestions">Questions</h2>
         <ol class="q-rail" id="questionIndex" aria-label="Questions"></ol>
         <details class="q-find rail-find">
-          <summary>Find a question <span class="count" id="questionCount">0</span></summary>
+          <summary>Find a question <span class="count" id="questionCount">0</span>{{ icon("chev-d") }}</summary>
           <div class="q-find-tools">
             <input type="search" id="questionFilter" placeholder="Number or title" autocomplete="off" aria-label="Filter questions">
             <div class="question-filter-status row" role="group" aria-label="Filter questions by status">
