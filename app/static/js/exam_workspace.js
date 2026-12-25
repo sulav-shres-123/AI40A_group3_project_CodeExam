@@ -63,8 +63,6 @@
       title: "Reverse a Singly Linked List",
       points: 10,
       difficulty: "Easy",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given the head of a singly linked list, reverse the list and return the reversed list.",
       signature: "def reverseList(head: Optional[ListNode]) -> Optional[ListNode]:",
       starter: [
@@ -91,8 +89,6 @@
       title: "Valid Parentheses",
       points: 15,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given a string s containing just the characters '(', ')', '{', '}', '[' and ']', determine if the input string is valid. Brackets must close in the correct order.",
       signature: "def isValid(s: str) -> bool:",
       starter: [
@@ -119,8 +115,6 @@
       title: "Merge K Sorted Lists",
       points: 20,
       difficulty: "Hard",
-      timeLimit: "2.0 s",
-      memory: "256 MB",
       statement: "You are given an array of k linked lists, each sorted in ascending order. Merge all the lists into one sorted linked list and return its head.",
       signature: "def mergeKLists(lists: List[Optional[ListNode]]) -> Optional[ListNode]:",
       starter: [
@@ -148,8 +142,6 @@
       title: "Two Sum",
       points: 5,
       difficulty: "Easy",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target. Each input has exactly one solution.",
       signature: "def twoSum(nums: List[int], target: int) -> List[int]:",
       starter: [
@@ -176,8 +168,6 @@
       title: "Merge Intervals",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given an array of intervals, merge all overlapping intervals and return the non-overlapping intervals that cover every input interval.",
       signature: "def merge(intervals: List[List[int]]) -> List[List[int]]:",
       starter: [
@@ -204,8 +194,6 @@
       title: "Longest Substring Without Repeating Characters",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given a string s, find the length of the longest substring that contains no repeated characters.",
       signature: "def lengthOfLongestSubstring(s: str) -> int:",
       starter: [
@@ -232,8 +220,6 @@
       title: "Binary Tree Level Order Traversal",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given the root of a binary tree, return the values level by level, from left to right.",
       signature: "def levelOrder(root: Optional[TreeNode]) -> List[List[int]]:",
       starter: [
@@ -260,8 +246,6 @@
       title: "LRU Cache",
       points: 10,
       difficulty: "Hard",
-      timeLimit: "1.5 s",
-      memory: "256 MB",
       statement: "Design a cache with a fixed capacity that evicts the least recently used key when full. get and put must both run in O(1) average time.",
       signature: "class LRUCache:\n    def __init__(self, capacity: int): ...\n    def get(self, key: int) -> int: ...\n    def put(self, key: int, value: int) -> None: ...",
       starter: [
@@ -296,8 +280,6 @@
       title: "Number of Islands",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given a 2D grid of '1' (land) and '0' (water), count the number of islands. An island is land connected horizontally or vertically.",
       signature: "def numIslands(grid: List[List[str]]) -> int:",
       starter: [
@@ -324,8 +306,6 @@
       title: "Coin Change",
       points: 10,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given coin denominations and an amount, return the fewest coins needed to make that amount. Return -1 if it cannot be made.",
       signature: "def coinChange(coins: List[int], amount: int) -> int:",
       starter: [
@@ -352,8 +332,6 @@
       title: "Course Schedule",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given the number of courses and prerequisite pairs, determine whether all courses can be finished. This is equivalent to detecting a cycle.",
       signature: "def canFinish(numCourses: int, prerequisites: List[List[int]]) -> bool:",
       starter: [
@@ -380,8 +358,6 @@
       title: "Trapping Rain Water",
       points: 5,
       difficulty: "Hard",
-      timeLimit: "2.0 s",
-      memory: "256 MB",
       statement: "Given elevation heights, compute how much rain water is trapped between the bars after it rains.",
       signature: "def trap(height: List[int]) -> int:",
       starter: [
@@ -1020,7 +996,6 @@
       rawOutput: test.expected_output || "",
       note: ""
     }));
-    const memoryKb = Number(detail.memory_limit) || 0;
     const progress = detail.submission || null;
     return {
       id: detail.id,
@@ -1028,8 +1003,6 @@
       title: detail.title,
       points: Number(detail.points),
       difficulty: "",
-      timeLimit: detail.cpu_limit ? detail.cpu_limit + " s" : "",
-      memory: memoryKb ? Math.round(memoryKb / 1024) + " MB" : "",
       statement: detail.statement || "",
       signature: "",
       starter: detail.starter_code || "",
@@ -1070,8 +1043,6 @@
       topic: detail.topic || "",
       points: Number(detail.points),
       difficulty: detail.difficulty || "",
-      timeLimit: "",
-      memory: "",
       statement: detail.statement || "",
       signature: "",
       starter: detail.starter_code || "",
@@ -1107,8 +1078,6 @@
       topic: detail.topic || "",
       points: Number(detail.points),
       difficulty: detail.difficulty || "",
-      timeLimit: "",
-      memory: "",
       statement: detail.statement || "",
       signature: "",
       starter: detail.starter_code || "",
@@ -1713,10 +1682,6 @@
     badge.textContent = question.difficulty || question.topic || "";
     badge.hidden = !badge.textContent;
 
-    if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
-    if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
-    if ($("timeLimitMeta")) $("timeLimitMeta").hidden = !question.timeLimit;
-    if ($("memoryMeta")) $("memoryMeta").hidden = !question.memory;
     $("problemStatement").textContent = question.statement;
 
     // Demo questions carry a signature and constraints; the session API does not.

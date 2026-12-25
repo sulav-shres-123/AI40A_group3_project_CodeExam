@@ -115,8 +115,6 @@
           <div class="problem-meta">
             <span class="tag" id="problemBadge" hidden></span>
             {% if not is_exam %}<span class="tag" id="hiddenTestsNote" hidden></span>{% endif %}
-            <span class="tag" id="timeLimitMeta" hidden>Time limit <strong id="problemTimeLimit">–</strong></span>
-            <span class="tag" id="memoryMeta" hidden>Memory <strong id="problemMemory">–</strong></span>
           </div>
           <p id="problemStatement">Loading question…</p>
 
@@ -125,7 +123,8 @@
 
           <h3>Sample tests</h3>
           <div id="problemSamples"><p class="muted small">Loading sample tests…</p></div>
-          <p class="muted small">Python 3. No network access. Each test has a time and memory limit.</p>
+          {# the limits the grader really applies to every test (config JUDGE0_*); questions have no limits of their own #}
+          <p class="muted small">Python 3, no network. Each test may use {{ '%g'|format(config.JUDGE0_CPU_TIME_LIMIT) }} s of CPU time and {{ (config.JUDGE0_MEMORY_LIMIT_KB / 1000)|round|int }} MB of memory.</p>
           <details class="limits">
             <summary>Sandbox limits</summary>
             <dl class="limits-list">
