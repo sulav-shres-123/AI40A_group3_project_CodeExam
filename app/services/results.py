@@ -84,6 +84,7 @@ def build_results(exam):
             "name": student["name"],
             "email": student["email"],
             "session_id": session_id,
+            "session_status": student["status"],
             "cells": cells,
             "total": round(total, 2),
         })

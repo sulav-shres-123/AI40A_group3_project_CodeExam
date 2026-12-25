@@ -1,37 +1,51 @@
 {% extends "teacher/_layout.html" %}
 {% block title %}Grading &amp; Overrides · CodeExam{% endblock %}
 {% block teacher_content %}
-<div class="dash-head">
-  <div>
+<div class="page-head head-band field-host" data-field="right" data-calm data-motion="scan">
+  <div data-field-clear>
     <h1>Grading &amp; Overrides</h1>
-    <p class="muted">Final submissions from students in your exams, newest first.</p>
+    <p class="lede">Final submissions from students in your exams, newest first.</p>
   </div>
 </div>
-{% if submissions %}
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th>Student</th><th>Exam</th><th>Question</th><th>Submitted</th><th>Status</th><th>Score</th><th>Review</th></tr>
-    </thead>
-    <tbody>
-      {% for item in submissions %}
-      <tr>
-        <td>{{ item.student }}</td>
-        <td>{{ item.exam }}</td>
-        <td>{{ item.question }}</td>
-        <td>{{ item.submitted_at|local_time }}</td>
-        <td><span class="pill">{{ item.status_label }}</span></td>
-        <td>{{ item.score_text }}{% if item.overridden %} <span class="pill">Overridden</span>{% endif %}</td>
-        <td><a class="btn small" href="{{ url_for('teacher.submission_review', submission_id=item.id) }}">Review &amp; override</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% else %}
-<div class="empty">
-  <p>No submissions yet.</p>
-  <p class="muted">Student answers for your exams will appear here once they submit.</p>
-</div>
-{% endif %}
+<section class="panel panel-flush" aria-label="Final submissions">
+  {% if submissions %}
+  <div class="table-wrap">
+    <table class="stack-table grading-table">
+      <thead>
+        <tr><th>Student</th><th>Question</th><th>Tests</th><th class="num">Score</th><th><span class="sr-only">Review</span></th></tr>
+      </thead>
+      <tbody>
+        {% for item in submissions %}
+        <tr>
+          <td class="first"><span class="title">{{ item.student }}</span><span class="sub">{{ item.submitted_at|local_time }}</span></td>
+          <td data-label="Question">{{ item.question }}<span class="sub">{{ item.exam }}</span></td>
+          <td data-label="Tests">
+            {% if item.status == "graded" and item.tests_total %}
+            <span class="strip" role="img" aria-label="{{ item.tests_passed }} of {{ item.tests_total }} passed">{% for n in range(item.tests_total) %}<i class="{{ 'p' if n < item.tests_passed else 'f' }}"></i>{% endfor %}</span>
+            {% elif item.status == "error" %}
+            <span class="tag tag-warn">Grader retrying</span>
+            {% elif item.status in ("queued", "running") %}
+            <span class="tag tag-info" title="{{ item.status_label }}">Queued</span>
+            {% else %}
+            <span class="muted">{{ item.status_label }}</span>
+            {% endif %}
+          </td>
+          <td class="num" data-label="Score">
+            {% if item.score_text == "—" %}<span class="muted">{{ "Grader retrying" if item.status == "error" else "Waiting" }}</span>
+            {% else %}{{ item.score_text }}{% if item.overridden %}<span class="sub">Overridden{% if item.auto_score is not none %}, auto {{ '%g'|format(item.auto_score) }}{% endif %}</span>{% endif %}{% endif %}
+          </td>
+          <td class="cell-actions"><a class="btn btn-sm" href="{{ url_for('teacher.submission_review', submission_id=item.id) }}" aria-label="Review &amp; override: {{ item.student }}, {{ item.question }}">Review</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-grade"/></svg></span>
+    <p class="empty-title">No submissions yet</p>
+    <p>Student answers for your exams appear here once they submit.</p>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

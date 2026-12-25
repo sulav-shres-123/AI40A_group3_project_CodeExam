@@ -65,6 +65,12 @@ class MonitoringApiController(BaseController):
             "server_now": ExamSession.iso(now),
             "poll_seconds": POLL_SECONDS,
             "students": students,
+            "recent_events": [{
+                "id": row["id"],
+                "student_name": row["student_name"],
+                "event_type": row["event_type"],
+                "occurred_at": ExamSession.iso(row["occurred_at"]),
+            } for row in IntegrityEvent.recent_for_exam(exam.id)],
         })
 
     def record_event(self, session_id):

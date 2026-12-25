@@ -1,56 +1,65 @@
 <div class="monitor-page" id="monitorRoot" data-exam-id="{{ exam.id }}">
-  <div class="monitor-head">
-    <div>
-      {% if current_user.role == "teacher" %}
-      <a class="monitor-back" href="{{ url_for('teacher.dashboard') }}">← Back to dashboard</a>
-      {% else %}
-      <a class="monitor-back" href="{{ url_for('admin.users') }}">← Back to admin</a>
-      {% endif %}
+  <div class="page-head head-band field-host" data-field="right" data-calm data-motion="water">
+    <div data-field-clear>
       <h1>Live monitor</h1>
-      <p class="monitor-sub" id="monitorSubtitle">{{ exam.title }} · live student progress and integrity signals</p>
-      <div class="monitor-picker">
+      <p class="lede" id="monitorSubtitle">{{ exam.title }}. Updates every few seconds.</p>
+    </div>
+    <div class="actions" data-field-stop>
+      <div class="field monitor-picker">
         <label for="examSwitcher">Switch exam</label>
-        <select id="examSwitcher" class="monitor-select">
+        <select id="examSwitcher">
           {% for option in monitor_exams %}
           <option value="{{ url_for('teacher.exam_monitor', exam_id=option.id) }}"{% if option.id == exam.id %} selected{% endif %}>{{ option.label }}</option>
           {% endfor %}
         </select>
       </div>
-    </div>
-    <div class="monitor-tools">
-      <span class="live-badge"><span class="live-dot" aria-hidden="true"></span>Live</span>
-      <span class="monitor-updated" id="lastUpdated" aria-live="polite">Loading…</span>
-      <button type="button" class="monitor-btn" id="refreshBtn">Refresh now</button>
+      <button class="btn" type="button" id="refreshBtn"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Refresh now</button>
     </div>
   </div>
 
-  <p class="monitor-note" id="flagNote">
-    <strong>Note:</strong> Flags are signals that a student may need attention, not evidence of cheating.
-  </p>
+  <div class="panel monitor-summary-panel">
+    <dl class="facts big" id="monitorSummary" aria-live="polite">
+      <div><dt>In progress</dt><dd id="sumActive">--</dd></div>
+      <div><dt>Submitted</dt><dd id="sumSubmitted">--</dd></div>
+      <div><dt>Not started</dt><dd id="sumNotStarted">--</dd></div>
+      <div><dt>Last updated</dt><dd id="lastUpdated">--</dd></div>
+    </dl>
+    <span class="meter stacked monitor-meter" id="monitorMeter" role="img" aria-label="Loading progress"><span class="m-ok" id="meterOk"></span><span class="m-run" id="meterRun"></span></span>
+    <div class="legend-dots"><span><i class="k-ok"></i>Submitted</span><span><i class="k-run"></i>In progress</span><span><i></i>Not started</span></div>
+  </div>
 
-  <p class="monitor-error" id="monitorError" role="alert" hidden></p>
-
-  <section class="monitor-card" aria-label="Assigned students">
-    <div class="monitor-summary" id="monitorSummary" aria-live="polite"></div>
-    <div class="monitor-table-wrap">
-      <table class="monitor-table" id="monitorTable">
-        <thead>
-          <tr>
-            <th scope="col">Student</th>
-            <th scope="col">Session status</th>
-            <th scope="col">Questions submitted</th>
-            <th scope="col">Time remaining</th>
-            <th scope="col" id="flagHeader" aria-sort="none">
-              <button type="button" class="sort-btn" id="sortFlags" title="Sort by flag count">
-                Flag count <span class="sort-icon" id="sortIcon" aria-hidden="true">↕</span>
-              </button>
-            </th>
-          </tr>
-        </thead>
-        <tbody id="monitorRows">
-          <tr><td colspan="5" class="monitor-empty">Loading students…</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+  <div class="grid-2 monitor-grid">
+    <section class="panel panel-flush" aria-labelledby="monH">
+      <div class="panel-head"><h2 id="monH">Students</h2></div>
+      <div class="monitor-error" id="monitorError" role="alert" hidden></div>
+      <div class="empty" id="monitorEmpty" hidden>
+        <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg></span>
+        <p class="empty-title" id="monitorEmptyTitle">No one has started yet</p>
+        <p id="monitorEmptyText">Rows appear here as students press Start.</p>
+      </div>
+      <div class="table-wrap" id="monitorTableWrap">
+        <table class="stack-table monitor-table" id="monitorTable">
+          <thead>
+            <tr>
+              <th scope="col">Student</th>
+              <th scope="col"><span aria-hidden="true">Session</span><span class="sr-only">Session status</span></th>
+              <th scope="col" class="num"><span aria-hidden="true">Submitted</span><span class="sr-only">Questions submitted</span></th>
+              <th scope="col" class="num"><span aria-hidden="true">Time left</span><span class="sr-only">Time remaining</span></th>
+              <th scope="col" class="num" id="flagHeader" aria-sort="none">
+                <button type="button" class="sort-btn" id="sortFlags"><span aria-hidden="true">Flags</span><span class="sr-only">Flag count</span><svg class="icon sort-icon" id="sortIcon" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="monitorRows">
+            <tr><td colspan="5"><span class="skeleton monitor-skeleton" aria-hidden="true"></span><span class="sr-only">Loading students</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="evH">
+      <div class="panel-head"><h2 id="evH">Integrity events</h2><p id="flagNote">Best-effort signals that a student may need attention, not evidence of cheating. They never change a grade on their own.</p></div>
+      <ul class="feed" id="feed"></ul>
+      <p class="muted" id="feedEmpty" hidden>No events yet.</p>
+    </section>
+  </div>
 </div>

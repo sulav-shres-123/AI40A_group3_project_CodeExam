@@ -372,7 +372,7 @@ class TeacherController(BaseController):
         for item in Exam.list_overview(teacher_id=owner_id):
             label = self._monitor_exam_label(item["title"], item.get("classes") or [])
             if self.is_admin and item.get("teacher_name"):
-                label += f" · {item['teacher_name']}"
+                label += f", {item['teacher_name']}"
             options.append({"id": item["id"], "label": label})
             seen.add(item["id"])
         if current_exam.id not in seen:
@@ -382,14 +382,14 @@ class TeacherController(BaseController):
                           for c in classes if c is not None]
             label = self._monitor_exam_label(current_exam.title, class_rows)
             options.insert(0, {"id": current_exam.id,
-                               "label": f"{label} · {current_exam.status}"})
+                               "label": f"{label} ({current_exam.status})"})
         return options
 
     @staticmethod
     def _monitor_exam_label(title, classes):
         names = [c["name"] + (f" ({c['section']})" if c.get("section") else "")
                  for c in classes]
-        return f"{title} · {', '.join(names) if names else 'No class'}"
+        return f"{title} – {', '.join(names) if names else 'No class'}"
 
     @staticmethod
     def _parse_manual_score(raw, max_score):
@@ -444,7 +444,9 @@ class TeacherController(BaseController):
         rows = get_db().fetch_all(
             """SELECT q.id, q.title, q.points, q.position, q.source,
                       e.id AS exam_id, e.title AS exam_title,
-                      (SELECT COUNT(*) FROM test_cases t WHERE t.question_id = q.id) AS test_count
+                      (SELECT COUNT(*) FROM test_cases t WHERE t.question_id = q.id) AS test_count,
+                      (SELECT COUNT(*) FROM test_cases t
+                        WHERE t.question_id = q.id AND t.is_hidden = 1) AS hidden_count
                FROM questions q
                JOIN exams e ON e.id = q.exam_id
                WHERE e.teacher_id = %s
@@ -462,6 +464,8 @@ class TeacherController(BaseController):
                 "exam_id": row["exam_id"],
                 "exam_title": row["exam_title"],
                 "test_count": row["test_count"],
+                "hidden_count": int(row["hidden_count"] or 0),
+                "sample_count": int(row["test_count"] or 0) - int(row["hidden_count"] or 0),
             })
         return self.render("teacher/question_bank.html", active_page="question_bank",
                            questions=questions)
@@ -494,6 +498,11 @@ class TeacherController(BaseController):
                 "score_text": score_text(row["status"], row["auto_score"],
                                          row["manual_score"], row["points"]),
                 "overridden": row["manual_score"] is not None,
+                "status": row["status"],
+                "auto_score": (float(row["auto_score"])
+                               if row["auto_score"] is not None else None),
+                "tests_passed": int(row["tests_passed"] or 0),
+                "tests_total": int(row["tests_total"] or 0),
             })
         return self.render("teacher/grading.html", active_page="grading",
                            submissions=submissions)

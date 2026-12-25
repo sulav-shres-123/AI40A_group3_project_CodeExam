@@ -28,31 +28,51 @@
     return node;
   }
 
+  function icon(name) {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "icon");
+    svg.setAttribute("aria-hidden", "true");
+    var use = document.createElementNS(ns, "use");
+    use.setAttribute("href", "#" + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function iconButton(name, label, extra) {
+    var button = element("button", "btn btn-sm btn-ghost icon-btn" + (extra ? " " + extra : ""));
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.appendChild(icon(name));
+    return button;
+  }
+
   function addTestRow() {
     var row = element("div", "practice-test-row");
-    var inputLabel = element("label", null, "Input");
+    var number = testRows.children.length + 1;
+    var inputLabel = element("label", "field", "Input");
     var stdin = element("textarea");
     stdin.rows = 2;
     stdin.className = "practice-test-stdin";
     stdin.placeholder = "e.g. 2 3";
     inputLabel.appendChild(stdin);
 
-    var outputLabel = element("label", null, "Expected output");
+    var outputLabel = element("label", "field", "Expected output");
     var expected = element("textarea");
     expected.rows = 2;
     expected.className = "practice-test-output";
     expected.placeholder = "e.g. 5";
     outputLabel.appendChild(expected);
 
-    var hiddenLabel = element("label", "practice-test-hidden");
+    var hiddenLabel = element("label", "check practice-test-hidden");
     var hidden = element("input");
     hidden.type = "checkbox";
     hidden.className = "practice-test-hidden-input";
     hiddenLabel.appendChild(hidden);
-    hiddenLabel.appendChild(document.createTextNode("Hidden"));
+    hiddenLabel.appendChild(document.createTextNode(" Hidden"));
 
-    var remove = element("button", "btn btn-secondary", "Remove");
-    remove.type = "button";
+    var remove = iconButton("i-trash", "Remove test case " + number);
     remove.addEventListener("click", function () {
       if (testRows.children.length > 1) row.remove();
     });
@@ -114,14 +134,19 @@
     } else {
       listEmpty.hidden = true;
       questions.forEach(function (question) {
-        var card = element("article", "practice-authored-card");
-        card.appendChild(element("h3", null, question.title));
+        var card = element("li", "practice-authored-card");
+        var main = element("div", "main-col");
+        main.appendChild(element("strong", null, question.title));
         var tests = question.tests || [];
         var visible = tests.filter(function (test) { return !test.is_hidden; }).length;
-        card.appendChild(element("p", null,
-          question.topic + " · " + question.difficulty + " · " + question.points + " points · " +
-          tests.length + " test case" + (tests.length === 1 ? "" : "s") + " (" +
-          visible + " visible, " + (tests.length - visible) + " hidden)"));
+        main.appendChild(element("span", null,
+          question.topic + ", " + question.difficulty + ", " + question.points + " points"));
+        card.appendChild(main);
+        var strip = element("span", "strip");
+        strip.setAttribute("role", "img");
+        strip.setAttribute("aria-label", visible + " visible, " + (tests.length - visible) + " hidden");
+        tests.forEach(function (test) { strip.appendChild(element("i", test.is_hidden ? "h" : "p")); });
+        card.appendChild(strip);
         list.appendChild(card);
       });
     }
@@ -142,7 +167,7 @@
       return;
     }
     authoredQuestions.forEach(function (question) {
-      var option = element("label", "practice-set-option");
+      var option = element("label", "check practice-set-option");
       var box = element("input");
       box.type = "checkbox";
       box.checked = chosenIds.indexOf(question.id) !== -1;
@@ -152,7 +177,7 @@
       });
       option.appendChild(box);
       option.appendChild(document.createTextNode(
-        " " + question.title + " (" + question.topic + " · " + question.difficulty + ")"));
+        " " + question.title + " (" + question.topic + ", " + question.difficulty + ")"));
       picker.appendChild(option);
     });
   }
@@ -166,31 +191,28 @@
     }
     holder.appendChild(element("p", "practice-set-chosen-title",
       "Selected order (" + chosenIds.length + ")"));
+    var ordered = element("ol", "practice-set-chosen-list");
+    holder.appendChild(ordered);
     chosenIds.forEach(function (questionId, index) {
       var question = questionById(questionId) || { title: "Question " + questionId };
-      var row = element("div", "practice-set-chosen-item");
+      var row = element("li", "practice-set-chosen-item");
       row.appendChild(element("span", "practice-set-order", String(index + 1)));
       row.appendChild(element("span", "practice-set-chosen-name", question.title));
 
-      var up = element("button", "btn btn-secondary", "↑");
-      up.type = "button";
-      up.title = "Move up";
+      var up = iconButton("i-chev-d", "Move " + question.title + " up", "q-up");
       up.disabled = index === 0;
       up.addEventListener("click", function () { moveChosen(index, -1); });
       row.appendChild(up);
 
-      var down = element("button", "btn btn-secondary", "↓");
-      down.type = "button";
-      down.title = "Move down";
+      var down = iconButton("i-chev-d", "Move " + question.title + " down");
       down.disabled = index === chosenIds.length - 1;
       down.addEventListener("click", function () { moveChosen(index, 1); });
       row.appendChild(down);
 
-      var remove = element("button", "btn btn-secondary", "Remove");
-      remove.type = "button";
+      var remove = iconButton("i-x", "Remove " + question.title + " from the set");
       remove.addEventListener("click", function () { removeChosen(questionId); });
       row.appendChild(remove);
-      holder.appendChild(row);
+      ordered.appendChild(row);
     });
   }
 
@@ -246,18 +268,20 @@
     }
     empty.hidden = true;
     sets.forEach(function (practiceSet) {
-      var card = element("article", "practice-authored-card");
-      card.appendChild(element("h3", null, practiceSet.title));
+      var card = element("li", "practice-authored-card");
+      var main = element("div", "main-col");
+      main.appendChild(element("strong", null, practiceSet.title));
       var target = practiceSet.class_name || "All students";
       var count = practiceSet.question_count || 0;
-      card.appendChild(element("p", null,
-        target + " · " + count + " question" + (count === 1 ? "" : "s")));
+      main.appendChild(element("span", null,
+        target + ", " + count + " question" + (count === 1 ? "" : "s")));
       var names = (practiceSet.questions || []).map(function (question, index) {
         return (index + 1) + ". " + question.title;
       });
       if (names.length) {
-        card.appendChild(element("p", "practice-set-question-order", names.join(" · ")));
+        main.appendChild(element("span", "practice-set-question-order", names.join(", ")));
       }
+      card.appendChild(main);
       holder.appendChild(card);
     });
   }
