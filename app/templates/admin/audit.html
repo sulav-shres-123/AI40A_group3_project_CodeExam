@@ -1,0 +1,35 @@
+{% extends "admin/_layout.html" %}
+{% from "admin/_audit_table.html" import audit_table with context %}
+{% block title %}Audit log · CodeExam{% endblock %}
+{% block admin_content %}
+<div class="page-head head-band field-host" data-field="right" data-calm>
+  <div data-field-clear>
+    <h1>Audit log</h1>
+    <p class="lede">Every change to users, classes, rosters, grades and exam time, newest first. Read only: nothing here can be edited or deleted.</p>
+  </div>
+</div>
+
+<section class="panel panel-flush" aria-labelledby="auditListTitle">
+  <div class="panel-head audit-head">
+    <h2 id="auditListTitle">Changes <span class="tag">{{ rows|length }}</span></h2>
+    {% if rows %}
+    <div class="field audit-search"><label class="sr-only" for="auditSearch">Filter the audit log</label>
+      <input id="auditSearch" type="search" placeholder="Filter by person, action or target" autocomplete="off"></div>
+    {% endif %}
+  </div>
+  {% if rows %}
+  {{ audit_table(rows, "auditTable") }}
+  <p class="muted small audit-note" id="auditNoMatch" hidden>No changes match that filter.</p>
+  {% if rows|length >= limit %}<p class="muted small audit-note">Showing the latest {{ limit }} changes.</p>{% endif %}
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg></span>
+    <p class="empty-title">No activity yet</p>
+    <p>Changes to users, classes and rosters show up here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block admin_scripts %}
+<script src="{{ url_for('static', filename='js/admin_audit.js') }}" defer></script>
+{% endblock %}

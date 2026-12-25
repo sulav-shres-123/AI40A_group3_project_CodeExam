@@ -1,0 +1,40 @@
+{# The audit log as a table, in plain words. Used by the dashboard (latest few) and the Audit log page (all recent).
+   Each row carries data-search so the Audit log page can filter as the admin types. #}
+{% set action_labels = {
+  "class.created": "Created a class", "class.deleted": "Deleted a class",
+  "class.student_added": "Added a student to a class", "class.student_moved": "Moved a student",
+  "class.student_removed": "Removed a student from a class",
+  "exam.classes_set": "Assigned classes to an exam", "exam.published": "Published an exam",
+  "exam.unpublished": "Unpublished an exam", "grade_override": "Overrode a score",
+  "homework_assigned": "Assigned homework", "homework_updated": "Edited homework",
+  "practice_question_approved": "Approved a practice question",
+  "practice_question_edited": "Edited a practice question",
+  "practice_question_rejected": "Rejected a practice question",
+  "practice_question_submitted": "Submitted a practice question",
+  "session.extension_granted": "Added exam time",
+  "user.activated": "Reactivated a user", "user.created": "Created a user",
+  "user.password_changed": "Changed their password", "user.password_reset": "Reset a password",
+  "user.profile_photo_removed": "Removed a profile photo",
+  "user.profile_photo_updated": "Updated a profile photo",
+  "user.role_changed": "Changed a role", "user.updated": "Edited a user",
+  "user.deactivated": "Deactivated a user", "roster.uploaded": "Uploaded a roster"
+} %}
+{% macro audit_table(rows, table_id="") %}
+<div class="table-wrap">
+  <table class="stack-table"{% if table_id %} id="{{ table_id }}"{% endif %}>
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      {% set label = action_labels.get(row.action, row.action|replace("_", " ")|replace(".", ": ")|capitalize) %}
+      {% set target = row.target|replace("_", " ")|replace(" #", " ")|capitalize %}
+      <tr data-search="{{ (row.actor ~ ' ' ~ label ~ ' ' ~ target)|lower }}">
+        <td class="first when">{{ row.when|local_time }}</td>
+        <td data-label="Who">{{ row.actor }}</td>
+        <td data-label="Action"><span title="{{ row.action }}">{{ label }}</span></td>
+        <td data-label="Target">{{ target }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

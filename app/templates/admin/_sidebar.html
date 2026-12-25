@@ -7,5 +7,5 @@
   <li><a class="nav-link" href="{{ url_for('admin.classes') }}"{% if active_page == 'classes' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="nav-label">Classes</span>{% if n.classes is defined %}<span class="count">{{ n.classes }}</span>{% endif %}</a></li>
   <li><a class="nav-link" href="{{ url_for('admin.roster') }}"{% if active_page == 'roster' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Roster Upload</span></a></li>
   <li><a class="nav-link" href="{{ url_for('teacher.exam_monitor', exam_id=n.monitor_exam_id) if n.monitor_exam_id else url_for('admin.dashboard') }}"{% if active_page == 'monitor' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span class="nav-label">Live Monitor</span></a></li>
-  <li><a class="nav-link" href="{{ url_for('admin.dashboard') }}#audit"><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg><span class="nav-label">Audit Log</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('admin.audit') }}"{% if active_page == 'audit' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg><span class="nav-label">Audit Log</span></a></li>
 </ul>

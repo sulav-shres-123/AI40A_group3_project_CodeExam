@@ -2,58 +2,65 @@
 {% block title %}Classes · CodeExam{% endblock %}
 {# Every value is auto-escaped by Jinja. Never add |safe to user text here. #}
 {% block admin_content %}
-<h1>Classes</h1>
-<p class="sub muted">Create classes with a teacher, then add, move or remove students.</p>
-<p class="err hidden" id="clsErr" role="alert"></p>
-<p class="hint hidden" id="clsMsg" aria-live="polite"></p>
-
-<section class="card c-blue">
-  <h2>Create a class</h2>
-  <form id="newClass" class="actions new-class" novalidate>
-    <label for="ncName" class="muted">Name</label>
-    <input id="ncName" name="name" maxlength="120" placeholder="e.g. CS200" autocomplete="off">
-    <label for="ncSection" class="muted">Section</label>
-    <input id="ncSection" name="section" maxlength="40" placeholder="e.g. A" autocomplete="off">
-    <label for="ncTeacher" class="muted">Teacher</label>
-    <select id="ncTeacher" name="teacher_id"></select>
-    <button class="btn primary" id="ncSave" type="submit">Create class</button>
-  </form>
-</section>
-
-<section class="card c-green">
-  <h2 id="classesTitle">All classes ({{ classes|length }})</h2>
-  <div class="tw"><table>
-    <thead><tr><th>Name</th><th>Section</th><th>Teacher</th><th>Students</th><th>Actions</th></tr></thead>
-    <tbody id="classRows">
-      {# First paint from the server; admin_classes.js redraws it with the action buttons. #}
-      {% for school_class in classes %}
-      <tr>
-        <td>{{ school_class.name }}</td>
-        <td>{{ school_class.section }}</td>
-        <td>{{ school_class.teacher_name }}</td>
-        <td>{{ school_class.student_count }}</td>
-        <td></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="5" class="muted">No classes yet.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
-  <p class="hint">A class with exams assigned cannot be deleted.</p>
-</section>
-
-<section class="card" id="classDetail" hidden>
-  <h2 id="detailTitle">Students</h2>
-  <div class="actions">
-    <label for="addStudent" class="muted">Add student</label>
-    <select id="addStudent"></select>
-    <button class="btn" id="addStudentBtn" type="button">Add to class</button>
+<div class="page-head">
+  <div>
+    <h1>Classes</h1>
+    <p class="lede">Create classes with a teacher, then add, move or remove students.</p>
   </div>
-  <p class="err hidden" id="detailErr" role="alert"></p>
-  <div class="tw"><table>
-    <thead><tr><th>Name</th><th>Email</th><th>Move to</th><th>Actions</th></tr></thead>
-    <tbody id="studentRows"></tbody>
-  </table></div>
+</div>
+<div class="alert alert-err" id="clsErr" role="alert" hidden></div>
+<div class="alert alert-ok" id="clsMsg" aria-live="polite" hidden></div>
+
+<div class="grid-2 classes-grid">
+  <section class="panel panel-flush" aria-labelledby="classesTitle">
+    <div class="panel-head"><h2 id="classesTitle">All classes</h2><span class="tag" id="classesCount">{{ classes|length }}</span></div>
+    <div class="table-wrap">
+      <table class="stack-table">
+        <thead><tr><th>Class</th><th>Teacher</th><th class="num">Students</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="classRows">
+          {# First paint from the server; admin_classes.js redraws it with the actions. #}
+          {% for school_class in classes %}
+          <tr>
+            <td class="first"><span class="title">{{ school_class.name }} ({{ school_class.section }})</span></td>
+            <td data-label="Teacher">{{ school_class.teacher_name }}</td>
+            <td class="num" data-label="Students">{{ school_class.student_count }}</td>
+            <td class="cell-actions"></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="muted">No classes yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small class-note">A class with exams assigned cannot be deleted.</p>
+  </section>
+
+  <form class="panel stack" id="newClass" novalidate aria-labelledby="ncH">
+    <h2 id="ncH">Create a class</h2>
+    <div class="field"><label for="ncName">Name</label><input id="ncName" name="name" maxlength="120" placeholder="e.g. CS200" autocomplete="off"></div>
+    <div class="field"><label for="ncSection">Section</label><input id="ncSection" name="section" maxlength="40" placeholder="e.g. A" autocomplete="off"></div>
+    <div class="field"><label for="ncTeacher">Teacher</label><select id="ncTeacher" name="teacher_id"></select></div>
+    <div><button class="btn btn-primary" id="ncSave" type="submit">Create class</button></div>
+  </form>
+</div>
+
+<section class="panel panel-flush class-detail" id="classDetail" aria-labelledby="detailTitle" hidden>
+  <div class="panel-head">
+    <h2 id="detailTitle">Students</h2>
+    <span class="spacer"></span>
+    <div class="row class-add">
+      <label for="addStudent" class="sr-only">Student to add</label>
+      <select id="addStudent"></select>
+      <button class="btn" id="addStudentBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add to class</button>
+    </div>
+  </div>
+  <div class="users-alert" id="detailErr" role="alert" hidden></div>
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Name</th><th>Email</th><th>Move to</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody id="studentRows"></tbody>
+    </table>
+  </div>
 </section>
 {% endblock %}
 {% block admin_scripts %}<script src="{{ url_for('static', filename='js/admin_classes.js') }}"></script>{% endblock %}

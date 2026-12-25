@@ -33,14 +33,13 @@ async function api(path, options = {}) {
 
 function showError(message) {
   const err = $("err");
-  if (!message) { err.textContent = ""; err.classList.add("hidden"); return; }
-  err.textContent = message;
-  err.classList.remove("hidden");
+  err.textContent = message || "";
+  err.hidden = !message;
 }
 
 function classLabel(id) {
   const cls = classes.find((c) => c.id === id);
-  return cls ? `${cls.name} · ${cls.section}` : `#${id}`;
+  return cls ? `${cls.name} (${cls.section})` : `Class ${id}`;
 }
 
 function currentClass() {
@@ -50,11 +49,20 @@ function currentClass() {
 /* ---------- rendering ---------- */
 
 function renderStudents(detail) {
-  $("clsName").textContent = `${detail.name} · ${detail.section}`;
-  $("listTitle").textContent = `Students in this class (${detail.students.length})`;
+  $("clsName").textContent = `${detail.name} (${detail.section})`;
+  $("listCount").textContent = detail.students.length;
   $("list").innerHTML = detail.students.length
-    ? detail.students.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td></tr>`).join("")
+    ? detail.students.map((s) => `<tr><td class="first"><span class="title">${esc(s.name)}</span></td><td data-label="Email">${esc(s.email)}</td></tr>`).join("")
     : '<tr><td colspan="2" class="muted">No students yet.</td></tr>';
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function formatWhen(date) {
+  if (isNaN(date)) return "Unknown";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${DAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, `
+    + `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function renderAudit(rows) {
@@ -62,34 +70,36 @@ function renderAudit(rows) {
   $("audit").innerHTML = uploads.length
     ? uploads.map((row) => {
         const details = row.details || {};
-        const when = row.created_at ? new Date(`${row.created_at}Z`).toLocaleString() : "—";
-        const admin = usersById.get(row.actor_id) || `#${row.actor_id}`;
-        return `<tr><td>${esc(when)}</td><td>${esc(admin)}</td><td>${esc(classLabel(row.target_id))}</td>
-          <td>${Number(details.added) || 0} added, ${Number(details.linked) || 0} linked, ${Number(details.skipped) || 0} skipped</td></tr>`;
+        const when = row.created_at ? formatWhen(new Date(`${row.created_at}Z`)) : "Unknown";
+        const admin = usersById.get(row.actor_id) || `User ${row.actor_id}`;
+        return `<tr><td class="first when">${esc(when)}</td><td data-label="Admin">${esc(admin)}</td><td data-label="Class">${esc(classLabel(row.target_id))}</td>
+          <td data-label="Result">${Number(details.added) || 0} added, ${Number(details.linked) || 0} linked, ${Number(details.skipped) || 0} skipped</td></tr>`;
       }).join("")
     : '<tr><td colspan="4" class="muted">No uploads yet.</td></tr>';
 }
 
 function renderSummary(result) {
+  const cls = currentClass();
+  $("sumTitle").textContent = cls ? `${classLabel(cls.id)} roster` : "Upload summary";
   $("nAdd").textContent = `${result.added} added`;
   $("nLink").textContent = `${result.linked} linked`;
   $("nSkip").textContent = `${result.skipped} skipped`;
 
   $("skipBody").innerHTML = result.errors.map((e) =>
-    `<tr><td>${e.row}</td><td>${esc(e.email || "(empty)")}</td><td>${esc(e.reason)}</td></tr>`).join("");
-  $("skipWrap").classList.toggle("hidden", !result.errors.length);
+    `<tr><td class="num first">${Number(e.row)}</td><td data-label="Email">${esc(e.email || "(empty)")}</td><td data-label="Why">${esc(e.reason)}</td></tr>`).join("");
+  $("skipWrap").hidden = !result.errors.length;
 
   // Each new student is emailed their sign-in details; the password is still shown once here
   // so the admin can pass it on by hand if that email did not go out.
   $("pwBody").innerHTML = result.new_accounts.map((account) => {
     const mailed = account.email_sent
-      ? '<span class="pill p-ok">Emailed</span>'
-      : '<span class="pill p-bad">Not sent: give them this password</span>';
-    return `<tr><td>${esc(account.email)}</td><td class="pw">${esc(account.temporary_password)}</td><td>${mailed}</td></tr>`;
+      ? '<span class="tag tag-ok">Emailed</span>'
+      : '<span class="tag tag-warn">Not sent: give them this password</span>';
+    return `<tr><td class="first">${esc(account.email)}</td><td data-label="Password" class="temp-pw">${esc(account.temporary_password)}</td><td data-label="Email">${mailed}</td></tr>`;
   }).join("");
-  $("pwWrap").classList.toggle("hidden", !result.new_accounts.length);
+  $("pwWrap").hidden = !result.new_accounts.length;
 
-  $("sum").classList.remove("hidden");
+  $("sum").hidden = false;
 }
 
 /* ---------- loading ---------- */
@@ -113,7 +123,7 @@ async function loadStudents() {
 }
 
 async function refresh() {
-  $("sum").classList.add("hidden");
+  $("sum").hidden = true;
   showError("");
   await Promise.all([loadStudents(), loadAudit()]);
 }
@@ -134,7 +144,7 @@ async function uploadRoster(file) {
     renderSummary(result);
     await Promise.all([loadStudents(), loadAudit()]);
   } catch (err) {
-    $("sum").classList.add("hidden");
+    $("sum").hidden = true;
     showError(err.message);
   } finally {
     $("up").disabled = false;
@@ -145,15 +155,13 @@ async function uploadRoster(file) {
 /* ---------- page wiring ---------- */
 
 $("cls").addEventListener("change", refresh);
-$("up").addEventListener("click", () => {
+$("rosterForm").addEventListener("submit", (event) => {
+  event.preventDefault();
   const cls = currentClass();
   if (!cls) { showError("Choose a class before uploading."); return; }
-  $("file").value = "";
-  $("file").click();
-});
-$("file").addEventListener("change", () => {
   const file = $("file").files[0];
-  if (file) uploadRoster(file);
+  if (!file) { showError("Choose a CSV file to upload."); $("file").focus(); return; }
+  uploadRoster(file);
 });
 
 $("dl").addEventListener("click", () => {
@@ -168,7 +176,7 @@ $("dl").addEventListener("click", () => {
 
 function showCreateError(message) {
   $("ncErr").textContent = message || "";
-  $("ncErr").classList.toggle("hidden", !message);
+  $("ncErr").hidden = !message;
 }
 
 function renderTeachers(users) {
@@ -179,8 +187,7 @@ function renderTeachers(users) {
   $("ncSave").disabled = !teachers.length;
 }
 
-$("newClass").addEventListener("submit", async (event) => {
-  event.preventDefault();
+$("ncSave").addEventListener("click", async () => {
   const name = $("ncName").value.trim();
   const section = $("ncSection").value.trim();
   const teacherId = Number($("ncTeacher").value);
@@ -212,8 +219,9 @@ async function loadClasses(selectId) {
   $("cls").innerHTML = classes.map((cls) => `<option value="${cls.id}">${esc(classLabel(cls.id))}</option>`).join("");
   if (!classes.length) {
     $("up").disabled = true;
-    $("list").innerHTML = '<tr><td colspan="2" class="muted">No classes yet. Create one above.</td></tr>';
-    showError("No classes yet. Create a class above before uploading a roster.");
+    $("list").innerHTML = '<tr><td colspan="2" class="muted">No classes yet.</td></tr>';
+    document.querySelector(".roster-new-class").open = true;
+    showError("No classes yet. Create a class first, under \u201cNeed a new class first?\u201d.");
     return;
   }
   if (selectId) $("cls").value = String(selectId);

@@ -25,7 +25,7 @@ def _initials(name):
 DASHBOARDS = {
     "teacher": "teacher.dashboard",
     "student": "student.dashboard",
-    "admin": "admin.users",          # the admin's first job is adding teachers and students
+    "admin": "admin.dashboard",
 }
 
 

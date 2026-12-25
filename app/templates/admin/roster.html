@@ -2,58 +2,60 @@
 {% block title %}Class roster · CodeExam{% endblock %}
 {# Server-side values are auto-escaped by Jinja; the page script escapes every value it inserts. #}
 {% block admin_content %}
-<h1>Upload class roster</h1>
-<p class="sub muted">Upload a <b>.csv</b> with <b>name</b> and <b> email </b> columns to add students to <b id="clsName">—</b>.</p>
+<div class="page-head">
+  <div>
+    <h1>Upload class roster</h1>
+    <p class="lede">Upload a CSV with one student per row (name, email). New students get an account with a temporary password; existing students are added to the class.</p>
+  </div>
+</div>
 
-<section class="card">
-  <h2>Create a class</h2>
-  <form id="newClass" class="actions new-class" novalidate>
-    <label for="ncName" class="muted">Name</label>
-    <input id="ncName" name="name" maxlength="120" placeholder="e.g. CS200" autocomplete="off">
-    <label for="ncSection" class="muted">Section</label>
-    <input id="ncSection" name="section" maxlength="40" placeholder="e.g. A" autocomplete="off">
-    <label for="ncTeacher" class="muted">Teacher</label>
-    <select id="ncTeacher" name="teacher_id"></select>
-    <button class="btn primary" id="ncSave" type="submit">Create class</button>
+<div class="stack roster-page">
+  <form class="panel stack" id="rosterForm" novalidate aria-labelledby="rfH">
+    <h2 id="rfH">Roster file</h2>
+    <div class="form-grid">
+      <div class="field"><label for="cls">Class</label><select id="cls"></select></div>
+      <div class="field"><label for="file">CSV file</label><input type="file" id="file" accept=".csv,text/csv"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" id="up" type="submit" disabled><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload roster</button>
+      <button class="btn" id="dl" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download sample CSV</button>
+    </div>
+    <details class="roster-new-class">
+      <summary>Need a new class first? Create it here</summary>
+      <div class="stack-s roster-new-body">
+        <div class="alert alert-err" id="ncErr" role="alert" hidden></div>
+        <div class="form-grid" id="newClass" role="group" aria-label="Create a class">
+          <div class="field"><label for="ncName">Name</label><input id="ncName" name="name" maxlength="120" placeholder="e.g. CS200" autocomplete="off"></div>
+          <div class="field"><label for="ncSection">Section</label><input id="ncSection" name="section" maxlength="40" placeholder="e.g. A" autocomplete="off"></div>
+          <div class="field full"><label for="ncTeacher">Teacher</label><select id="ncTeacher" name="teacher_id"></select></div>
+        </div>
+        <div><button class="btn" id="ncSave" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Create class</button></div>
+      </div>
+    </details>
   </form>
-  <p class="err hidden" id="ncErr" role="alert"></p>
-</section>
 
-<section class="card c-blue">
-  <h2>Roster file</h2>
-  <div class="actions">
-    <label for="cls" class="muted">Class</label>
-    <select id="cls" aria-label="Class"></select>
-    <button class="btn primary" id="up" type="button" disabled>Upload roster (CSV)</button>
-    <button class="btn" id="dl" type="button">Download sample CSV</button>
-    <input type="file" id="file" accept=".csv,text/csv" class="hidden">
-  </div>
-  <p class="err hidden" id="err" role="alert"></p>
+  <div class="alert alert-err" id="err" role="alert" hidden></div>
 
-  <div id="sum" class="hidden">
-    <div class="sumrow"><strong>Upload summary:</strong>
-      <span class="pill p-ok" id="nAdd"></span>
-      <span class="pill p-info" id="nLink"></span>
-      <span class="pill p-bad" id="nSkip"></span>
+  <section class="panel stack" id="sum" aria-live="polite" hidden>
+    <div class="row"><h2 id="sumTitle">Upload summary</h2><span class="tag tag-ok" id="nAdd"></span><span class="tag tag-info" id="nLink"></span><span class="tag tag-warn" id="nSkip"></span></div>
+    <div class="table-wrap" id="skipWrap" hidden>
+      <table class="stack-table"><thead><tr><th class="num">Row</th><th>Email</th><th>Why it was skipped</th></tr></thead><tbody id="skipBody"></tbody></table>
     </div>
-    <div class="tw hidden" id="skipWrap">
-      <table><thead><tr><th>Row</th><th>Email</th><th>Why it was skipped</th></tr></thead><tbody id="skipBody"></tbody></table>
+    <div class="stack-s" id="pwWrap" hidden>
+      <p class="small">New accounts were created with temporary passwords, shown once below. Each student is emailed their sign-in details; students already in CodeExam get a notice that they were added to this class.</p>
+      <div class="table-wrap"><table class="stack-table"><thead><tr><th>Email</th><th>Temporary password</th><th>Sign-in email</th></tr></thead><tbody id="pwBody"></tbody></table></div>
     </div>
-    <div class="tw hidden" id="pwWrap">
-      <p class="hint">New accounts were created with temporary passwords (shown once). Each student is emailed their sign-in details; students already in CodeExam get a notice that they were added to this class.</p>
-      <table><thead><tr><th>Email</th><th>Temporary password</th><th>Sign-in email</th></tr></thead><tbody id="pwBody"></tbody></table>
-    </div>
-  </div>
-</section>
+  </section>
 
-<section class="card c-green">
-  <h2 id="listTitle">Students in this class (0)</h2>
-  <div class="tw"><table><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody id="list"></tbody></table></div>
-</section>
+  <section class="panel panel-flush" aria-labelledby="listTitle">
+    <div class="panel-head"><h2 id="listTitle">Students in <span id="clsName">this class</span></h2><span class="tag" id="listCount">0</span></div>
+    <div class="table-wrap"><table class="stack-table"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody id="list"></tbody></table></div>
+  </section>
 
-<section class="card">
-  <h2>Audit log</h2>
-  <div class="tw"><table><thead><tr><th>When</th><th>Admin</th><th>Class</th><th>Result</th></tr></thead><tbody id="audit"></tbody></table></div>
-</section>
+  <section class="panel panel-flush" aria-labelledby="uploadsTitle">
+    <div class="panel-head"><h2 id="uploadsTitle">Recent uploads</h2><p>From the audit log.</p></div>
+    <div class="table-wrap"><table class="stack-table"><thead><tr><th>When</th><th>Admin</th><th>Class</th><th>Result</th></tr></thead><tbody id="audit"></tbody></table></div>
+  </section>
+</div>
 {% endblock %}
 {% block admin_scripts %}<script src="{{ url_for('static', filename='js/admin_roster.js') }}"></script>{% endblock %}
