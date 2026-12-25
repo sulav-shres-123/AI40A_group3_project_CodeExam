@@ -107,13 +107,16 @@ def test_review_escapes_code_and_outputs_and_handles_deleted_test(app, client, l
     assert sandbox.RUNTIME_ERROR in page
 
 
-def test_grading_page_links_each_submission_to_review(app, client, login, user_id):
+def test_grading_leads_from_the_exam_to_each_answers_review(app, client, login, user_id):
     teacher = user_id(TEACHER)
     world = seed_exam(app, teacher, create_students(app, 1))
     submission = world["submissions"][(0, 0)]
 
     login(TEACHER)
     page = client.get("/teacher/grading").get_data(as_text=True)
+    attempt_url = f"/teacher/grading/sessions/{submission.session_id}"
+    assert f'href="{attempt_url}"' in page
 
-    assert "Review &amp; override" in page
-    assert f'href="{review_url(submission.id)}"' in page
+    attempt = client.get(attempt_url).get_data(as_text=True)
+    assert "Review &amp; override" in attempt
+    assert f'href="{review_url(submission.id)}"' in attempt

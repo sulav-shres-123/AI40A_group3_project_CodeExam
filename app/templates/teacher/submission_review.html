@@ -3,9 +3,7 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">
 {% endblock %}
-{% macro result_tag(status) -%}
-<span class="tag {{ 'tag-ok' if status == 'Accepted' else ('tag-warn' if status == 'Internal Error' else 'tag-err') }}">{{ status }}</span>
-{%- endmacro %}
+{% from "teacher/_review_parts.html" import code_lines, test_results %}
 {% block content %}
 {% set points = question.points|float %}
 <div class="review-page" id="reviewRoot" data-submission-id="{{ submission.id }}">
@@ -39,47 +37,12 @@
     <div class="stack">
       <section class="panel stack-s" aria-labelledby="codeH">
         <h2 id="codeH">Submitted code</h2>
-        <ol class="code-lines" aria-label="Submitted code with line numbers">
-          {% for line in submission.code.splitlines() %}
-          <li><code>{{ line }}</code></li>
-          {% endfor %}
-        </ol>
+        {{ code_lines(submission.code) }}
       </section>
 
       <section class="panel panel-flush" aria-labelledby="testsH">
         <div class="panel-head"><h2 id="testsH">Test results</h2></div>
-        {% if results %}
-        <ul class="test-results">
-          {% for result in results %}
-          <li class="test-item">
-            <details>
-              <summary>
-                <span class="test-name">Test {{ result.position }}</span>
-                <span class="test-kind">{{ "Hidden" if result.is_hidden else "Sample" }}</span>
-                {{ result_tag(result.status) }}
-                <span class="test-num">{{ result.time_ms if result.time_ms is not none else "—" }}{% if result.time_ms is not none %} ms{% endif %}</span>
-                <span class="test-num">{% if result.memory_kb is not none %}{{ '%.1f'|format(result.memory_kb / 1024) }} MB{% else %}—{% endif %}</span>
-                <svg class="icon test-chev" aria-hidden="true"><use href="#i-chev-d"/></svg>
-              </summary>
-              <div class="test-body">
-                {% if result.test_missing %}
-                <div class="alert alert-warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>The test case for this result is no longer available.</div></div>
-                {% endif %}
-                <dl class="test-fields">
-                  <div><dt>Input</dt><dd><pre class="io-block">{{ result.stdin if result.stdin is not none else "Unavailable" }}</pre></dd></div>
-                  <div><dt>Expected output</dt><dd><pre class="io-block">{{ result.expected_stdout if result.expected_stdout is not none else "Unavailable" }}</pre></dd></div>
-                  <div><dt>Actual output</dt><dd><pre class="io-block">{{ result.stdout if result.stdout is not none else "No output" }}</pre></dd></div>
-                  <div><dt>Console / error output</dt><dd><pre class="io-block is-error">{{ result.stderr if result.stderr is not none else "No error output" }}</pre></dd></div>
-                </dl>
-                <p class="test-meta muted small"><span>Time: {{ result.time_ms if result.time_ms is not none else "—" }}{% if result.time_ms is not none %} ms{% endif %}</span><span>Memory: {{ result.memory_kb if result.memory_kb is not none else "—" }}{% if result.memory_kb is not none %} KB{% endif %}</span></p>
-              </div>
-            </details>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p class="muted review-none">No per-test results have been stored for this submission yet.</p>
-        {% endif %}
+        {{ test_results(results) }}
       </section>
     </div>
 

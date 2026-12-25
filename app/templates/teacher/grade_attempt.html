@@ -1,0 +1,89 @@
+{% extends "teacher/_layout.html" %}
+{% from "teacher/_review_parts.html" import code_lines, test_results %}
+{% block title %}{{ student.name }} · {{ exam.title }} · Grading · CodeExam{% endblock %}
+{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">{% endblock %}
+{% block teacher_content %}
+<div class="attempt-page" id="attemptRoot" data-session-id="{{ session.id }}">
+  <a class="crumb" href="{{ url_for('teacher.grading', exam_id=exam.id) }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>{{ exam.title }}</a>
+  <div class="page-head">
+    <div>
+      <h1>{{ student.name }}</h1>
+      <p class="lede">{{ student.email }}. Student {{ position }} of {{ count }}.</p>
+    </div>
+    <nav class="actions attempt-steps" aria-label="Other students">
+      {% if previous %}<a class="btn" href="{{ url_for('teacher.grade_attempt', session_id=previous.session_id) }}" rel="prev">Previous<span class="sr-only">: {{ previous.name }}</span></a>{% endif %}
+      {% if next %}<a class="btn btn-primary" href="{{ url_for('teacher.grade_attempt', session_id=next.session_id) }}" rel="next">Next student<span class="sr-only">: {{ next.name }}</span></a>{% endif %}
+    </nav>
+  </div>
+
+  <div class="panel attempt-summary" aria-label="Attempt summary">
+    <dl class="facts big">
+      <div><dt>Total</dt><dd>{% set waiting = items|selectattr("submission")|selectattr("score_text", "equalto", "—")|list|length %}{% set answered = items|selectattr("submission")|list|length %}{% if session.status == "active" %}<small>Still taking the exam</small>{% elif answered and waiting == answered %}<small>Waiting for grading</small>{% else %}{{ '%g'|format(total) }}<small>/ {{ '%g'|format(total_points) }}{% if waiting %}, {{ waiting }} still grading{% endif %}</small>{% endif %}</dd></div>
+    </dl>
+    <ol class="attempt-jump" aria-label="Questions">
+      {% for item in items %}
+      <li><a href="#q{{ item.question.position }}"><span class="q">Q{{ item.question.position }}</span><span class="s">{% if not item.submission %}No answer{% elif item.score_text == "—" %}Waiting{% else %}{{ item.score_text }}{% endif %}</span></a></li>
+      {% endfor %}
+    </ol>
+  </div>
+
+  {% for item in items %}
+  {% set q = item.question %}
+  {% set points = q.points|float %}
+  <section class="panel attempt-q" id="q{{ q.position }}" aria-labelledby="qH{{ q.position }}">
+    <div class="attempt-q-head">
+      <h2 id="qH{{ q.position }}">Q{{ q.position }} {{ q.title }}</h2>
+      <span class="spacer"></span>
+      {% if item.submission %}
+      <span class="attempt-score">{% if item.score_text == "—" %}<span class="muted">{{ "Grader retrying" if item.submission.status == "error" else "Waiting for grading" }}</span>{% else %}{{ item.score_text }}{% endif %}</span>
+      {% if item.overridden %}<span class="tag">Overridden{% if item.auto_score is not none %}, auto {{ '%g'|format(item.auto_score) }}{% endif %}</span>{% endif %}
+      {% endif %}
+    </div>
+    {% if item.submission %}
+    {% set sub = item.submission %}
+    {% if item.results %}
+    <span class="strip review-strip" role="img" aria-label="{{ item.results|selectattr('status', 'equalto', 'Accepted')|list|length }} of {{ item.results|length }} tests passed">{% for result in item.results %}<i class="{{ 'p' if result.status == 'Accepted' else ('g' if result.status == 'Internal Error' else 'f') }}"></i>{% endfor %}</span>
+    {% endif %}
+    <div class="attempt-grid">
+      <div class="stack-s">
+        <h3>Code</h3>
+        {{ code_lines(sub.code) }}
+        <h3>Tests</h3>
+        <div class="attempt-tests">{{ test_results(item.results) }}</div>
+      </div>
+      <form class="stack override-form" method="post" aria-labelledby="ovH{{ q.position }}"
+            action="{{ url_for('teacher.override_submission_score', submission_id=sub.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="return_to" value="attempt">
+        <h3 id="ovH{{ q.position }}">Override the score</h3>
+        <p class="muted small">The automatic score stays on record next to yours.</p>
+        {% if item.error %}
+        <div class="alert alert-err" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ item.error }}</div></div>
+        {% endif %}
+        <div class="field">
+          <label for="manualScore{{ q.position }}">Score (out of {{ '%g'|format(points) }})</label>
+          <input id="manualScore{{ q.position }}" name="manual_score" type="number" step="0.01" min="0"
+                 max="{{ '%.2f'|format(points) }}" value="{{ item.manual_value }}" required>
+        </div>
+        <div class="field">
+          <label for="overrideComment{{ q.position }}">Comment</label>
+          <textarea id="overrideComment{{ q.position }}" name="comment" rows="3" maxlength="{{ max_comment }}">{{ item.comment_value }}</textarea>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary btn-sm" type="submit">Save override</button>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('teacher.submission_review', submission_id=sub.id) }}" aria-label="Review &amp; override: {{ student.name }}, {{ q.title }}">Full review</a>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <p class="muted">{% if session.status == "active" %}Not submitted yet: the student is still taking the exam.{% else %}No answer was submitted for this question.{% endif %}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <nav class="attempt-foot" aria-label="Other students">
+    {% if next %}<a class="btn btn-primary" href="{{ url_for('teacher.grade_attempt', session_id=next.session_id) }}" rel="next">Next student: {{ next.name }}</a>
+    {% else %}<a class="btn" href="{{ url_for('teacher.grading', exam_id=exam.id) }}">Back to all students</a>{% endif %}
+  </nav>
+</div>
+{% endblock %}

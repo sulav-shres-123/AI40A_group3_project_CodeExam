@@ -41,7 +41,7 @@ def create_students(app, count, start=1):
 
 def seed_exam(app, teacher_id, student_ids, *, title="Data Structures Midterm",
               question_count=3, auto_score=Decimal("5.00"), overrides=None,
-              with_test_result=False):
+              with_test_result=False, section="A"):
     """Published exam assigned to all `student_ids`, every question graded at auto_score.
 
     overrides: {(student_index, question_index): manual_score}
@@ -55,7 +55,7 @@ def seed_exam(app, teacher_id, student_ids, *, title="Data Structures Midterm",
                             "Solve it.", "print(1)", points=10)
             for number in range(1, question_count + 1)
         ]
-        school_class = SchoolClass.create("CS200", "A", teacher_id)
+        school_class = SchoolClass.create("CS200", section, teacher_id)
         for student_id in student_ids:
             school_class.add_student(student_id)
         exam.set_classes([school_class.id])
@@ -369,14 +369,23 @@ def test_score_lists_show_the_override_and_not_the_automatic_score(app, client, 
                       overrides={(0, 0): Decimal("9.00")})
     assert world["submissions"]
 
-    for person, url, label in ((TEACHER, "/teacher/grading", "Overridden"),
-                               (STUDENT, "/student/submissions", "set by your teacher")):
-        login(person)
-        page = client.get(url).get_data(as_text=True)
-        assert "9 / 10" in page                 # Question 1: overridden
-        assert page.count("5 / 10") == 1        # Question 2: still the automatic score
-        assert page.count(label) == 1
-        assert "Rechecked by teacher" not in page
+    login(STUDENT)
+    page = client.get("/student/submissions").get_data(as_text=True)
+    assert "9 / 10" in page                 # Question 1: overridden
+    assert page.count("5 / 10") == 1        # Question 2: still the automatic score
+    assert page.count("set by your teacher") == 1
+    assert "Rechecked by teacher" not in page
+
+    # the teacher's grading list totals the override; the student's attempt shows both scores
+    login(TEACHER)
+    listing = client.get("/teacher/grading").get_data(as_text=True)
+    assert "14 / 20" in listing
+    assert "1 overridden" in listing
+    session_id = world["submissions"][(0, 0)].session_id
+    attempt = client.get(f"/teacher/grading/sessions/{session_id}").get_data(as_text=True)
+    assert "9 / 10" in attempt
+    assert "5 / 10" in attempt
+    assert attempt.count("Overridden, auto 5") == 1
 
 
 def test_score_text_never_turns_an_ungraded_answer_into_zero():

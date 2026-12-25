@@ -92,3 +92,30 @@
   .test-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .test-chev { transition: none; } }
+
+/* ---------- grading by exam: pick the exam, then the students who took it ---------- */
+.grade-pick { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.grade-pick label { font-size: var(--fs-14); color: var(--text-2); }
+.grade-pick select { min-width: 240px; }
+.grade-head { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+
+/* ---------- one student's attempt, question after question ---------- */
+.attempt-steps { display: flex; gap: var(--s2); }
+.attempt-summary { display: flex; align-items: center; gap: var(--s6); flex-wrap: wrap; margin-bottom: var(--s6); }
+.attempt-jump { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.attempt-jump a { display: grid; gap: 2px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); color: var(--text); text-decoration: none; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.attempt-jump a:hover { border-color: var(--accent); background: var(--accent-soft); }
+.attempt-jump .q { font-size: var(--fs-12); color: var(--text-3); }
+.attempt-jump .s { font-weight: 600; font-variant-numeric: tabular-nums; }
+.attempt-q { margin-bottom: var(--s6); scroll-margin-top: var(--s6); }
+.attempt-q-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s3); }
+.attempt-q-head h2 { font-size: var(--fs-19); }
+.attempt-score { font: 600 var(--fs-19)/1 var(--font); font-variant-numeric: tabular-nums; }
+.attempt-q .review-strip { margin: 0 0 var(--s4); }
+.attempt-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: var(--s6); align-items: start; }
+.attempt-grid h3 { font-size: var(--fs-14); color: var(--text-2); }
+.attempt-tests { border: 1px solid var(--line); border-radius: var(--r-control); overflow: hidden; }
+.attempt-tests .test-item:first-child { border-top: 0; }
+.attempt-tests .review-none { padding: var(--s4); }
+.attempt-foot { display: flex; justify-content: flex-end; margin-bottom: var(--s8); }
+@media (max-width: 900px) { .attempt-grid { grid-template-columns: minmax(0, 1fr); } }

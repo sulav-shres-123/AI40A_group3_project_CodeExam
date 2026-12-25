@@ -45,7 +45,7 @@ class AdminController(BaseController):
         return self._page("admin/dashboard.html", "dashboard", users=users, classes=classes,
                           stats=stats, recent_audit=recent_audit)
 
-    def audit(self):
+    def audit_log_page(self):
         """The audit log, read only (append-only from the UI; admins only)."""
         users = User.list_all()
         names = {user.id: user.name for user in users}

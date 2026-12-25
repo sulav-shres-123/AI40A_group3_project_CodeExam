@@ -322,7 +322,14 @@ class TeacherController(BaseController):
         if error is None and len(comment) > MAX_COMMENT:
             error = f"Comment must be {MAX_COMMENT} characters or fewer."
 
+        # the grading page's per-student view sends the teacher back there, to this question
+        back_to_attempt = self.form_value("return_to") == "attempt"
         if error is not None:
+            if back_to_attempt:
+                context = self._attempt_context(
+                    exam, session, errors={submission.id: (manual_raw, comment, error)})
+                return self.render("teacher/grade_attempt.html", active_page="grading",
+                                   **context), 400
             context = self._review_context(
                 submission, session, exam, manual_value=manual_raw,
                 comment_value=comment, error=error)
@@ -339,6 +346,9 @@ class TeacherController(BaseController):
                 "comment": comment or None,
             })
         self.flash_message("Score override saved.")
+        if back_to_attempt:
+            return self.redirect_to("teacher.grade_attempt", session_id=session.id,
+                                    _anchor=f"q{question.position}")
         return self.redirect_to("teacher.submission_review", submission_id=submission.id)
 
     # ------------------------------------------------------------------ helpers
@@ -471,41 +481,115 @@ class TeacherController(BaseController):
                            questions=questions)
 
     def grading(self):
-        """Final submissions for the teacher's exams (newest first)."""
-        rows = get_db().fetch_all(
-            """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
-                      s.tests_total, q.title AS question_title, q.points,
-                      e.title AS exam_title, u.name AS student_name, o.manual_score
-               FROM submissions s
-               JOIN exam_sessions es ON es.id = s.session_id
-               JOIN users u ON u.id = es.student_id
-               JOIN questions q ON q.id = s.question_id
-               JOIN exams e ON e.id = q.exam_id
-               LEFT JOIN grade_overrides o ON o.submission_id = s.id
-               WHERE e.teacher_id = %s AND s.is_final = 1
-               ORDER BY s.submitted_at DESC, s.id DESC""",
+        """Grading by exam (US-23/24): pick one of your exams, then check each student who
+        took it, one whole attempt at a time."""
+        exams = get_db().fetch_all(
+            """SELECT e.id, e.title, e.status, e.closes_at,
+                      COUNT(s.id) AS started,
+                      SUM(CASE WHEN s.status <> 'active' THEN 1 ELSE 0 END) AS finished
+               FROM exams e
+               JOIN exam_sessions s ON s.exam_id = e.id
+               WHERE e.teacher_id = %s
+               GROUP BY e.id, e.title, e.status, e.closes_at
+               ORDER BY finished > 0 DESC, e.closes_at DESC, e.id DESC""",
             (self.current_user.id,))
-        now = clock.now()
-        submissions = []
-        for row in rows:
-            submissions.append({
-                "id": row["id"],
-                "student": row["student_name"],
-                "exam": row["exam_title"],
-                "question": row["question_title"],
-                "submitted_at": row["submitted_at"],      # shown with |local_time
-                "status_label": status_label(row["status"], row["submitted_at"], now),
-                "score_text": score_text(row["status"], row["auto_score"],
-                                         row["manual_score"], row["points"]),
-                "overridden": row["manual_score"] is not None,
-                "status": row["status"],
-                "auto_score": (float(row["auto_score"])
-                               if row["auto_score"] is not None else None),
-                "tests_passed": int(row["tests_passed"] or 0),
-                "tests_total": int(row["tests_total"] or 0),
-            })
+        exam_options = [{"id": row["id"], "title": row["title"], "status": row["status"],
+                         "started": int(row["started"] or 0),
+                         "finished": int(row["finished"] or 0)} for row in exams]
+
+        exam = None
+        students = []
+        totals = {"points": 0, "waiting": 0, "overridden": 0}
+        wanted = request.args.get("exam_id", type=int)
+        if wanted is not None and wanted not in {item["id"] for item in exam_options}:
+            abort(404)
+        if exam_options:
+            exam = self._owned_exam(wanted if wanted is not None else exam_options[0]["id"])
+            matrix = build_results(exam)
+            totals["points"] = matrix["total_points"]
+            for row in matrix["rows"]:
+                if row["session_id"] is None:
+                    continue
+                cells = row["cells"]
+                waiting = sum(1 for cell in cells if cell["submission_id"] is not None
+                              and cell["score"] is None)
+                students.append({
+                    "session_id": row["session_id"],
+                    "name": row["name"],
+                    "email": row["email"],
+                    "in_progress": row["session_status"] == "active",
+                    "answered": sum(1 for cell in cells if cell["submission_id"] is not None),
+                    "questions": len(cells),
+                    "waiting": waiting,
+                    "overridden": sum(1 for cell in cells if cell["overridden"]),
+                    "total": row["total"],
+                })
+                totals["waiting"] += waiting
+                totals["overridden"] += students[-1]["overridden"]
         return self.render("teacher/grading.html", active_page="grading",
-                           submissions=submissions)
+                           exam_options=exam_options, exam=exam, students=students,
+                           totals=totals)
+
+    def grade_attempt(self, session_id):
+        """One student's whole exam: every question's answer, tests and override form in
+        order, with the previous and next student of the same exam one click away."""
+        session = ExamSession.find_by_id(session_id)
+        if session is None:
+            abort(404)
+        exam = self._owned_exam(session.exam_id)
+        return self.render("teacher/grade_attempt.html", active_page="grading",
+                           **self._attempt_context(exam, session))
+
+    def _attempt_context(self, exam, session, errors=None):
+        """errors maps a submission id to (manual_value, comment_value, message) after a
+        rejected override, so the form shows what the teacher typed."""
+        errors = errors or {}
+        matrix = build_results(exam)
+        taken = [row for row in matrix["rows"] if row["session_id"] is not None]
+        index = next((i for i, row in enumerate(taken) if row["session_id"] == session.id), None)
+        if index is None:
+            abort(404)
+        row = taken[index]
+        questions = {question.id: question for question in matrix["questions"]}
+        items = []
+        for cell in row["cells"]:
+            question = questions[cell["question_id"]]
+            submission = (Submission.find_by_id(cell["submission_id"])
+                          if cell["submission_id"] is not None else None)
+            override = cell["override"]
+            manual_value = (f"{float(override.manual_score):.2f}" if override is not None else "")
+            comment_value = (override.comment or "") if override is not None else ""
+            error = None
+            if submission is not None and submission.id in errors:
+                manual_value, comment_value, error = errors[submission.id]
+            items.append({
+                "question": question,
+                "submission": submission,
+                "override": override,
+                "results": _review_results(submission.id) if submission is not None else [],
+                "score_text": (score_text(submission.status, submission.auto_score,
+                                          override.manual_score if override is not None else None,
+                                          question.points)
+                               if submission is not None else "—"),
+                "auto_score": cell["auto_score"],
+                "overridden": cell["overridden"],
+                "manual_value": manual_value,
+                "comment_value": comment_value,
+                "error": error,
+            })
+        return {
+            "exam": exam,
+            "session": session,
+            "student": User.find_by_id(session.student_id),
+            "items": items,
+            "total": row["total"],
+            "total_points": matrix["total_points"],
+            "position": index + 1,
+            "count": len(taken),
+            "previous": taken[index - 1] if index > 0 else None,
+            "next": taken[index + 1] if index + 1 < len(taken) else None,
+            "max_comment": MAX_COMMENT,
+        }
 
     def classes(self):
         """The classes assigned to this teacher, or one class's discussion board (US-34)."""
