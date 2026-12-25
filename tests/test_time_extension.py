@@ -300,6 +300,7 @@ def test_teacher_lists_students_and_sessions_for_the_extension_panel(client, log
         "started_at": iso(START), "deadline_at": iso(DEADLINE),
         "time_multiplier": 1.0, "extra_minutes": 0,
         "seconds_left": int((DEADLINE - MID).total_seconds()), "can_extend": True,
+        "can_plan": False,
     }
     idle = rows[world["other_student"]]
     assert idle["session_id"] is None
@@ -307,6 +308,7 @@ def test_teacher_lists_students_and_sessions_for_the_extension_panel(client, log
     assert idle["started_at"] is None and idle["deadline_at"] is None
     assert idle["time_multiplier"] == 1.0 and idle["extra_minutes"] == 0
     assert idle["seconds_left"] == 0 and idle["can_extend"] is False
+    assert idle["can_plan"] is True      # extra time can be set before they start
 
 
 def test_extension_panel_shows_the_recalculated_deadline(client, login, world):
@@ -385,6 +387,61 @@ def test_extension_page_has_its_own_teacher_only_url(client, login):
     js = client.get("/static/js/teacher_dashboard.js").get_data(as_text=True)
     assert "/teacher/dashboard/extension?exam=" in js
     assert "initExtensionPage" in js
+
+
+# ---------- extra time set before the student starts ----------
+
+def plan_url(world, student):
+    return f"/api/exams/{world['exam']}/students/{student}/extra-time"
+
+
+def test_teacher_sets_extra_time_before_the_student_starts(
+        app, client, login, world, monkeypatch, audit_rows):
+    login(TEACHER)
+    response = client.post(plan_url(world, world["other_student"]),
+                           json={"time_multiplier": 1.5, "extra_minutes": 5})
+    assert response.status_code == 200
+    assert response.get_json()["time_multiplier"] == 1.5
+    assert audit_rows()[-1]["action"] == "exam.extra_time_planned"
+
+    # The panel shows it for the student who hasn't started.
+    rows = {row["student_id"]: row for row in
+            client.get(f"/api/exams/{world['exam']}/sessions").get_json()["students"]}
+    assert rows[world["other_student"]]["time_multiplier"] == 1.5
+    assert rows[world["other_student"]]["extra_minutes"] == 5
+
+    # When they press Start the deadline already includes it: 60 x 1.5 + 5 = 95 minutes.
+    from app.services.sessions import start_session
+    with app.app_context():
+        session, created = start_session(Exam.find_by_id(world["exam"]), world["other_student"])
+    assert created
+    assert session.deadline_at == MID + timedelta(minutes=95)
+    assert float(session.time_multiplier) == 1.5 and session.extra_minutes == 5
+
+
+def test_setting_extra_time_again_replaces_it(client, login, world):
+    login(TEACHER)
+    client.post(plan_url(world, world["other_student"]), json={"extra_minutes": 10})
+    response = client.post(plan_url(world, world["other_student"]), json={"extra_minutes": 15})
+    assert response.get_json()["extra_minutes"] == 15
+
+
+def test_extra_time_before_start_is_refused_once_started(client, login, world):
+    login(TEACHER)
+    response = client.post(plan_url(world, world["student"]), json={"extra_minutes": 10})
+    assert response.status_code == 409
+
+
+def test_extra_time_before_start_checks_values_and_owner(app, client, login, world, make_user):
+    login(TEACHER)
+    bad = client.post(plan_url(world, world["other_student"]), json={"time_multiplier": 0.5})
+    assert bad.status_code == 400
+    outsider = make_user("student")
+    assert client.post(plan_url(world, outsider), json={"extra_minutes": 5}).status_code == 404
+    client.post("/logout")
+    login_other_teacher(client, app, world)
+    assert client.post(plan_url(world, world["other_student"]),
+                       json={"extra_minutes": 5}).status_code == 403
 
 
 # ---------- workspace countdown sync ----------

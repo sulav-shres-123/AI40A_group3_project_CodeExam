@@ -50,8 +50,8 @@ def test_user_list_shows_classes_and_temporary_password_state(app, client, login
 
     login(ADMIN)
     users = {u["email"]: u for u in client.get("/api/admin/users").get_json()}
-    assert users[STUDENT["email"]]["classes"] == ["CS200 – A"]
-    assert users[TEACHER["email"]]["classes"] == ["CS200 – A"]
+    assert users[STUDENT["email"]]["classes"] == ["CS200 A"]
+    assert users[TEACHER["email"]]["classes"] == ["CS200 A"]
     assert users[ADMIN["email"]]["classes"] == []
     assert users[STUDENT["email"]]["first_login_pending"] is True
     assert users[TEACHER["email"]]["first_login_pending"] is False
@@ -138,7 +138,9 @@ def test_deactivated_user_can_no_longer_log_in(client, login, user_id, audit_row
     assert audit_rows()[-1]["action"] == "user.deactivated"
     assert audit_rows()[-1]["target_id"] == teacher
 
-    assert login(TEACHER).status_code == 401
+    refused = login(TEACHER)
+    assert refused.status_code == 403
+    assert b"This account has been deactivated." in refused.data
 
 
 def test_reactivated_user_can_log_in_again(client, login, user_id, audit_rows):

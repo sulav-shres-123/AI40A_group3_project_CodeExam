@@ -12,18 +12,20 @@
   {% set count = school_class.students|length %}
   <section class="panel panel-flush" aria-labelledby="class{{ school_class.id }}">
     <div class="panel-head class-head">
-      <h2 id="class{{ school_class.id }}">{{ school_class.name }} ({{ school_class.section }})</h2>
+      <h2 id="class{{ school_class.id }}">{{ school_class.name }} {{ school_class.section }}</h2>
       <span class="tag">{{ count }} student{{ '' if count == 1 else 's' }}</span>
       <span class="spacer"></span>
       <a class="btn btn-sm" href="{{ url_for('teacher.classes', class_id=school_class.id) }}"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Open discussion</a>
     </div>
     {% if school_class.students %}
     <div class="table-wrap">
-      <table class="stack-table">
+      <table class="stack-table roster-table">
+        {# Fixed column widths, so Email starts at the same place in every class card. #}
+        <colgroup><col class="roster-name"><col></colgroup>
         <thead><tr><th>Name</th><th>Email</th></tr></thead>
         <tbody>
           {% for student in school_class.students %}
-          <tr><td class="first"><span class="title">{{ student.name }}</span></td><td data-label="Email">{{ student.email }}</td></tr>
+          <tr><td class="first"><span class="title">{{ student.name }}</span>{% if student.active is defined and not student.active %} <span class="tag tag-err">Inactive</span>{% endif %}</td><td data-label="Email">{{ student.email }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

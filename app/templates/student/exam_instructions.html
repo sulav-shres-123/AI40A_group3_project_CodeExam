@@ -87,7 +87,7 @@
     <div class="stack">
       <div class="tick-slot field-host" data-field="fill" data-motion="tick" data-once="6" data-field-scale="0.27" data-field-cell="s" aria-hidden="true"></div>
       <div class="alert alert-ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div>You have already submitted this exam.{% if submitted_at %} Submitted {{ submitted_at|local_time }}.{% endif %}</div></div>
-      <a class="btn btn-block" id="view-result" href="{{ url_for('student.submissions') }}">View result</a>
+      <a class="btn btn-block" id="view-result" href="{{ url_for('student.exam_result', exam_id=exam_id) }}">View result</a>
     </div>
     {% else %}
     <div class="alert"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div>This exam has closed, so it can no longer be started.</div></div>

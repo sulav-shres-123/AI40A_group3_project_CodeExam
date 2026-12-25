@@ -4,3 +4,17 @@
 .board-empty { padding: var(--s4) 0; }
 .post-body { padding-left: 40px; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 #discussionBlocked:not(.panel) { margin-top: var(--s4); }
+
+/* #46: replies sit under their post; actions are small text buttons */
+.post-actions { display: flex; flex-wrap: wrap; gap: var(--s1); padding-left: 40px; margin-top: var(--s1); }
+.post-action { min-height: 28px; padding: 0 var(--s2); color: var(--text-2); }
+.post-action:hover { color: var(--accent-ink); }
+.post-replies { margin: var(--s3) 0 0 40px; padding-left: var(--s4); border-left: 2px solid var(--line); }
+.post-reply { padding: var(--s3) 0; }
+.post-reply:first-child { padding-top: 0; border-top: 0; }
+.post-inline { margin: var(--s3) 0 0 40px; }
+.post-inline textarea { width: 100%; }
+@media (max-width: 520px) {
+  .post-body, .post-actions { padding-left: 0; }
+  .post-replies, .post-inline { margin-left: 0; }
+}

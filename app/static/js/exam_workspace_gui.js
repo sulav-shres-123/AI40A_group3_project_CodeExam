@@ -84,6 +84,11 @@
 
   function workflowCategoryFor(number) {
     const info = questionCache.get(number) || {};
+    // in an exam every answer is submitted together at the end, so a question counts once it
+    // has an answer (saved as the student types); practice and homework count submitted ones
+    if (root && root.dataset.mode === "exam") {
+      return info.status === "in-progress" || info.status === "submitted" ? "completed" : "incomplete";
+    }
     return info.status === "submitted" ? "completed" : "incomplete";
   }
 
@@ -242,6 +247,8 @@
 
     if (questionIndex) {
       const hadFocus = questionIndex.contains(document.activeElement);
+      // in an exam the index is the right-hand rail: one row per question with its title and state
+      const rail = questionIndex.classList.contains("q-rail");
       const fragment = document.createDocumentFragment();
       for (let number = 1; number <= total; number += 1) {
         const info = questionCache.get(number) || {};
@@ -251,13 +258,35 @@
         if (isDone) done += 1;
         if (isMarked) marked += 1;
 
-        const button = make("button", "qbtn qindex-item");
+        const button = make("button", rail ? "q-row qindex-item" : "qbtn qindex-item");
         button.type = "button";
         button.dataset.qIndex = String(number);
-        button.textContent = String(number);
-        button.classList.add(
-          isDone ? "done" : status === "in-progress" ? "saved" : "is-open");
-        if (isMarked) {
+        if (rail) {
+          button.classList.add(isDone ? "is-done" : status === "in-progress" ? "is-saved" : "is-open");
+          if (isMarked) button.classList.add("is-flagged");
+          button.append(make("span", "q-num", String(number)));
+          button.append(make("span", "q-name", info.title || "Question " + number));
+          const state = make("span", "q-state" + (isMarked ? " is-flag" : ""));
+          if (isMarked) {
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.setAttribute("class", "icon");
+            svg.setAttribute("aria-hidden", "true");
+            const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+            use.setAttribute("href", "#i-flag");
+            svg.append(use);
+            state.append(svg);
+          }
+          const examMode = root && root.dataset.mode === "exam";
+          state.append(document.createTextNode(isMarked ? "Marked"
+            : !examMode ? (isDone ? "Done" : status === "in-progress" ? "Saved, not done" : "Not started")
+            : status === "submitted" ? "Submitted" : isDone ? "Answered" : "Not started"));
+          button.append(state);
+        } else {
+          button.textContent = String(number);
+          button.classList.add(
+            isDone ? "done" : status === "in-progress" ? "saved" : "is-open");
+        }
+        if (isMarked && !rail) {
           button.classList.add("is-marked");
           const badge = make("span", "badge");
           const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -275,13 +304,19 @@
         }
         const parts = ["Q" + number];
         if (info.title) parts.push(info.title);
-        parts.push(isDone ? (root.dataset.mode === "exam" ? "Submitted" : "Done")
-          : status === "in-progress" ? "Saved, not submitted" : "Not started");
+        parts.push(isDone ? (root.dataset.mode === "exam" ? (status === "submitted" ? "Submitted" : "Answered") : "Done")
+          : status === "in-progress" ? (root.dataset.mode === "exam" ? "Saved, not submitted" : "Saved, not done") : "Not started");
         if (info.points) parts.push(info.points.trim());
         if (isMarked) parts.push("Marked");
         button.title = parts.join(", ");
         button.setAttribute("aria-label", parts.join(", "));
-        fragment.append(button);
+        if (rail) {
+          const item = make("li");
+          item.append(button);
+          fragment.append(item);
+        } else {
+          fragment.append(button);
+        }
       }
       questionIndex.replaceChildren(fragment);
       questionIndex.hidden = total === 0;

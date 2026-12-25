@@ -6,7 +6,7 @@
 {% block teacher_content %}
 {% set count = school_class.student_count %}
 {% with board_title="Class discussion",
-        board_lede=school_class.name ~ " – " ~ school_class.section ~ ", " ~ count ~ " student" ~ ("" if count == 1 else "s"),
+        board_lede=school_class.name ~ " " ~ school_class.section ~ ", " ~ count ~ " student" ~ ("" if count == 1 else "s"),
         board_crumb_href=url_for('teacher.classes'), board_crumb_text="Back to classes" %}
 {% include "partials/_discussion_board.html" %}
 {% endwith %}

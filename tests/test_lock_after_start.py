@@ -12,6 +12,8 @@ from app.database import get_db
 from tests.conftest import STUDENT, TEACHER
 
 STARTED = "Students have started this exam. Archive it instead."
+QUESTION_LOCKED = "Students have started this exam, so its questions can no longer be removed."
+ADD_LOCKED = "Students have started this exam, so questions can no longer be added."
 FIELD_LOCKED = "Students have started this exam; this field can no longer change."
 
 
@@ -84,7 +86,7 @@ def test_deleting_a_question_after_a_start_is_409_and_keeps_the_grades(client, a
     response = client.delete(f"/api/questions/{question_id}")
 
     assert response.status_code == 409
-    assert response.get_json()["message"] == STARTED
+    assert response.get_json()["message"] == QUESTION_LOCKED
     assert _count(app, "SELECT COUNT(*) AS n FROM questions WHERE id = %s", (question_id,)) == 1
     assert _count(app, "SELECT COUNT(*) AS n FROM submissions WHERE id = %s",
                   (submission_id,)) == 1
@@ -94,7 +96,7 @@ def test_adding_a_question_after_a_start_is_409(client, app, started_exam):
     response = client.post(f"/api/exams/{started_exam['exam_id']}/questions",
                            json={"title": "Late question", "statement": "x", "points": 5})
     assert response.status_code == 409
-    assert response.get_json()["message"] == STARTED
+    assert response.get_json()["message"] == ADD_LOCKED
     assert _count(app, "SELECT COUNT(*) AS n FROM questions WHERE exam_id = %s",
                   (started_exam["exam_id"],)) == 1
 

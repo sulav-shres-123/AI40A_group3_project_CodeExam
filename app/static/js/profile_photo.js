@@ -8,7 +8,13 @@
   var cropError = document.getElementById("cropError");
   var preview = document.getElementById("cropPreview");
   var form = photoInput && photoInput.form;
+  var saveButton = document.getElementById("savePhoto");
   if (!photoInput || !cropBox || !stage || !cropImage || !zoomInput || !form) return;
+  // #20: nothing to save until a photo is chosen (Remove photo stays available)
+  function syncSave() {
+    if (saveButton) saveButton.disabled = !(photoInput.files && photoInput.files.length);
+  }
+  syncSave();
 
   var MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
   var OUTPUT_SIZE = 512;
@@ -63,10 +69,12 @@
 
   photoInput.addEventListener("change", function () {
     resetCrop();
+    syncSave();
     var file = photoInput.files && photoInput.files[0];
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) {
       photoInput.value = "";
+      syncSave();
       cropError.textContent = "That photo is too large. Choose an image under 32 MB.";
       return;
     }

@@ -63,8 +63,6 @@
       title: "Reverse a Singly Linked List",
       points: 10,
       difficulty: "Easy",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given the head of a singly linked list, reverse the list and return the reversed list.",
       signature: "def reverseList(head: Optional[ListNode]) -> Optional[ListNode]:",
       starter: [
@@ -91,8 +89,6 @@
       title: "Valid Parentheses",
       points: 15,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given a string s containing just the characters '(', ')', '{', '}', '[' and ']', determine if the input string is valid. Brackets must close in the correct order.",
       signature: "def isValid(s: str) -> bool:",
       starter: [
@@ -119,8 +115,6 @@
       title: "Merge K Sorted Lists",
       points: 20,
       difficulty: "Hard",
-      timeLimit: "2.0 s",
-      memory: "256 MB",
       statement: "You are given an array of k linked lists, each sorted in ascending order. Merge all the lists into one sorted linked list and return its head.",
       signature: "def mergeKLists(lists: List[Optional[ListNode]]) -> Optional[ListNode]:",
       starter: [
@@ -148,8 +142,6 @@
       title: "Two Sum",
       points: 5,
       difficulty: "Easy",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target. Each input has exactly one solution.",
       signature: "def twoSum(nums: List[int], target: int) -> List[int]:",
       starter: [
@@ -176,8 +168,6 @@
       title: "Merge Intervals",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given an array of intervals, merge all overlapping intervals and return the non-overlapping intervals that cover every input interval.",
       signature: "def merge(intervals: List[List[int]]) -> List[List[int]]:",
       starter: [
@@ -204,8 +194,6 @@
       title: "Longest Substring Without Repeating Characters",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given a string s, find the length of the longest substring that contains no repeated characters.",
       signature: "def lengthOfLongestSubstring(s: str) -> int:",
       starter: [
@@ -232,8 +220,6 @@
       title: "Binary Tree Level Order Traversal",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given the root of a binary tree, return the values level by level, from left to right.",
       signature: "def levelOrder(root: Optional[TreeNode]) -> List[List[int]]:",
       starter: [
@@ -260,8 +246,6 @@
       title: "LRU Cache",
       points: 10,
       difficulty: "Hard",
-      timeLimit: "1.5 s",
-      memory: "256 MB",
       statement: "Design a cache with a fixed capacity that evicts the least recently used key when full. get and put must both run in O(1) average time.",
       signature: "class LRUCache:\n    def __init__(self, capacity: int): ...\n    def get(self, key: int) -> int: ...\n    def put(self, key: int, value: int) -> None: ...",
       starter: [
@@ -296,8 +280,6 @@
       title: "Number of Islands",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given a 2D grid of '1' (land) and '0' (water), count the number of islands. An island is land connected horizontally or vertically.",
       signature: "def numIslands(grid: List[List[str]]) -> int:",
       starter: [
@@ -324,8 +306,6 @@
       title: "Coin Change",
       points: 10,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given coin denominations and an amount, return the fewest coins needed to make that amount. Return -1 if it cannot be made.",
       signature: "def coinChange(coins: List[int], amount: int) -> int:",
       starter: [
@@ -352,8 +332,6 @@
       title: "Course Schedule",
       points: 5,
       difficulty: "Medium",
-      timeLimit: "1.0 s",
-      memory: "128 MB",
       statement: "Given the number of courses and prerequisite pairs, determine whether all courses can be finished. This is equivalent to detecting a cycle.",
       signature: "def canFinish(numCourses: int, prerequisites: List[List[int]]) -> bool:",
       starter: [
@@ -380,8 +358,6 @@
       title: "Trapping Rain Water",
       points: 5,
       difficulty: "Hard",
-      timeLimit: "2.0 s",
-      memory: "256 MB",
       statement: "Given elevation heights, compute how much rain water is trapped between the bars after it rains.",
       signature: "def trap(height: List[int]) -> int:",
       starter: [
@@ -410,7 +386,9 @@
 
   const STATUS_LABELS = {
     not_started: "Not started",
-    in_progress: "In progress",
+    // An exam has no per-question submit: code that has been written is an answer, saved as
+    // the student types and sent with every other answer by Submit exam (US-18).
+    in_progress: UNTIMED_MODE ? "In progress" : "Answered",
     submitted: "Submitted"
   };
 
@@ -511,11 +489,11 @@
   }
 
   function submitButton() {
-    return $(UNTIMED_MODE ? "submitAttempt" : "submitSolution");
+    return UNTIMED_MODE ? $("submitAttempt") : null;     // an exam submits from the header
   }
 
   function submitLabel() {
-    return $(UNTIMED_MODE ? "submitAttemptLabel" : "submitSolutionLabel");
+    return UNTIMED_MODE ? $("submitAttemptLabel") : null;
   }
 
   // US-27/US-17: report monitored signals to the teacher's live monitor. Fire-and-forget:
@@ -573,9 +551,16 @@
     });
     document.addEventListener("fullscreenchange", () => {
       if (document.fullscreenElement || workspaceIsLocked) return;
-      recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
-      askForFullscreen("You left full screen, and this was recorded. Your code and timer are "
-        + "not affected.");
+      // Switching away from the tab also ends full screen: that is one action, already
+      // logged as a tab switch, so it is not counted twice. The gate still shows.
+      // The browser fires the two events in either order, so wait a moment before deciding.
+      const exitedAt = Date.now();
+      setTimeout(() => {
+        const partOfTabSwitch = document.hidden || Math.abs(lastTabBlurAt - exitedAt) < 1500;
+        if (!partOfTabSwitch) recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
+      }, 800);
+      showFullscreenGate("You left full screen, and this was recorded for your teacher. Go back "
+        + "to full screen to carry on. Your code is saved and the timer is still running.");
     });
 
     function inEditor(target) {
@@ -601,8 +586,9 @@
       showToast("Pasting is turned off during the exam. Please type your code.", "error");
     }
 
-    askForFullscreen("This exam is meant to be taken in full screen. Leaving full screen is "
-      + "recorded for your teacher. Your timer is already running.");
+    wireFullscreenGate();
+    showFullscreenGate("You need to be in full screen to take this exam. Leaving full screen "
+      + "is recorded for your teacher. Your timer is already running.");
   }
 
   // Ask with the page's own dialog. Resolves true for the confirm button, otherwise false.
@@ -641,22 +627,51 @@
     });
   }
 
-  // US-25: browsers only allow full screen after a click, so the page asks. A student who
-  // says no, or whose browser has no full screen, carries on with the exam.
-  async function askForFullscreen(message) {
-    if (workspaceIsLocked || document.fullscreenElement || !document.fullscreenEnabled) return;
-    const accepted = await askInPage({
-      title: "Full-screen exam",
-      message: message,
-      confirmLabel: "Enter full screen",
-      cancelLabel: "Continue without it"
+  // US-25: the exam is taken in full screen. Browsers only allow full screen after a click, so
+  // the page covers the exam with one button until the student is in full screen; there is no
+  // way to carry on without it. Best effort (NFR-06): a browser with no full screen at all
+  // (an iPhone, for one) is not shown the cover, or the student could never take the exam.
+  function showFullscreenGate(message) {
+    const gate = $("fsGate");
+    if (!gate || workspaceIsLocked || document.fullscreenElement || !document.fullscreenEnabled) return;
+    closeExamDialog();
+    $("fsGateText").textContent = message;
+    gate.hidden = false;
+    const root = $("workspaceRoot");
+    if (root) root.inert = true;           // nothing behind the cover can be clicked or typed in
+    $("fsGateEnter").focus();
+  }
+
+  function hideFullscreenGate() {
+    const gate = $("fsGate");
+    if (!gate || gate.hidden) return;
+    gate.hidden = true;
+    const root = $("workspaceRoot");
+    if (root) root.inert = false;
+  }
+
+  function wireFullscreenGate() {
+    const gate = $("fsGate");
+    const enter = $("fsGateEnter");
+    if (!gate || !enter) return;
+    enter.addEventListener("click", async () => {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (error) {
+        showToast("The browser did not open full screen. Select Enter full screen again.", "error");
+      }
     });
-    if (!accepted || workspaceIsLocked) return;
-    try {
-      await document.documentElement.requestFullscreen();
-    } catch (error) {
-      showToast("Full screen is not available. You can continue the exam.", "error");
-    }
+    // The cover has one action: Escape and Tab cannot move past it.
+    gate.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Escape" || event.key === "Tab") {
+        event.preventDefault();
+        enter.focus();
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (document.fullscreenElement) hideFullscreenGate();
+    });
   }
 
   // US-15: every run names the exam session, so the server refuses runs after the deadline
@@ -811,7 +826,29 @@
     if (box) {
       box.toggleAttribute("data-saving", /^Saving/.test(text));
       box.classList.toggle("is-warn", kind === "warn");
+      // the tick means saved: no tick next to "Unsaved changes" (#39)
+      box.classList.toggle("is-unsaved", kind === "muted");
     }
+  }
+
+  // The question form allows **bold**, `code` and line breaks (the teacher's preview shows
+  // the same). Built from text nodes only, so nothing in a statement is read as HTML.
+  function renderStatement(target, text) {
+    const nodes = [];
+    String(text || "").split(/\n/).forEach((line, index) => {
+      if (index) nodes.push(document.createElement("br"));
+      line.split(/(\*\*[^*\n]+?\*\*|`[^`\n]+?`)/).forEach((part) => {
+        if (!part) return;
+        if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
+          nodes.push(el("strong", null, part.slice(2, -2)));
+        } else if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
+          nodes.push(el("code", null, part.slice(1, -1)));
+        } else {
+          nodes.push(document.createTextNode(part));
+        }
+      });
+    });
+    target.replaceChildren(...nodes);
   }
 
   function formatSavedTime(iso) {
@@ -819,7 +856,7 @@
     const hasZone = /Z$|[+-]\d{2}:?\d{2}$/.test(iso);
     const when = new Date(hasZone ? iso : iso + "Z");
     if (isNaN(when.getTime())) return "";
-    return when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   }
 
   function saveUrl(number) {
@@ -988,7 +1025,6 @@
       rawOutput: test.expected_output || "",
       note: ""
     }));
-    const memoryKb = Number(detail.memory_limit) || 0;
     const progress = detail.submission || null;
     return {
       id: detail.id,
@@ -996,8 +1032,6 @@
       title: detail.title,
       points: Number(detail.points),
       difficulty: "",
-      timeLimit: detail.cpu_limit ? detail.cpu_limit + " s" : "",
-      memory: memoryKb ? Math.round(memoryKb / 1024) + " MB" : "",
       statement: detail.statement || "",
       signature: "",
       starter: detail.starter_code || "",
@@ -1038,8 +1072,6 @@
       topic: detail.topic || "",
       points: Number(detail.points),
       difficulty: detail.difficulty || "",
-      timeLimit: "",
-      memory: "",
       statement: detail.statement || "",
       signature: "",
       starter: detail.starter_code || "",
@@ -1075,8 +1107,6 @@
       topic: detail.topic || "",
       points: Number(detail.points),
       difficulty: detail.difficulty || "",
-      timeLimit: "",
-      memory: "",
       statement: detail.statement || "",
       signature: "",
       starter: detail.starter_code || "",
@@ -1085,7 +1115,8 @@
       hiddenTestCount: Number(detail.hidden_test_count) || 0,
       savedCode: savedCode,
       savedAt: detail.saved_at || null,
-      status: savedCode != null ? "in_progress" : "not_started",
+      // done once an attempt passed every test (the server keeps it across reloads)
+      status: detail.completed ? "submitted" : savedCode != null ? "in_progress" : "not_started",
       submissionId: null,
       gradeStatus: null,
       autoScore: null,
@@ -1628,7 +1659,8 @@
       item.append(row);
       const meta = el("span", "question-meta");
       meta.append(el("span",
-        "question-status status-" + state.status.replace(/_/g, "-"),
+        "question-status status-" + state.status.replace(/_/g, "-")
+          + (!UNTIMED_MODE && state.status === "in_progress" ? " is-answered" : ""),
         STATUS_LABELS[state.status]));
       if (question.topic) meta.append(el("span", "question-topic", question.topic));
       item.append(meta);
@@ -1681,11 +1713,7 @@
     badge.textContent = question.difficulty || question.topic || "";
     badge.hidden = !badge.textContent;
 
-    if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
-    if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
-    if ($("timeLimitMeta")) $("timeLimitMeta").hidden = !question.timeLimit;
-    if ($("memoryMeta")) $("memoryMeta").hidden = !question.memory;
-    $("problemStatement").textContent = question.statement;
+    renderStatement($("problemStatement"), question.statement);
 
     // Demo questions carry a signature and constraints; the session API does not.
     if ($("signatureBlock")) $("signatureBlock").hidden = !question.signature;
@@ -1762,7 +1790,8 @@
         $("lastStatus").replaceChildren(el("span", "tag " + colour, label));
       } else {
         let label = STATUS_LABELS[state.status];
-        let colour = state.status === "in_progress" ? "tag-warn" : "tag-info";
+        // an exam answer that has been written is done: green, like other finished states
+        let colour = state.status === "in_progress" ? (UNTIMED_MODE ? "tag-info" : "tag-ok") : "";
         if (state.status === "submitted") {
           const status = state.gradeStatus || "queued";
           label = GRADE_LABELS[status] || GRADE_LABELS.queued;
@@ -1834,7 +1863,7 @@
     score.setAttribute("aria-label", "Score " + formatPoints(grade.auto_score) + " / " + formatPoints(grade.max_points));
     summary.append(score);
     summary.append(el("span", "tag " + (allPass ? "tag-ok" : passed > 0 ? "tag-warn" : "tag-err"),
-      allPass ? "Full marks" : passed > 0 ? "Partial" : "No tests passed"));
+      allPass ? "Full points" : passed > 0 ? "Partial" : "No tests passed"));
     summary.append(testStrip(results.map((result) => result.status),
       passed + " of " + total + " tests passed"));
     summary.append(el("span", "muted", passed + " of " + total + " test"
@@ -2140,6 +2169,121 @@
     });
   }
 
+  // The side panes: drag the edge between the question and the editor, or between the editor
+  // and the right pane (the exam rail, or the hint), to make a side wider or narrower. The
+  // editor takes whatever room is left and never gets narrower than EDITOR_MIN_WIDTH.
+  const EDITOR_MIN_WIDTH = 380;
+  const SIDE_LIMITS = { q: [240, 640], side: [220, 460] };
+
+  function setupPaneSizes() {
+    const body = $("wsBody");
+    if (!body) return;
+    const handles = Array.from(body.querySelectorAll("[data-pane-resize]"));
+    if (!handles.length) return;
+    const left = body.querySelector(".pane-q");
+    const right = () => body.querySelector(".pane-s, .pane-h");
+    const KEYS = { q: "codeexam.paneQuestionWidth", side: "codeexam.paneSideWidth" };
+    const VARS = { q: "--pane-q-w", side: "--pane-side-w" };
+
+    function paneFor(which) { return which === "q" ? left : right(); }
+
+    // the handle sits on the pane's inner edge; a pane that is hidden or not beside the
+    // editor at this width hides its handle
+    function place() {
+      const box = body.getBoundingClientRect();
+      const editor = body.querySelector(".pane-ed");
+      const ed = editor ? editor.getBoundingClientRect() : null;
+      handles.forEach((handle) => {
+        const pane = paneFor(handle.dataset.paneResize);
+        const r = pane ? pane.getBoundingClientRect() : null;
+        const beside = r && ed && r.width > 0 && ed.width > 0 && (handle.dataset.paneResize === "q"
+          ? Math.abs(r.right - ed.left) < 4 : Math.abs(r.left - ed.right) < 4);
+        handle.hidden = !beside;
+        if (!beside) return;
+        const x = handle.dataset.paneResize === "q" ? r.right : r.left;
+        handle.style.left = Math.round(x - box.left) + "px";
+        handle.setAttribute("aria-valuenow", String(Math.round(r.width)));
+      });
+    }
+
+    function setWidth(which, px, remember) {
+      const [min, max] = SIDE_LIMITS[which];
+      const other = paneFor(which === "q" ? "side" : "q");
+      const otherWidth = other && other.getBoundingClientRect().width || 0;
+      const room = body.clientWidth - otherWidth - EDITOR_MIN_WIDTH;
+      const width = Math.round(Math.max(min, Math.min(max, room, px)));
+      body.style.setProperty(VARS[which], width + "px");
+      if (remember) writeSetting(KEYS[which], String(width));
+      place();
+      return width;
+    }
+
+    function reset(which) {
+      body.style.removeProperty(VARS[which]);
+      try { window.localStorage.removeItem(KEYS[which]); } catch (err) { /* private mode */ }
+      place();
+    }
+
+    Object.keys(KEYS).forEach((which) => {
+      const saved = Number(readSetting(KEYS[which]));
+      if (saved) body.style.setProperty(VARS[which], saved + "px");
+    });
+
+    handles.forEach((handle) => {
+      const which = handle.dataset.paneResize;
+      // dragging right widens the question pane and narrows the right-hand pane
+      const sign = which === "q" ? 1 : -1;
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const pane = paneFor(which);
+        if (!pane) return;
+        const startX = event.clientX;
+        const startWidth = pane.getBoundingClientRect().width;
+        handle.setPointerCapture(event.pointerId);
+        document.body.classList.add("is-resizing-pane");
+        const move = (e) => setWidth(which, startWidth + sign * (e.clientX - startX), false);
+        const end = () => {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", end);
+          handle.removeEventListener("pointercancel", end);
+          document.body.classList.remove("is-resizing-pane");
+          setWidth(which, pane.getBoundingClientRect().width, true);
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", end);
+        handle.addEventListener("pointercancel", end);
+      });
+      handle.addEventListener("dblclick", () => reset(which));   // back to the default width
+      handle.addEventListener("keydown", (event) => {
+        const pane = paneFor(which);
+        if (!pane) return;
+        const step = event.shiftKey ? 64 : 16;
+        const now = pane.getBoundingClientRect().width;
+        if (event.key === "ArrowRight") setWidth(which, now + sign * step, true);
+        else if (event.key === "ArrowLeft") setWidth(which, now - sign * step, true);
+        else if (event.key === "Home" || event.key === "Enter") reset(which);
+        else return;
+        event.preventDefault();
+      });
+    });
+
+    place();
+    if ("ResizeObserver" in window) new ResizeObserver(place).observe(body);
+    window.addEventListener("resize", () => {
+      // a smaller window: pull a saved width back in so the editor keeps its room
+      Object.keys(VARS).forEach((which) => {
+        const pane = paneFor(which);
+        if (body.style.getPropertyValue(VARS[which]) && pane) setWidth(which, pane.getBoundingClientRect().width, false);
+      });
+      place();
+    });
+    // the hint pane comes and goes with the Question / Hint tabs at medium widths
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(place).observe(body, { attributes: true, attributeFilter: ["data-left", "data-pane", "class"] });
+    }
+  }
+
   // ── Run code on the server (fallback: Judge0, input typed up front) ───────
   async function runOnJudge0(source) {
     const runBtn = $("runCode");
@@ -2422,7 +2566,11 @@
       currentState().attempts += 1;
       const attempt = body.attempt || {};
       if (PRACTICE_SET_MODE) {
-        currentState().status = "submitted";
+        // a question is done once an attempt passes every test, as on the Practice page
+        const allPassed = attempt.status === "completed" && attempt.tests_total > 0
+          && attempt.tests_passed === attempt.tests_total;
+        if (allPassed) currentState().status = "submitted";
+        else if (currentState().status !== "submitted") currentState().status = "in_progress";
         currentState().testsPassed = attempt.tests_passed;
         currentState().testsTotal = attempt.tests_total;
         renderQuestionSidebar();
@@ -2506,6 +2654,11 @@
       const passed = attempt.tests_passed;
       const total = attempt.tests_total;
       const fullPass = attempt.status === "completed" && total > 0 && passed === total;
+      // #34: a question is done once an attempt passes every test; it stays done
+      if (fullPass) currentState().status = "submitted";
+      else if (currentState().status !== "submitted") currentState().status = "in_progress";
+      renderQuestionSidebar();
+      renderSubmissionFacts();
       const headline = fullPass
         ? "Attempt saved: all tests passed."
         : "Attempt saved: " + numberOrDash(passed) + " / " + numberOrDash(total) +
@@ -2528,74 +2681,9 @@
     }
   }
 
-  // ── Event: Submit solution ────────────────────────────────────────────────
-  async function onSubmitSolution() {
-    const source = editor.getValue();
-    if (!source.trim()) {
-      showToast("Write some code before submitting.", "error");
-      return;
-    }
-    const question = currentQuestionData();
-    if (!SESSION_ID || !question.id) {
-      showToast("Open your exam from the dashboard so this answer can be saved.", "error");
-      return;
-    }
-    const submittedNumber = currentQuestion;
-    saveCurrentQuestion();
-
-    const button = $("submitSolution");
-    if (button) button.disabled = true;
-    try {
-      // US-20/US-22: queue the answer for the grading worker; nothing runs in Flask.
-      const response = await fetch("/api/submissions", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken()
-        },
-        body: JSON.stringify({
-          session_id: SESSION_ID,
-          question_id: question.id,
-          code: source
-        })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "That answer could not be submitted.");
-
-      const state = stateFor(submittedNumber);
-      state.attempts += 1;
-      state.status = "submitted";
-      state.submissionId = data.submission_id || state.submissionId;
-      state.gradeStatus = data.status || "queued";
-      state.autoScore = null;
-      state.testsPassed = null;
-      state.testsTotal = null;
-      state.grade = null;
-      renderQuestionSidebar();
-      renderSubmissionFacts();
-      // The worker grades the queued row; poll GET /api/submissions/<id> until it is done.
-      startPolling(submittedNumber, data.submission_id);
-      const remaining = unansweredQuestions();
-      if (remaining.length) {
-        showToast("Q" + submittedNumber + " submitted. " + remaining.length
-          + " still open — opening Q" + remaining[0].number + ".", "success");
-        selectQuestion(remaining[0].number);
-      } else {
-        showToast("Q" + submittedNumber
-          + " submitted. Every question is done — use Submit Exam to finish.", "success");
-      }
-    } catch (error) {
-      showToast(error.message, "error");
-    } finally {
-      if (button) button.disabled = false;
-    }
-  }
-
   // ── Event: Submit exam (US-18) ────────────────────────────────────────────
   function unansweredQuestions() {
-    return QUESTIONS.filter((question) => stateFor(question.number).status !== "submitted");
+    return QUESTIONS.filter((question) => stateFor(question.number).status === "not_started");
   }
 
   let workspaceIsLocked = false;
@@ -2608,10 +2696,11 @@
     const markSubmitted = !options || options.markSubmitted !== false;
     workspaceIsLocked = true;
     closeExamDialog();
+    hideFullscreenGate();
     if (python && python.running) python.stop();   // US-15: a live run ends with the exam
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
     stopAllPolling();
-    ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
+    ["runCode", "runTests", "resetCode", "submitExam"].forEach((id) => {
       const button = $(id);
       if (button) button.disabled = true;
     });
@@ -2644,17 +2733,23 @@
     }
     saveCurrentQuestion();
 
-    // US-18: ending the exam submits every question, including ones not submitted yet
-    // (with the code in the editor). Warn the student which ones those are first.
+    // US-18: Submit exam sends every answer at once, with the code each question has now.
+    // Warn the student about questions they have not started first.
     const pending = unansweredQuestions();
     const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
       + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
     const warning = pending.length
-      ? "You haven't submitted " + listed + " yet. Their current code will be submitted as it is.\n\n"
+      ? "You haven't started " + listed + " yet. "
+        + (pending.length === 1 ? "It is" : "They are") + " submitted with the starter code.\n\n"
       : "";
+    const count = QUESTIONS.length;
     const confirmed = await askInPage({
       title: "Submit exam",
-      message: warning + "Submit the exam now? You cannot reopen it after submitting.",
+      message: warning + (pending.length
+        ? "Submit the exam now with " + (count - pending.length) + " of " + count
+          + " question" + (count === 1 ? "" : "s") + " answered?"
+        : "Submit all " + count + " answer" + (count === 1 ? "" : "s") + " now?")
+        + " You cannot reopen the exam after submitting.",
       confirmLabel: "Submit exam",
       cancelLabel: "Keep working"
     });
@@ -2741,7 +2836,15 @@
       try {
         await bootSession();
         // US-17: reopening an existing session is reported as a reconnect (not awaited).
-        recordIntegrityEvent("reconnect");
+        // The first load straight after pressing Start is not one: the instructions page
+        // leaves a one-time note for it.
+        let freshStart = false;
+        try {
+          const key = "ce-fresh-start-" + SESSION_ID;
+          freshStart = sessionStorage.getItem(key) === "1";
+          sessionStorage.removeItem(key);
+        } catch (e) { /* storage blocked: treat as a reopen */ }
+        if (!freshStart) recordIntegrityEvent("reconnect", "Exam page opened again");
       } catch (err) {
         showToast(err.message, "error");
       }
@@ -2753,7 +2856,7 @@
     renderConsole();
     resetResultsPanel(UNTIMED_MODE
       ? "Run the sample tests to see results here. Submitting an answer runs every test."
-      : "Run the sample tests to see results here. Hidden tests run only when you submit an answer.");
+      : "Run the sample tests to see results here. Hidden tests run after you submit the exam.");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -2812,8 +2915,7 @@
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
     if (submitBtn) {
       submitBtn.addEventListener("click",
-        HOMEWORK_MODE ? onSubmitHomework
-          : ((PRACTICE_MODE || PRACTICE_SET_MODE) ? onSubmitAttempt : onSubmitSolution));
+        HOMEWORK_MODE ? onSubmitHomework : onSubmitAttempt);
     }
     if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
 
@@ -2831,6 +2933,17 @@
     if (clearInputBtn) clearInputBtn.addEventListener("click", onClearInput);
 
     setupConsoleSize();
+    setupPaneSizes();
+    // "Session resumed" is read out once (role=status) and then gets out of the way, so it
+    // does not take a row of the screen for the rest of the exam
+    const resumeNotice = $("resumeNotice");
+    if (resumeNotice) {
+      const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => {
+        resumeNotice.classList.add("is-leaving");
+        setTimeout(() => { resumeNotice.hidden = true; }, still ? 0 : 400);
+      }, 6000);
+    }
     setupLiveConsole();
 
     editor.onChange((text) => {

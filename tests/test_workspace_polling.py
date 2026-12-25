@@ -22,4 +22,5 @@ def test_workspace_shows_every_grading_state():
 def test_workspace_has_the_status_and_score_facts():
     page = WORKSPACE_HTML.read_text(encoding="utf-8")
     assert 'id="lastStatus"' in page
-    assert 'id="lastScore"' in page
+    # an exam is graded after Submit exam, so its rail shows the answer's state, not a score
+    assert 'id="lastScore"' not in page

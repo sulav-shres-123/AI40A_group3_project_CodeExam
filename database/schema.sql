@@ -131,6 +131,20 @@ CREATE TABLE exam_sessions (
     CONSTRAINT ck_es_status CHECK (status IN ('active', 'submitted', 'expired'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- US-09 (25 Dec): extra time a teacher sets for a student BEFORE they start, e.g. a known
+-- accommodation. start_session() copies it onto the new session's multiplier/extra minutes.
+CREATE TABLE exam_accommodations (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    exam_id         INT NOT NULL,
+    student_id      INT NOT NULL,
+    time_multiplier DECIMAL(4, 2) NOT NULL DEFAULT 1.00,
+    extra_minutes   INT NOT NULL DEFAULT 0,
+    updated_at      DATETIME NOT NULL,
+    CONSTRAINT uq_accommodation UNIQUE (exam_id, student_id),
+    CONSTRAINT fk_acc_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
+    CONSTRAINT fk_acc_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- US-18/US-20: every submission keeps its code. The latest row per session/question is the
 -- final answer (is_final = 1); earlier rows stay for the audit trail (is_final = 0).
 -- US-20 adds the grading queue: the API only inserts a 'queued' row; a worker claims, grades
@@ -326,9 +340,12 @@ CREATE TABLE discussion_posts (
     class_id    INT NOT NULL,
     author_id   INT NOT NULL,
     question_id INT NULL,
+    parent_id   INT NULL,
     body        TEXT NOT NULL,
     created_at  DATETIME NOT NULL,
+    edited_at   DATETIME NULL,
     KEY idx_dp_class_created (class_id, created_at, id),
+    KEY idx_dp_parent (parent_id),
     CONSTRAINT fk_dp_class FOREIGN KEY (class_id)
         REFERENCES classes (id) ON DELETE CASCADE,
     CONSTRAINT fk_dp_author FOREIGN KEY (author_id)

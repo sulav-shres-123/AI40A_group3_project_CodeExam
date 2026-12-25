@@ -12,8 +12,12 @@ def source():
 def test_workspace_reports_a_reconnect_after_the_session_boots():
     text = source()
     boot = text.index("await bootSession();")
-    reconnect = text.index('recordIntegrityEvent("reconnect")', boot)
-    assert reconnect - boot < 200
+    reconnect = text.index('recordIntegrityEvent("reconnect"', boot)
+    assert reconnect - boot < 800
+    # #10: the first load straight after Start is not a reconnect
+    block = text[boot:reconnect + 80]
+    assert '"ce-fresh-start-"' in block
+    assert "if (!freshStart) recordIntegrityEvent(" in block
 
 
 def test_failed_events_are_queued_and_retried_when_online():

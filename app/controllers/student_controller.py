@@ -145,7 +145,7 @@ class StudentController(BaseController):
         homework = homework_progress(student_id, clock.now())
         sets = PracticeSet.list_for_student(student_id)
         labels = class_labels([item.class_id for item in sets])
-        completed_ids = PracticeAttempt.completed_question_ids(student_id)
+        completed_ids = PracticeAttempt.completed_question_ids(student_id, practice_only=True)
         practice_sets = []
         for item in sets:
             question_ids = item.question_ids()
@@ -205,40 +205,60 @@ class StudentController(BaseController):
                            discussion_classes=classes, exam_blocked=exam_blocked)
 
     def submissions(self):
-        """Submissions & Feedback: the student's final exam submissions and their results."""
-        from app.database import get_db
-        from app.services import clock
-        from app.services.results import score_text, status_label
+        """Submissions & Feedback: one row per finished exam with the whole exam's score.
+        An exam is submitted as a whole (US-18), so it is marked as a whole: the total shows
+        once every answer is graded, and an answer still grading is never counted as zero.
+        Each row opens that exam's result page."""
+        from app.models.exam import Exam
+        from app.models.exam_session import ExamSession
+        from app.services.results import build_student_result
 
-        rows = get_db().fetch_all(
-            """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
-                      s.tests_total, q.title AS question_title, q.points, e.title AS exam_title,
-                      o.manual_score
-               FROM submissions s
-               JOIN exam_sessions es ON es.id = s.session_id
-               JOIN questions q ON q.id = s.question_id
-               JOIN exams e ON e.id = q.exam_id
-               LEFT JOIN grade_overrides o ON o.submission_id = s.id
-               WHERE es.student_id = %s AND s.is_final = 1
-               ORDER BY s.submitted_at DESC, s.id DESC""",
-            (self.current_user.id,))
-        now = clock.now()
-        submissions = []
-        for row in rows:
-            submissions.append({
-                "exam": row["exam_title"],
-                "question": row["question_title"],
-                "submitted_at": row["submitted_at"],      # shown with |local_time
-                "status": row["status"],
-                "status_label": status_label(row["status"], row["submitted_at"], now),
-                "score_text": score_text(row["status"], row["auto_score"],
-                                         row["manual_score"], row["points"]),
-                "overridden": row["manual_score"] is not None,
-                "tests_passed": row["tests_passed"],
-                "tests_total": row["tests_total"],
+        sessions = [session for session in ExamSession.find_all_where(
+                        student_id=self.current_user.id)
+                    if session.status != "active"]
+        sessions.sort(key=lambda s: (s.submitted_at or s.deadline_at, s.id), reverse=True)
+        exams = []
+        for session in sessions:
+            exam = Exam.find_by_id(session.exam_id)
+            if exam is None:
+                continue
+            result = build_student_result(exam, session)
+            exams.append({
+                "exam_id": exam.id,
+                "title": exam.title,
+                "submitted_at": session.submitted_at or session.deadline_at,
+                "answers": result["answered"],
+                "waiting": result["waiting"],
+                "retrying": result["retrying"],
+                "score_text": result["score_text"],
+                "overridden": result["overridden"],
+                "auto_submitted": result["auto_submitted"],
+                "has_feedback": any(item["comment"] for item in result["questions"]),
             })
         return self.render("student/submissions.html", active_page="submissions",
-                           submissions=submissions)
+                           exams=exams)
+
+    def exam_result(self, exam_id):
+        """One finished exam's result for the student who sat it (#60): the whole exam's
+        score, and per question the tests passed, each test's status, the teacher's comment
+        and the code that was sent. A student with no finished session here gets the
+        instructions page, which says where they stand."""
+        from flask import abort
+
+        from app.models.exam import Exam
+        from app.models.exam_session import ExamSession
+        from app.services.results import build_student_result
+
+        exam = Exam.find_by_id(exam_id)
+        if exam is None:
+            abort(404)
+        session = ExamSession.find_for(exam.id, self.current_user.id)
+        if session is None or session.status == "active":
+            return self.redirect_to("student.exam_instructions", exam_id=exam.id)
+        return self.render("student/exam_result.html", active_page="submissions",
+                           exam=exam, session=session,
+                           submitted_at=session.submitted_at or session.deadline_at,
+                           result=build_student_result(exam, session))
 
     def exam_workspace(self):
         """The exam workspace page (US-13), opened after starting an exam.
@@ -284,7 +304,7 @@ class StudentController(BaseController):
         exam = Exam.find_by_id(session.exam_id)
         exam_classes = set(exam.class_ids()) if exam else set()
         course_name = ", ".join(
-            f"{school_class.name} – {school_class.section}"
+            f"{school_class.name} {school_class.section}"
             for school_class in SchoolClass.list_for_student(self.current_user.id)
             if school_class.id in exam_classes)
         # The whole span of this session (start to deadline), for the time-used bar only.
@@ -365,7 +385,7 @@ class StudentController(BaseController):
             if state in ("upcoming", "open", "in_progress"):
                 upcoming.append({"code": exam.title,
                                  "label": _overview_label(exam.opens_at, state, now)})
-        courses = [{"code": f"{school_class.name} – {school_class.section}",
+        courses = [{"code": f"{school_class.name} {school_class.section}",
                     "teacher": school_class.teacher_name}
                    for school_class in SchoolClass.list_for_student(student.id)]
         # The dashboard's "Coming up" and "Recent results" (read-only, see services/dashboard_data)

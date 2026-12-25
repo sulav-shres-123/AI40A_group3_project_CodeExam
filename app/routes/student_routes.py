@@ -31,5 +31,7 @@ class StudentRoutes(BaseRoutes):
                  c.exam_workspace_session, roles=STUDENTS)
         self.add("/student/exams/<int:exam_id>/instructions", "exam_instructions",
                  c.exam_instructions, roles=STUDENTS)
+        self.add("/student/exams/<int:exam_id>/result", "exam_result", c.exam_result,
+                 roles=STUDENTS)
         self.add("/api/student/overview", "overview", c.overview, roles=STUDENTS)
         return self.bp

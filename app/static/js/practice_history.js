@@ -85,6 +85,15 @@
       : "/practice/" + attempt.question_id;
     first.appendChild(link);
     if (attempt.homework_id) first.appendChild(element("span", "sub", "Homework"));
+    // #49: open a row to read the code that was submitted
+    if (attempt.code) {
+      var details = element("details", "history-code");
+      details.appendChild(element("summary", null, "Show the code you sent"));
+      var pre = element("pre");
+      pre.appendChild(element("code", null, attempt.code));
+      details.appendChild(pre);
+      first.appendChild(details);
+    }
     row.appendChild(first);
 
     row.appendChild(cell("Topic", attempt.topic || "General"));

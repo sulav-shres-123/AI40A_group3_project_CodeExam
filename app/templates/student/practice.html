@@ -34,7 +34,7 @@
       {% if finished %}<span class="tag tag-ok">Done</span>
       {% elif item.is_late %}<span class="tag tag-warn">Late accepted</span>
       {% else %}<span class="tag tag-info">{{ done }} of {{ total }} done</span>{% endif %}
-      <a class="btn btn-sm{% if not finished and not item.is_late %} btn-primary{% endif %}" href="{{ url_for('student.homework', homework_id=item.id) }}">{{ "Review" if finished else "Continue" }}</a>
+      <a class="btn btn-sm{% if not finished and not item.is_late %} btn-primary{% endif %}" href="{{ url_for('student.homework', homework_id=item.id) }}">{{ "Review" if finished else ("Continue" if item.started else "Start") }}</a>
     </li>
     {% endfor %}
   </ul>
@@ -46,7 +46,7 @@
 <div class="section-title"><h2 id="bankHeading">Practice bank</h2></div>
 <section class="panel panel-flush" aria-labelledby="bankHeading">
   <form class="row bank-filters" id="practiceFilters" aria-label="Filter practice questions">
-    <div class="field bank-field-wide"><label for="topicFilter">Chapter</label>
+    <div class="field bank-field-wide"><label for="topicFilter">Topic</label>
       <select id="topicFilter" name="topic"><option value="">All chapters</option></select></div>
     <div class="field bank-field"><label for="difficultyFilter">Difficulty</label>
       <select id="difficultyFilter" name="difficulty"><option value="">Any</option></select></div>

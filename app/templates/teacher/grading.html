@@ -1,51 +1,67 @@
 {% extends "teacher/_layout.html" %}
 {% block title %}Grading &amp; Overrides · CodeExam{% endblock %}
+{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">{% endblock %}
 {% block teacher_content %}
 <div class="page-head head-band field-host" data-field="right" data-calm data-motion="scan">
   <div data-field-clear>
     <h1>Grading &amp; Overrides</h1>
-    <p class="lede">Final submissions from students in your exams, newest first.</p>
+    <p class="lede">Choose an exam, then check each student's answers one student at a time.</p>
   </div>
+  {% if exam_options %}
+  <form class="grade-pick" method="get" action="{{ url_for('teacher.grading') }}" data-field-stop>
+    <label for="gradeExam">Exam</label>
+    <select id="gradeExam" name="exam_id">
+      {% for option in exam_options %}
+      <option value="{{ option.id }}"{% if exam and option.id == exam.id %} selected{% endif %}>{{ option.title }} ({{ option.finished }} of {{ option.started }} finished)</option>
+      {% endfor %}
+    </select>
+    <button class="btn" type="submit">Open</button>
+  </form>
+  {% endif %}
 </div>
-<section class="panel panel-flush" aria-label="Final submissions">
-  {% if submissions %}
+
+{% if exam %}
+<section class="panel panel-flush" aria-labelledby="gradeStudentsH">
+  <div class="panel-head grade-head">
+    <h2 id="gradeStudentsH">{{ exam.title }}</h2>
+    <span class="muted small">{{ students|length }} student{{ "" if students|length == 1 else "s" }} took it{% if totals.waiting %}, {{ totals.waiting }} answer{{ "" if totals.waiting == 1 else "s" }} still grading{% endif %}</span>
+    <span class="spacer"></span>
+    {% if students %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('teacher.grade_attempt', session_id=students[0].session_id) }}">Start checking</a>
+    {% endif %}
+  </div>
   <div class="table-wrap">
-    <table class="stack-table grading-table">
+    <table class="stack-table grading-table" id="gradeStudents">
       <thead>
-        <tr><th>Student</th><th>Question</th><th>Tests</th><th class="num">Score</th><th><span class="sr-only">Review</span></th></tr>
+        <tr><th>Student</th><th>Answers</th><th>Grading</th><th class="num">Score</th><th><span class="sr-only">Check</span></th></tr>
       </thead>
       <tbody>
-        {% for item in submissions %}
+        {% for item in students %}
         <tr>
-          <td class="first"><span class="title">{{ item.student }}</span><span class="sub">{{ item.submitted_at|local_time }}</span></td>
-          <td data-label="Question">{{ item.question }}<span class="sub">{{ item.exam }}</span></td>
-          <td data-label="Tests">
-            {% if item.status == "graded" and item.tests_total %}
-            <span class="strip" role="img" aria-label="{{ item.tests_passed }} of {{ item.tests_total }} passed">{% for n in range(item.tests_total) %}<i class="{{ 'p' if n < item.tests_passed else 'f' }}"></i>{% endfor %}</span>
-            {% elif item.status == "error" %}
-            <span class="tag tag-warn">Grader retrying</span>
-            {% elif item.status in ("queued", "running") %}
-            <span class="tag tag-info" title="{{ item.status_label }}">Queued</span>
-            {% else %}
-            <span class="muted">{{ item.status_label }}</span>
-            {% endif %}
+          <td class="first"><span class="title">{{ item.name }}</span><span class="sub">{{ item.email }}</span></td>
+          <td data-label="Answers">{% if item.in_progress %}<span class="tag tag-info">Still taking it</span>{% else %}{{ item.answered }} of {{ item.questions }}{% endif %}</td>
+          <td data-label="Grading">
+            {% if item.waiting %}<span class="tag tag-warn">{{ item.waiting }} waiting</span>
+            {% elif item.answered %}<span class="tag tag-ok">Graded</span>
+            {% else %}<span class="muted">Nothing submitted</span>{% endif %}
           </td>
-          <td class="num" data-label="Score">
-            {% if item.score_text == "—" %}<span class="muted">{{ "Grader retrying" if item.status == "error" else "Waiting" }}</span>
-            {% else %}{{ item.score_text }}{% if item.overridden %}<span class="sub">Overridden{% if item.auto_score is not none %}, auto {{ '%g'|format(item.auto_score) }}{% endif %}</span>{% endif %}{% endif %}
-          </td>
-          <td class="cell-actions"><a class="btn btn-sm" href="{{ url_for('teacher.submission_review', submission_id=item.id) }}" aria-label="Review &amp; override: {{ item.student }}, {{ item.question }}">Review</a></td>
+          <td class="num" data-label="Score">{% if item.in_progress %}<span class="muted">In progress</span>
+            {% elif item.answered and item.waiting == item.answered %}<span class="muted">Waiting</span>
+            {% else %}{{ '%g'|format(item.total) }} / {{ '%g'|format(totals.points) }}{% if item.waiting %}<span class="sub">so far, {{ item.waiting }} still grading</span>{% endif %}{% if item.overridden %}<span class="sub">{{ item.overridden }} overridden</span>{% endif %}{% endif %}</td>
+          <td class="cell-actions"><a class="btn btn-sm" href="{{ url_for('teacher.grade_attempt', session_id=item.session_id) }}" aria-label="Check {{ item.name }}'s answers">Check</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}
+</section>
+{% else %}
+<section class="panel">
   <div class="empty">
     <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-grade"/></svg></span>
-    <p class="empty-title">No submissions yet</p>
-    <p>Student answers for your exams appear here once they submit.</p>
+    <p class="empty-title">No exams to check yet</p>
+    <p>Your exams appear here once a student has started one.</p>
   </div>
-  {% endif %}
 </section>
+{% endif %}
 {% endblock %}

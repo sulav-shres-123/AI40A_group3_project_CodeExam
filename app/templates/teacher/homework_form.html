@@ -1,55 +1,20 @@
 {% extends "teacher/_layout.html" %}
-{% block title %}{{ 'Edit homework' if homework else 'Assign homework' }} · CodeExam{% endblock %}
+{% block title %}{{ 'Edit homework' if homework else 'Homework' }} · CodeExam{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/homework.css') }}">
 {% endblock %}
 
 {% block teacher_content %}
 <div class="homework-page">
-  <a class="crumb" href="{{ url_for('teacher.practice_bank') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Practice questions</a>
+  {% if homework %}<a class="crumb" href="{{ url_for('teacher.homework_new') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Homework</a>{% endif %}
   <div class="page-head">
     <div>
-      <h1>{{ 'Edit homework' if homework else 'Assign homework' }}</h1>
+      <h1>{{ 'Edit homework' if homework else 'Homework' }}</h1>
       <p class="lede">Give one of your classes a set of practice questions with a soft due date. Late attempts are accepted and marked late.</p>
     </div>
   </div>
 
   <div class="grid-2 homework-grid">
-    <form class="panel stack" method="post" id="homeworkForm" aria-labelledby="nhH"
-          action="{{ url_for('teacher.homework_edit', homework_id=homework.id) if homework else url_for('teacher.homework_new') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <h2 id="nhH">{{ 'Homework details' if homework else 'New homework' }}</h2>
-      {% if errors %}
-      <div class="alert alert-err" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
-        <div>{% for message in errors %}{{ message }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>
-      </div>
-      {% endif %}
-      <div class="field"><label for="homeworkTitle">Title</label>
-        <input id="homeworkTitle" name="title" maxlength="255" required value="{{ form.title }}" autocomplete="off"></div>
-      <div class="field"><label for="homeworkClass">Class</label>
-        <select id="homeworkClass" name="class_id" required>
-          <option value="">Choose a class</option>
-          {% for school_class in classes %}
-          <option value="{{ school_class.id }}"{% if (form.class_id|string) == (school_class.id|string) %} selected{% endif %}>{{ school_class.name }} ({{ school_class.section }})</option>
-          {% endfor %}
-        </select></div>
-      <div class="field"><label for="homeworkDue">Due</label>
-        <input id="homeworkDue" name="due_at" type="datetime-local" required value="{{ form.due_at }}" aria-describedby="dueHint">
-        <span class="hint" id="dueHint">Enter the time in UTC. Students see it in their own time.</span></div>
-      <fieldset class="stack-s homework-questions">
-        <legend class="label">Questions</legend>
-        {% for question in questions %}
-        <label class="check"><input type="checkbox" name="question_ids" value="{{ question.id }}"{% if question.id in selected_ids %} checked{% endif %}> {{ question.title }} <span class="muted small">{{ question.topic }}, {{ question.difficulty }}, {{ question.points }} marks</span></label>
-        {% else %}
-        <p class="muted small">No practice questions yet. Create one on the <a href="{{ url_for('teacher.practice_bank') }}">Practice questions page</a> first.</p>
-        {% endfor %}
-      </fieldset>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">{{ 'Save homework' if homework else 'Assign homework' }}</button>
-        {% if homework %}<a class="btn btn-ghost" href="{{ url_for('teacher.homework_new') }}">Cancel</a>{% endif %}
-      </div>
-    </form>
-
     <section class="panel panel-flush" aria-labelledby="yhH">
       <div class="panel-head"><h2 id="yhH">Your homework</h2></div>
       {% if homeworks %}
@@ -58,7 +23,7 @@
         <li>
           <div class="main-col">
             <strong>{{ item.title }}</strong>
-            <span>{{ item.class_name }} ({{ item.class_section }}), {{ item.question_count }} question{{ '' if item.question_count == 1 else 's' }}, due {{ item.due_at|local_time if item.due_at else 'any time' }}</span>
+            <span>{{ item.class_label }}, {{ item.question_count }} question{{ '' if item.question_count == 1 else 's' }}, due {{ item.due_at|local_time if item.due_at else 'any time' }}</span>
           </div>
           <a class="btn btn-sm btn-ghost" href="{{ url_for('teacher.homework_edit', homework_id=item.id) }}" aria-label="Edit {{ item.title }}">Edit</a>
         </li>
@@ -72,6 +37,46 @@
       </div>
       {% endif %}
     </section>
+
+    <form class="panel stack" method="post" id="homeworkForm" aria-labelledby="nhH"
+          action="{{ url_for('teacher.homework_edit', homework_id=homework.id) if homework else url_for('teacher.homework_new') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="nhH">{{ 'Homework details' if homework else 'Assign homework' }}</h2>
+      {% if errors %}
+      <div class="alert alert-err" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+        <div>{% for message in errors %}{{ message }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>
+      </div>
+      {% endif %}
+      <div class="field"><label for="homeworkTitle">Title</label>
+        <input id="homeworkTitle" name="title" maxlength="255" required value="{{ form.title }}" autocomplete="off"></div>
+      <div class="field"><label for="homeworkClass">Class</label>
+        <select id="homeworkClass" name="class_id" required>
+          <option value="">Choose a class</option>
+          {% for school_class in classes %}
+          <option value="{{ school_class.id }}"{% if (form.class_id|string) == (school_class.id|string) %} selected{% endif %}>{{ school_class.name }} {{ school_class.section }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="field"><label for="homeworkDue">Due</label>
+        <input id="homeworkDue" type="datetime-local" required aria-describedby="dueHint">
+        <input type="hidden" name="due_at" id="homeworkDueUtc" value="{{ form.due_at }}">
+        <span class="hint" id="dueHint">Your own time. Students see it in theirs.</span></div>
+      <fieldset class="stack-s homework-questions">
+        <legend class="label">Questions</legend>
+        {% for question in questions %}
+        <label class="check"><input type="checkbox" name="question_ids" value="{{ question.id }}"{% if question.id in selected_ids %} checked{% endif %}> {{ question.title }} <span class="muted small">{{ question.topic }}, {{ question.difficulty }}, {{ question.points }} points</span></label>
+        {% else %}
+        <p class="muted small">No practice questions yet. Create one on the <a href="{{ url_for('teacher.practice_bank') }}">Practice questions page</a> first.</p>
+        {% endfor %}
+      </fieldset>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{{ 'Save homework' if homework else 'Assign homework' }}</button>
+        {% if homework %}<a class="btn btn-ghost" href="{{ url_for('teacher.homework_new') }}">Cancel</a>{% endif %}
+      </div>
+    </form>
   </div>
 </div>
+{% endblock %}
+
+{% block teacher_scripts %}
+<script src="{{ url_for('static', filename='js/homework_form.js') }}" defer></script>
 {% endblock %}

@@ -132,6 +132,8 @@ function renderClassList() {
           ${esc(c.name)} ${esc(c.section)} <span class="muted small">${n} ${n === 1 ? "student" : "students"}</span></label>`;
       }).join("")
     : `<p class="muted small">You have no classes yet. Ask an admin to create one.</p>`;
+  if (typeof examLocked === "function" && examLocked())
+    $("classList").querySelectorAll("input").forEach((box) => { box.disabled = true; });
   renderSummary();
 }
 function pickedClasses() {
@@ -203,11 +205,12 @@ function renderRows() {
       <td class="first"><span class="title">${esc(q.title)}</span><span class="sub">Question ${i + 1}${q.topic ? ", " + esc(q.topic) : ""}</span></td>
       <td class="num" data-label="Points">${Number(q.points) || 0}</td>
       <td data-label="Tests">${testsCell(q)}</td>
-      <td class="cell-actions">
-        <button type="button" class="btn btn-sm btn-ghost btn-icon q-up" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(q.title)} up">${icon("chev-d")}</button>
+      <td class="cell-actions">${examLocked()
+        ? `<button type="button" class="btn btn-sm btn-ghost" data-act="edit">Edit text</button>`
+        : `<button type="button" class="btn btn-sm btn-ghost btn-icon q-up" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(q.title)} up">${icon("chev-d")}</button>
         <button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="down" ${i === questions.length - 1 ? "disabled" : ""} aria-label="Move ${esc(q.title)} down">${icon("chev-d")}</button>
         <button type="button" class="btn btn-sm btn-ghost" data-act="edit">Edit</button>
-        <button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="del" aria-label="Remove ${esc(q.title)}">${icon("trash")}</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="del" aria-label="Remove ${esc(q.title)}">${icon("trash")}</button>`}
       </td>
     </tr>`).join("")}</tbody></table></div>`
     : `<div class="empty"><span class="empty-icon">${icon("code")}</span><p class="empty-title">No questions yet</p><p>Add a question with sample and hidden tests. Students only ever see the samples.</p><button type="button" class="btn btn-primary" data-act="add">Add question</button></div>`;
@@ -219,7 +222,7 @@ function renderSummary() {
   const dur = Number(form.duration.value) || 0;
   const picked = pickedClasses();
   $("sClasses").textContent = picked.length
-    ? picked.map((c) => `${c.name} – ${c.section}`).join(", ")
+    ? picked.map((c) => `${c.name} ${c.section}`).join(", ")
     : "None yet";
   $("sStudents").textContent = picked.reduce((s, c) => s + (Number(c.student_count) || 0), 0);
   $("sDur").textContent = dur;
@@ -280,7 +283,7 @@ $("qRows").addEventListener("click", async (e) => {
   if (!row) return;
   const i = questions.findIndex((q) => q.id === Number(row.dataset.id));
   if (b.dataset.act === "edit") return openEditor(questions[i]);
-  if (b.dataset.act === "del" && confirm("Delete this question?")) {
+  if (b.dataset.act === "del" && await confirmAction({ title: "Delete this question?", body: "Its test cases are deleted with it.", confirm: "Delete question", danger: true })) {
     const q = questions[i];
     if (editingExamId && q.server) {
       b.disabled = true;
@@ -300,18 +303,20 @@ $("qRows").addEventListener("click", async (e) => {
 });
 
 /* ================= PAGE 2: question editor ================= */
-function testRow(t, i) {
+function testRow(t, i, locked) {
   const n = i + 1;
+  const ro = locked ? " readonly" : "";
   return `<tr class="test" data-t="${i}">
     <td class="num">${n}</td>
-    <td><textarea class="mono" rows="1" data-tf="input" placeholder="2 3" aria-label="Input for test ${n}">${esc(t.input)}</textarea></td>
-    <td><textarea class="mono" rows="1" data-tf="output" placeholder="5" aria-label="Expected output for test ${n}">${esc(t.output)}</textarea></td>
-    <td><input type="checkbox" data-tf="hidden" ${t.hidden ? "checked" : ""} aria-label="Test ${n} hidden"></td>
-    <td><button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="delTest" aria-label="Remove test ${n}">${icon("trash")}</button></td>
+    <td><textarea class="mono" rows="1" data-tf="input" placeholder="2 3" aria-label="Input for test ${n}"${ro}>${esc(t.input)}</textarea></td>
+    <td><textarea class="mono" rows="1" data-tf="output" placeholder="5" aria-label="Expected output for test ${n}"${ro}>${esc(t.output)}</textarea></td>
+    <td><input type="checkbox" data-tf="hidden" ${t.hidden ? "checked" : ""} aria-label="Test ${n} hidden"${locked ? " disabled" : ""}></td>
+    <td>${locked ? "" : `<button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="delTest" aria-label="Remove test ${n}">${icon("trash")}</button>`}</td>
   </tr>`;
 }
 function renderEditor() {
   const q = draft;
+  const testsLocked = examLocked() && Boolean(editingId);
   $("qForm").innerHTML = `
     <div class="alert alert-err editor-error" id="editorErr" role="alert"></div>
     <div class="form-grid">
@@ -320,10 +325,8 @@ function renderEditor() {
       <div class="field"><label for="qDifficulty">Difficulty</label><select id="qDifficulty" data-f="difficulty">
         ${["Easy", "Medium", "Hard"].map((level) => `<option value="${level}" ${q.difficulty === level ? "selected" : ""}>${level}</option>`).join("")}
       </select></div>
-      <div class="field"><label for="qPoints">Points</label><input id="qPoints" type="number" data-f="points" min="1" max="100" value="${q.points}"></div>
+      <div class="field"><label for="qPoints">Points</label><input id="qPoints" type="number" data-f="points" min="1" max="100" value="${q.points}"${examLocked() && editingId ? " disabled" : ""}></div>
       <div class="field"><label for="qLang">Language</label><input id="qLang" type="text" value="Python 3" readonly></div>
-      <div class="field"><label for="qCpu">CPU time limit (ms)</label><input id="qCpu" type="number" data-f="cpu" min="100" max="20000" step="100" value="${q.cpu}"></div>
-      <div class="field"><label for="qMem">Memory limit (MB)</label><input id="qMem" type="number" data-f="mem" min="16" max="2048" step="16" value="${q.mem}"></div>
       <div class="field full"><label for="qStatement">Problem statement</label>
         <textarea id="qStatement" data-f="body" rows="7" placeholder="Describe the task, the input and output format, and any constraints." aria-describedby="qStatementHint">${esc(q.body)}</textarea>
         <span class="hint" id="qStatementHint">You can use **bold** and \`code\`.</span>
@@ -337,9 +340,11 @@ function renderEditor() {
     <fieldset class="stack-s test-fieldset">
       <legend class="label section-label">Test cases</legend>
       <div class="table-wrap"><table class="author-tests"><thead><tr><th>#</th><th>Input</th><th>Expected output</th><th>Hidden</th><th><span class="sr-only">Remove</span></th></tr></thead>
-        <tbody>${q.tests.map(testRow).join("")}</tbody></table></div>
-      <p class="muted small">Trailing spaces and blank lines at the end are ignored when outputs are compared.</p>
-      <div><button type="button" class="btn btn-sm" data-act="addTest">${icon("plus")}Add test case</button></div>
+        <tbody>${q.tests.map((t, i) => testRow(t, i, testsLocked)).join("")}</tbody></table></div>
+      <p class="muted small">${testsLocked
+        ? "Students have started this exam, so points and test cases are fixed. You can still correct the title, statement and starter code."
+        : "Trailing spaces and blank lines at the end are ignored when outputs are compared."}</p>
+      ${testsLocked ? "" : `<div><button type="button" class="btn btn-sm" data-act="addTest">${icon("plus")}Add test case</button></div>`}
     </fieldset>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">${editingId ? "Save changes" : "Save question"}</button>
@@ -440,8 +445,8 @@ $("qForm").addEventListener("submit", async (e) => {
   $("qErr").textContent = "";
   leaveEditor();
 });
-$("backBtn").addEventListener("click", () => {
-  if (!draft || confirm("Leave without saving this question?")) leaveEditor();
+$("backBtn").addEventListener("click", async () => {
+  if (!draft || await confirmAction({ title: "Leave without saving?", body: "What you typed for this question will be lost.", confirm: "Leave", danger: true })) leaveEditor();
 });
 function leaveEditor() { draft = null; editingId = null; location.hash = "create"; }
 
@@ -452,6 +457,23 @@ let examFilter = "";     // "" = All; otherwise draft, published or closed
 let showArchived = false; // the table shows archived exams only
 let editingExamId = null;
 let loadedExam = null;   // the exam as the server returned it while editing
+// #55: once students have started, the server refuses class, question and test changes,
+// so the editor doesn't offer them
+const examLocked = () => Boolean(loadedExam && loadedExam.can_delete === false);
+function applyExamLock() {
+  const locked = examLocked();
+  $("importBtn").hidden = locked;
+  $("addQ").hidden = locked;
+  $("cancelBtn").hidden = locked;
+  const schedule = form.querySelector('[data-status="Scheduled"]');
+  const draftBtn = form.querySelector('[data-status="Draft"]');
+  if (schedule) schedule.hidden = locked;
+  if (draftBtn) draftBtn.textContent = locked ? "Save changes" : "Save draft";
+  if (draftBtn) draftBtn.classList.toggle("btn-primary", locked);
+  const checklist = $("sChecklist");
+  if (checklist && checklist.parentElement) checklist.parentElement.hidden = locked;
+  $("classList").querySelectorAll("input").forEach((box) => { box.disabled = locked; });
+}
 const fromServer = (s) => (s ? new Date(s + "Z") : null);
 function toLocalInput(date) {
   if (!date) return "";
@@ -488,9 +510,9 @@ function examTable(list) {
       const primary = e.status === "archived"
         ? `<button type="button" class="btn btn-sm" data-act="unarchive">Unarchive</button>`
         : s === "Live" ? `<a class="btn btn-sm" href="/teacher/exams/${id}/monitor">Monitor</a>`
-        : s === "Closed" ? `<a class="btn btn-sm" href="/teacher/exams/${id}/results">Results</a>`
+        : s === "Closed" ? `<a class="btn btn-sm" href="/teacher/grading?exam_id=${id}">Check answers</a>`
         : `<button type="button" class="btn btn-sm" data-act="edit">${s === "Draft" ? "Continue editing" : "Edit"}</button>`;
-      const menu = e.status === "archived" ? "" : `<details class="menu"><summary class="btn btn-sm btn-ghost btn-icon" aria-label="More actions for ${esc(e.title)}">${icon("more")}</summary><div class="menu-list" role="menu">${s !== "Live" ? `<a href="/teacher/exams/${id}/monitor" role="menuitem">Live monitor</a>` : ""}${s !== "Closed" ? `<a href="/teacher/exams/${id}/results" role="menuitem">Results</a>` : ""}<button type="button" role="menuitem" data-act="extensions">Time extensions</button>${s === "Live" || s === "Closed" ? `<button type="button" role="menuitem" data-act="edit">View details</button>` : ""}<hr>${e.status === "published" && !e.has_started
+      const menu = e.status === "archived" ? "" : `<details class="menu"><summary class="btn btn-sm btn-ghost btn-icon" aria-label="More actions for ${esc(e.title)}">${icon("more")}</summary><div class="menu-list" role="menu">${s !== "Live" ? `<a href="/teacher/exams/${id}/monitor" role="menuitem">Live monitor</a>` : ""}<a href="/teacher/exams/${id}/results" role="menuitem">Results</a>${s === "Live" ? `<a href="/teacher/grading?exam_id=${id}" role="menuitem">Check answers</a>` : ""}<button type="button" role="menuitem" data-act="extensions">Time extensions</button>${s === "Live" || s === "Closed" ? `<button type="button" role="menuitem" data-act="edit">View details</button>` : ""}<hr>${e.status === "published" && !e.has_started
             ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" role="menuitem" data-act="archive">Archive</button>${e.has_started
             ? "" : `<button type="button" class="btn small danger" data-act="del">Delete</button>`}</div></details>`;
       return `<tr data-id="${id}"${s === "Live" ? ' class="is-live"' : ""}>
@@ -568,22 +590,30 @@ function renderDashboard() {
   const live = st.filter((s) => s === "Live").length;
   $("navLiveCount").textContent = live + " live";
   $("navLive").hidden = live === 0;
-  const liveExam = allExams.find((e) => examStatus(e) === "Live");
+  // the card features a live exam someone is still sitting or can still start (#66):
+  // once every student has submitted there is nothing left to watch
+  const liveExams = allExams.filter((e) => examStatus(e) === "Live");
+  const stillRunning = (e) => {
+    const n = e.sessions;
+    return !n || !n.students || n.submitted < n.students;
+  };
+  const liveExam = liveExams.find(stillRunning) || null;
   renderLiveCard(liveExam);
   const navMonitor = $("navMonitor");
-  if (navMonitor && liveExam) {
-    navMonitor.href = `/teacher/exams/${Number(liveExam.id)}/monitor`;
-    navMonitor.title = `Open live monitor for ${liveExam.title}`;
+  const monitored = liveExam || liveExams[0];
+  if (navMonitor && monitored) {
+    navMonitor.href = `/teacher/exams/${Number(monitored.id)}/monitor`;
+    navMonitor.title = `Open live monitor for ${monitored.title}`;
   }
   renderFilterButtons();
   $("examList").innerHTML = exams.length
     ? examTable(exams)
     : (showArchived ? emptyArchived : (allExams.length ? emptyFiltered : emptyExams));
 }
-function startNewExam() {
+async function startNewExam() {
   if (onExtensionPage()) { location.href = "/teacher/dashboard#create"; return; }
   const inForm = !$("examView").hidden || !$("questionView").hidden;
-  if (inForm && (form.title.value.trim() || questions.length) && !confirm("Start a new exam? What you typed so far will be cleared.")) return;
+  if (inForm && (form.title.value.trim() || questions.length) && !(await confirmAction({ title: "Start a new exam?", body: "What you typed so far will be cleared.", confirm: "Start new exam", danger: true }))) return;
   draft = null; resetAll(); editingExamId = null; location.hash = "create";
   if (location.hash === "#create") route();
 }
@@ -633,6 +663,8 @@ async function openExam(examId) {
     questions.push(q);
   }
   if (testsFailed) toast("Some test cases could not be loaded.");
+  applyExamLock();
+  renderRows();
 
   location.hash = "create";
   route();
@@ -646,7 +678,18 @@ async function onExamTableClick(ev) {
   if (b.dataset.act === "edit") return openExam(examId);
   if (b.dataset.act === "extensions") return openExtensions(examId);
   if (b.dataset.act === "archive") {
-    if (!confirm("Archive this exam? You can unarchive it later.")) return;
+    const archived = exams.find((e) => e.id === examId);
+    const live = archived && examStatus(archived) === "Live";
+    const ok = await confirmAction(live ? {
+      title: "Archive a live exam?",
+      body: "This exam is open now. Students who have not started can no longer start it. Students already writing keep their time and are submitted at their deadline.",
+      confirm: "Archive live exam", danger: true
+    } : {
+      title: "Archive this exam?",
+      body: "It moves to the archived list with its results. You can unarchive it later.",
+      confirm: "Archive"
+    });
+    if (!ok) return;
     b.disabled = true;
     try {
       await api(`/api/exams/${examId}/archive`, { method: "POST" });
@@ -659,7 +702,7 @@ async function onExamTableClick(ev) {
     return;
   }
   if (b.dataset.act === "unpublish") {
-    if (!confirm("Unpublish this exam? Students will no longer see it, and it goes back to drafts.")) return;
+    if (!(await confirmAction({ title: "Unpublish this exam?", body: "Students will no longer see it, and it goes back to drafts.", confirm: "Unpublish" }))) return;
     b.disabled = true;
     try {
       await api(`/api/exams/${examId}/unpublish`, { method: "POST" });
@@ -678,7 +721,8 @@ async function onExamTableClick(ev) {
     b.disabled = true;
     try {
       const data = await api(`/api/exams/${examId}/unarchive`, { method: "POST" });
-      toast(data.status === "closed" ? "Moved to completed" : "Back to drafts");
+      toast({ published: "Exam restored. It is published again.", closed: "Exam restored as closed.",
+              draft: "Exam restored to drafts." }[data.status] || "Exam restored.");
       loadExams();
     } catch (err) {
       toast(err.message || "Could not unarchive the exam.");
@@ -687,7 +731,7 @@ async function onExamTableClick(ev) {
     return;
   }
   if (b.dataset.act !== "del") return;
-  if (!confirm("Delete this exam and all its questions?")) return;
+  if (!(await confirmAction({ title: "Delete this exam?", body: "The exam and all its questions are deleted. This can't be undone.", confirm: "Delete exam", danger: true }))) return;
   b.disabled = true;
   try {
     await api(`/api/exams/${examId}`, { method: "DELETE" });
@@ -730,19 +774,19 @@ document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")
 $("newExamBtn").addEventListener("click", startNewExam);
 const sideCreate = $("sideCreate");
 if (sideCreate) sideCreate.addEventListener("click", startNewExam);
-$("toDash").addEventListener("click", () => {
-  if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
+$("toDash").addEventListener("click", async () => {
+  if ((form.title.value.trim() || questions.length) && !(await confirmAction({ title: "Leave without saving?", body: "What you typed for this exam will be lost.", confirm: "Leave", danger: true }))) return;
   location.hash = "dashboard";
 });
 
 /* ================= time extensions (US-09) ================= */
 let extExamId = null;
+// The same words, colours and icons as the live monitor.
 function extStatus(row) {
-  if (row.can_extend) return { label: "Active", cls: "active" };
-  if (row.status === "not_started") return { label: "Not started", cls: "" };
-  if (row.status === "submitted") return { label: "Submitted", cls: "submitted" };
-  if (row.status === "expired") return { label: "Expired", cls: "ended" };
-  return { label: "Ended", cls: "ended" };
+  if (row.can_extend) return { label: "In progress", cls: "active", icon: "clock" };
+  if (row.status === "not_started") return { label: "Not started", cls: "", icon: "" };
+  if (row.status === "submitted") return { label: "Submitted", cls: "submitted", icon: "check" };
+  return { label: "Time is up", cls: "ended", icon: "alert" };
 }
 function extSummary(row) {
   const parts = [];
@@ -786,10 +830,10 @@ function clockText(seconds) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
   return h ? `${h}:${pad2(m)}:${pad2(r)}` : `${pad2(m)}:${pad2(r)}`;
 }
-const EXT_TAGS = { active: "tag tag-ok", submitted: "tag tag-info", ended: "tag", "": "tag" };
+const EXT_TAGS = { active: "tag tag-info", submitted: "tag tag-ok", ended: "tag tag-warn", "": "tag" };
 function renderExtensions(students) {
   if (!students.length) {
-    $("extList").innerHTML = `<div class="empty"><span class="empty-icon">${icon("clock")}</span><p class="empty-title">No students in this exam's classes yet</p><p>You can add time once a student has a session.</p></div>`;
+    $("extList").innerHTML = `<div class="empty"><span class="empty-icon">${icon("clock")}</span><p class="empty-title">No students in this exam's classes yet</p><p>Assign a class to the exam to set extra time for its students.</p></div>`;
     return;
   }
   $("extList").innerHTML = `<div class="table-wrap"><table class="stack-table ext-table">
@@ -800,22 +844,25 @@ function renderExtensions(students) {
     const deadline = row.deadline_at ? fmt(fromServer(row.deadline_at)) : "–";
     const summary = extSummary(row);
     const formId = `extForm${sid}`;
-    const fields = row.can_extend
-      ? `<span class="ext-fields"><label class="ext-field">Multiplier <input type="number" name="time_multiplier" form="${formId}" min="1" max="10" step="0.05" value="${Number(row.time_multiplier)}" required></label>
-          <label class="ext-field">Extra minutes <input type="number" name="extra_minutes" form="${formId}" min="0" max="1440" step="1" value="${Number(row.extra_minutes)}" required></label></span>`
-      : `<span class="muted small ext-note">${row.session_id === null
-          ? "Extra time can be granted once the student starts this exam."
-          : "This session has ended; extra time can no longer be granted."}</span>`;
-    const action = row.can_extend
-      ? `<form class="ext-form" id="${formId}" data-session-id="${sid}" data-student-name="${esc(row.name)}">
-          <button type="submit" class="btn btn-sm">Add time</button>
+    // Not started yet: the time is set now and applies when the student presses Start.
+    const planning = !row.can_extend && row.can_plan;
+    const editable = row.can_extend || planning;
+    const fieldsId = `extFields${Number(row.student_id)}`;
+    const fields = editable
+      ? `<span class="ext-fields" id="${fieldsId}"><label class="ext-field">Time multiplier <input type="number" name="time_multiplier" form="${formId}" min="1" max="10" step="0.05" value="${Number(row.time_multiplier)}" required></label>
+          <label class="ext-field">Total extra minutes <input type="number" name="extra_minutes" form="${formId}" min="0" max="1440" step="1" value="${Number(row.extra_minutes)}" required></label></span>
+          <span class="ext-now">${summary === "No extension yet" ? "No extra time" : "Now: " + esc(summary)}${planning && summary !== "No extension yet" ? ", from the start" : ""}</span>`
+      : `<span class="muted small ext-note">${summary !== "No extension yet" ? "Had " + esc(summary) + ". " : ""}This session has ended; extra time can no longer be given.</span>`;
+    const action = editable
+      ? `<form class="ext-form" id="${formId}" data-session-id="${row.can_extend ? sid : ""}" data-student-id="${Number(row.student_id)}" data-student-name="${esc(row.name)}">
+          <button type="submit" class="btn btn-sm" aria-describedby="${fieldsId}">${planning ? "Set before start" : "Save extra time"}</button>
           <span class="error-text ext-row-error" role="alert"></span>
         </form>`
       : "";
     return `<tr data-student-id="${Number(row.student_id)}">
-      <td class="first"><span class="title">${esc(row.name)}</span><span class="sub">${esc(row.email)}${summary !== "No extension yet" ? ". Has " + esc(summary) : ""}</span></td>
-      <td data-label="Status"><span class="${EXT_TAGS[st.cls] || "tag"}">${st.label}</span></td>
-      <td data-label="Deadline">${deadline}</td>
+      <td class="first"><span class="title">${esc(row.name)}</span><span class="sub">${esc(row.email)}</span></td>
+      <td data-label="Status"><span class="${EXT_TAGS[st.cls] || "tag"}">${st.icon ? icon(st.icon) : ""}${st.label}</span></td>
+      <td data-label="Deadline" class="nowrap">${deadline}</td>
       <td class="num" data-label="Time left">${row.can_extend ? clockText(row.seconds_left) : "–"}</td>
       <td data-label="Extra time">${fields}</td>
       <td class="cell-actions">${action}</td>
@@ -830,15 +877,18 @@ $("extList").addEventListener("submit", async (e) => {
   errorEl.textContent = "";
   const button = formEl.querySelector('button[type="submit"]');
   if (button) button.disabled = true;
+  const body = JSON.stringify({
+    time_multiplier: Number(formEl.elements.time_multiplier.value),
+    extra_minutes: Number(formEl.elements.extra_minutes.value)
+  });
   try {
-    await api(`/api/sessions/${formEl.dataset.sessionId}/extension`, {
-      method: "POST",
-      body: JSON.stringify({
-        time_multiplier: Number(formEl.elements.time_multiplier.value),
-        extra_minutes: Number(formEl.elements.extra_minutes.value)
-      })
-    });
-    toast(`Extra time granted to ${formEl.dataset.studentName || "student"}`);
+    if (formEl.dataset.sessionId) {
+      await api(`/api/sessions/${formEl.dataset.sessionId}/extension`, { method: "POST", body });
+      toast(`Extra time saved for ${formEl.dataset.studentName || "the student"}. Their deadline is updated.`);
+    } else {
+      await api(`/api/exams/${extExamId}/students/${formEl.dataset.studentId}/extra-time`, { method: "POST", body });
+      toast(`Extra time set for ${formEl.dataset.studentName || "the student"}. It applies when they start.`);
+    }
     await loadExtensions(extExamId);
   } catch (err) {
     const fields = err.fields || {};
@@ -908,6 +958,12 @@ if (onExtensionPage()) {
 } else {
   window.addEventListener("hashchange", route);
   route();
+  // #25: the Question Bank's "Open exam" link is /teacher/dashboard?edit=<exam id>
+  const editRequest = Number(new URLSearchParams(location.search).get("edit")) || null;
+  if (editRequest) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    loadExams().then(() => openExam(editRequest));
+  }
 }
 
 /* ================= publish (US-08) ================= */
@@ -1011,7 +1067,11 @@ form.addEventListener("submit", async (e) => {
       payload.closes_at = newClose ? newClose.toISOString() : null;
 
     const saveClassList = classesChanged();
-    if (!Object.keys(payload).length && !saveClassList && !wantsPublish) { toast("Nothing to change."); return; }
+    if (!Object.keys(payload).length && !saveClassList && !wantsPublish) {
+      toast(examLocked() ? "No changes to save. Change the title, notes or warning first."
+        : "No changes to save yet.");
+      return;
+    }
 
     const button = e.submitter;
     if (button) button.disabled = true;
@@ -1151,6 +1211,7 @@ function resetAll() {
   editingExamId = null;
   selectedClassIds.clear();
   loadedClassIds = [];
+  applyExamLock();
   renderClassList();
   renderRows();
 }

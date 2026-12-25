@@ -4,15 +4,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/practice_author.css') }}">
 {% endblock %}
 
-{% macro test_row(test=none) %}
-<tr class="test-row">
-  <td class="num test-number"></td>
-  <td><textarea name="test_stdin" rows="1" class="code-input practice-test-stdin" aria-label="Input">{{ test.stdin if test else "" }}</textarea></td>
-  <td><textarea name="test_expected" rows="1" class="code-input practice-test-output" aria-label="Expected output">{{ test.expected_stdout if test else "" }}</textarea></td>
-  <td><input type="hidden" name="test_is_hidden" value="0"><input type="checkbox" name="test_is_hidden" value="1" aria-label="Hidden test"{% if test and test.is_hidden %} checked{% endif %}></td>
-  <td><button class="btn btn-ghost btn-sm" type="button" data-remove-test aria-label="Remove test case"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
-</tr>
-{% endmacro %}
+{% from "partials/_test_table.html" import test_table %}
 
 {% block student_content %}
 <a class="crumb" href="{{ url_for('student.practice_bank') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Practice &amp; Homework</a>
@@ -52,16 +44,7 @@
     <fieldset class="stack-s author-tests">
       <legend class="section-label">Test cases</legend>
       <p class="muted small">Classmates see visible tests when they attempt the question. Hidden tests run when they submit.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>#</th><th>Input</th><th>Expected output</th><th>Hidden</th><th><span class="sr-only">Remove</span></th></tr></thead>
-          <tbody id="authorTestRows" data-test-rows>
-            {% for test in tests %}{{ test_row(test) }}{% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <template data-test-template>{{ test_row() }}</template>
-      <div><button class="btn btn-sm" type="button" id="addAuthorTest" data-add-test><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add test case</button></div>
+      {{ test_table(tests, "authorTestRows") }}
     </fieldset>
     <div class="form-actions"><button class="btn btn-primary" type="submit" id="submitPracticeQuestion">Submit for approval</button></div>
   </form>

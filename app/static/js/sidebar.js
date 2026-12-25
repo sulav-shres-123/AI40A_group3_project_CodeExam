@@ -35,4 +35,21 @@
     document.querySelectorAll('details.menu[open]').forEach(function (d) { d.removeAttribute('open'); d.querySelector('summary').focus(); });
     setNav(false);
   });
+
+  // Success notices ("Your new password is saved.") go away after a while, and as soon as the
+  // page switches view by its #hash, so they never sit above a screen they don't belong to.
+  // Error notices stay until the page changes.
+  var notices = document.querySelectorAll('.flash-list .flash-success');
+  function clearNotices() {
+    notices.forEach(function (n) {
+      var list = n.parentNode;
+      n.remove();
+      if (list && !list.children.length) list.remove();
+    });
+    notices = [];
+  }
+  if (notices.length) {
+    setTimeout(clearNotices, 8000);
+    window.addEventListener('hashchange', clearNotices, { once: true });
+  }
 })();

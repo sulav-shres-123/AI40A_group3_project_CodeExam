@@ -10,6 +10,11 @@
 .users-alert[hidden], .alert[hidden], .created-panel[hidden], [id="auClassField"][hidden] { display: none; }
 .created-panel { background: var(--ok-soft); }
 .edit-dialog .dlg-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
+.users-alert:has(> .alert[hidden]) { display: none; }
+[id="euRoleField"][hidden] { display: none; }
+.nowrap { white-space: nowrap; }
+/* The last rows open their Manage menu upwards, so it doesn't push a scrollbar onto the table. */
+#users tr:nth-last-child(-n+2):not(:first-child) .menu-list { top: auto; bottom: calc(100% + var(--s1)); }
 
 /* Classes */
 .classes-grid { align-items: start; }

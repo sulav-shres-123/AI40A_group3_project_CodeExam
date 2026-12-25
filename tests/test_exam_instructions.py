@@ -133,7 +133,7 @@ def test_submitted_exam_links_to_the_result(app, client, login, user_id, monkeyp
     page = client.get(f"/student/exams/{exam_id}/instructions").get_data(as_text=True)
     assert "You have already submitted this exam." in page
     assert 'id="view-result"' in page
-    assert "/student/submissions" in page
+    assert f"/student/exams/{exam_id}/result" in page
 
 
 def test_workspace_gets_the_warning_count_and_past_switches(

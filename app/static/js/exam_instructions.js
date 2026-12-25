@@ -70,6 +70,10 @@
       if (response.ok && body.deadline_at && body.session_id) {
         deadlineLine.classList.remove("muted");
         deadlineLine.textContent = "Exam started. Opening your workspace…";
+        // The workspace's first load straight after Start is not a reconnect (US-17).
+        if (response.status === 201) {
+          try { sessionStorage.setItem("ce-fresh-start-" + body.session_id, "1"); } catch (e) { /* storage off */ }
+        }
         location.href = "/student/sessions/" + body.session_id + "/workspace";
         return;
       }

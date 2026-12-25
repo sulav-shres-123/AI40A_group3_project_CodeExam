@@ -233,7 +233,7 @@ class QuestionApiController(ExamContentController):
             body = self._set_body(practice_set)
             school_class = (SchoolClass.find_by_id(practice_set.class_id)
                             if practice_set.class_id is not None else None)
-            body["class_name"] = (f"{school_class.name} - {school_class.section}"
+            body["class_name"] = (f"{school_class.name} {school_class.section}"
                                   if school_class else None)
             items.append(body)
         return self.ok({"sets": items})
@@ -243,7 +243,133 @@ class QuestionApiController(ExamContentController):
         data, failure = self.json_body(allow_empty=True)
         if failure:
             return failure
+        title, class_id, question_ids, errors = self._read_set(data)
+        if errors:
+            return self.invalid(errors)
 
+        with self.transaction():
+            practice_set = PracticeSet.create(self.current_user.id, title.strip(), class_id)
+            practice_set.set_questions(question_ids)
+        body = practice_set.to_dict()
+        body["question_ids"] = practice_set.question_ids()
+        return self.created(body)
+
+    def _owned_set(self, set_id):
+        practice_set = PracticeSet.find_by_id(set_id)
+        if practice_set is None:
+            return None, self.error("Practice set not found.", status=404)
+        if practice_set.teacher_id != self.current_user.id:
+            return None, self.error("You do not have access to this practice set.", status=403)
+        return practice_set, None
+
+    def update_practice_set(self, set_id):
+        """#26: change a set's title, class or questions (same rules as creating one)."""
+        practice_set, failure = self._owned_set(set_id)
+        if failure:
+            return failure
+        data, failure = self.json_body(allow_empty=True)
+        if failure:
+            return failure
+        title, class_id, question_ids, errors = self._read_set(data)
+        if errors:
+            return self.invalid(errors)
+        with self.transaction():
+            practice_set = practice_set.save(title=title.strip(), class_id=class_id)
+            practice_set.set_questions(question_ids)
+        return self.ok(self._set_body(practice_set))
+
+    def delete_practice_set(self, set_id):
+        """#26: remove a set; its questions stay in the practice bank."""
+        practice_set, failure = self._owned_set(set_id)
+        if failure:
+            return failure
+        PracticeSet.delete(practice_set.id)
+        return self.no_content()
+
+    def update_practice(self, question_id):
+        """#26: save a practice question and replace its test cases in one go."""
+        question, failure = self.owned_question(question_id)
+        if failure:
+            return failure
+        if question.exam_id is not None or question.source == "student":
+            return self.error("Only your own practice questions can be edited here.", status=403)
+        data, failure = self.json_body()
+        if failure:
+            return failure
+        values, errors = _read_question_fields(data)
+        tests, test_errors = _read_practice_tests(data)
+        if test_errors:
+            errors.update(test_errors)
+        if errors:
+            return self.invalid(errors)
+        with self.transaction():
+            question = question.save(
+                title=values["title"], statement=values["statement"],
+                starter_code=values.get("starter_code", ""), points=values["points"],
+                topic=values["topic"], difficulty=values["difficulty"])
+            for test in TestCase.all_for_question(question.id):
+                TestCase.delete(test.id)
+            saved_tests = [TestCase.create(question.id, test["stdin"], test["expected_stdout"],
+                                           is_hidden=test["is_hidden"]) for test in tests]
+        body = question.to_dict()
+        body["tests"] = [test.to_dict() for test in saved_tests]
+        return self.ok(body)
+
+    def delete_practice(self, question_id):
+        """#26: delete a practice question nobody has worked on. Once a student has tried it
+        or it is in a homework, it stays, so their history and the homework keep it."""
+        question, failure = self.owned_question(question_id)
+        if failure:
+            return failure
+        if question.exam_id is not None or question.source == "student":
+            return self.error("Only your own practice questions can be deleted here.", status=403)
+        from app.database import get_db
+        used = get_db().fetch_one(
+            """SELECT (SELECT COUNT(*) FROM practice_attempts WHERE question_id = %s)
+                    + (SELECT COUNT(*) FROM homework_questions WHERE question_id = %s) AS n""",
+            (question.id, question.id))
+        if used and int(used["n"]):
+            message = ("Students have worked on this question or it is in a homework, so it "
+                       "can't be deleted. You can still edit it.")
+            return self.error(message, status=409, fields={"question": message})
+        Question.delete(question.id)
+        return self.no_content()
+
+    def copy_into_exam(self, exam_id):
+        """#25: copy one of your questions (from another exam or your practice questions),
+        with its test cases, to the end of this exam. Refused once the exam has started."""
+        exam, failure = self.owned_exam(exam_id)
+        if failure:
+            return failure
+        failure = self.refuse_if_started(exam.id, "exam")
+        if failure:
+            return failure
+        data, failure = self.json_body()
+        if failure:
+            return failure
+        source_id, message = parse_number(data.get("question_id"), "question_id",
+                                          integer=True, minimum=1)
+        if message:
+            return self.invalid({"question_id": message})
+        source, failure = self.owned_question(source_id)
+        if failure:
+            return failure
+        with self.transaction():
+            question = Question.create(
+                exam_id=exam.id, author_id=self.current_user.id, title=source.title,
+                statement=source.statement, starter_code=source.starter_code or "",
+                points=source.points, cpu_limit=source.cpu_limit,
+                memory_limit=source.memory_limit, topic=source.topic or DEFAULT_TOPIC,
+                difficulty=source.difficulty or DEFAULT_DIFFICULTY)
+            tests = [TestCase.create(question.id, test.stdin, test.expected_stdout,
+                                     is_hidden=bool(test.is_hidden), weight=test.weight or 1)
+                     for test in TestCase.all_for_question(source.id)]
+        body = question.to_dict()
+        body["tests"] = [test.to_dict() for test in tests]
+        return self.created(body)
+
+    def _read_set(self, data):
+        """(title, class_id, question_ids, errors) for a practice set form."""
         errors = {}
         title = data.get("title")
         if not isinstance(title, str) or not title.strip():
@@ -279,16 +405,7 @@ class QuestionApiController(ExamContentController):
                     break
                 if value not in question_ids:
                     question_ids.append(value)
-
-        if errors:
-            return self.invalid(errors)
-
-        with self.transaction():
-            practice_set = PracticeSet.create(self.current_user.id, title.strip(), class_id)
-            practice_set.set_questions(question_ids)
-        body = practice_set.to_dict()
-        body["question_ids"] = practice_set.question_ids()
-        return self.created(body)
+        return title, class_id, question_ids, errors
 
     def update(self, question_id):
         question, failure = self.owned_question(question_id)

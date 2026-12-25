@@ -147,6 +147,24 @@ class Question(BaseModel):
         } for row in rows]
 
     @classmethod
+    def list_moderated_for_teacher(cls, teacher_id, limit=30):
+        """Student questions from this teacher's classes that were approved or rejected,
+        newest first, so a handled item can still be found (#65)."""
+        rows = cls.db().fetch_all(
+            """SELECT q.*, u.name AS author_name
+               FROM questions q
+               JOIN users u ON u.id = q.author_id
+               WHERE q.exam_id IS NULL AND q.source = 'student'
+                 AND q.moderation_status IN ('approved', 'rejected')
+                 AND EXISTS (
+                   SELECT 1 FROM class_students cs
+                   JOIN classes c ON c.id = cs.class_id
+                   WHERE cs.student_id = q.author_id AND c.teacher_id = %s)
+               ORDER BY q.id DESC LIMIT %s""", (teacher_id, int(limit)))
+        return [{"question": cls.from_row(row), "author_name": row["author_name"]}
+                for row in rows]
+
+    @classmethod
     def practice_topics(cls, student_id=None):
         scope, params = cls._practice_scope(student_id)
         rows = cls.db().fetch_all(

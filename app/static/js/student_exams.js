@@ -88,7 +88,7 @@
           ? "Opens " + formatTime(exam.opens_at, true) : "Not open yet" };
       case "submitted":
         return { tone: "tag-ok", text: exam.score === null || exam.score === undefined
-          ? "Submitted, being graded" : "Submitted, " + Number(exam.score).toFixed(2) + " / " + total };
+          ? "Submitted, being graded" : "Submitted, " + Number(Number(exam.score).toFixed(2)) + " / " + total };
       default:
         return { tone: "", text: "Closed" };
     }
@@ -98,7 +98,7 @@
     var instructions = "/student/exams/" + exam.id + "/instructions";
     if (exam.state === "in_progress") return { text: "Resume", href: instructions, primary: true };
     if (exam.state === "open") return { text: "View instructions", href: instructions, primary: true };
-    if (exam.state === "submitted") return { text: "View result", href: instructions, primary: false };
+    if (exam.state === "submitted") return { text: "View result", href: "/student/exams/" + exam.id + "/result", primary: false };
     return { text: "Details", href: instructions, primary: false };
   }
 

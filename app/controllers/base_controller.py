@@ -52,7 +52,8 @@ class BaseController:
         return "", 204
 
     def error(self, message, status=400, fields=None):
-        """{"error": "validation", "message": ..., "fields": ...} with the status."""
+        """{"error": <kind>, "message": ..., "fields": ...} with the status: "validation"
+        for bad input, "forbidden" for 403, "conflict" for 409 (see helpers.ERROR_KINDS)."""
         return json_error(message, status=status, fields=fields)
 
     def invalid(self, fields, message=INVALID):

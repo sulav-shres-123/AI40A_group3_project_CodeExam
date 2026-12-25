@@ -7,7 +7,17 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({
 }[c]));
 
 const ROLE_NAMES = { student: "Student", teacher: "Teacher", admin: "Admin" };
+const ME = Number($("users").dataset.me || 0);   // the signed-in admin
 let users = [];
+let okTimer = null;
+
+function showOk(message) {
+  const box = $("ok");
+  box.textContent = message;
+  box.hidden = !message;
+  clearTimeout(okTimer);
+  if (message) okTimer = setTimeout(() => { box.hidden = true; }, 6000);
+}
 
 function csrfToken() {
   const meta = document.querySelector('meta[name="csrf-token"]');
@@ -128,24 +138,29 @@ function renderUsers() {
     const list = u.classes || [];
     if (!list.length) return '<span class="muted">None</span>';
     if (u.role === "teacher" && list.length > 2) return `${list.length} classes`;
-    return esc(list.join(", "));
+    return list.map((c) => `<span class="nowrap">${esc(c)}</span>`).join(", ");
   };
   const statusTag = (u) => !u.active ? '<span class="tag tag-err">Inactive</span>'
     : (u.first_login_pending
       ? '<span class="tag tag-warn" title="Must choose a new password at the next sign-in">Temporary password</span>'
       : '<span class="tag">Active</span>');
+  // The server refuses to deactivate, demote or reset your own account, so those aren't offered.
+  const actions = (u) => u.id === ME
+    ? `<button type="button" role="menuitem" data-action="edit" data-id="${Number(u.id)}">Edit name or email</button>
+            <a href="/account/password" role="menuitem">Change your password</a>`
+    : `<button type="button" role="menuitem" data-action="edit" data-id="${Number(u.id)}">Edit details and role</button>
+            <button type="button" role="menuitem" data-action="reset" data-id="${Number(u.id)}">Reset password</button>
+            <hr>
+            <button type="button" role="menuitem" data-action="active" data-id="${Number(u.id)}"${u.active ? ' class="danger"' : ""}>${u.active ? "Deactivate" : "Activate"}</button>`;
   $("users").innerHTML = shown.length
     ? shown.map((u) => `<tr>
-        <td class="first"><span class="title">${esc(u.name)}</span><span class="sub">${esc(u.email)}</span></td>
+        <td class="first"><span class="title">${esc(u.name)}${u.id === ME ? ' <span class="muted small">(you)</span>' : ""}</span><span class="sub">${esc(u.email)}</span></td>
         <td data-label="Role">${esc(ROLE_NAMES[u.role] || u.role)}</td>
         <td data-label="Classes">${classesText(u)}</td>
         <td data-label="Status">${statusTag(u)}</td>
         <td class="cell-actions"><details class="menu"><summary class="btn btn-sm" aria-label="Manage ${esc(u.name)}">Manage</summary>
           <div class="menu-list" role="menu">
-            <button type="button" role="menuitem" data-action="edit" data-id="${Number(u.id)}">Edit name or email</button>
-            <button type="button" role="menuitem" data-action="reset" data-id="${Number(u.id)}">Reset password</button>
-            <hr>
-            <button type="button" role="menuitem" data-action="active" data-id="${Number(u.id)}"${u.active ? ' class="danger"' : ""}>${u.active ? "Deactivate" : "Activate"}</button>
+            ${actions(u)}
           </div></details></td>
       </tr>`).join("")
     : `<tr><td colspan="5" class="muted">${query ? "Nobody matches that search." : "Nobody here yet."}</td></tr>`;
@@ -174,6 +189,7 @@ $("users").addEventListener("click", async (event) => {
   const user = users.find((u) => u.id === Number(button.dataset.id));
   if (!user) return;
   showError("err", "");
+  showOk("");
   const menu = button.closest("details.menu");
   if (menu) menu.open = false;
 
@@ -183,7 +199,12 @@ $("users").addEventListener("click", async (event) => {
   }
 
   if (button.dataset.action === "reset") {
-    if (!window.confirm(`Give ${user.name} a new temporary password? Their old password stops working.`)) return;
+    const ok = await confirmAction({
+      title: `Reset ${user.name}'s password?`,
+      body: "They get a new temporary password and their old one stops working at once.",
+      confirm: "Reset password"
+    });
+    if (!ok) return;
     button.disabled = true;
     try {
       const result = await api(`/api/admin/users/${user.id}/reset-password`, { method: "POST" });
@@ -199,12 +220,23 @@ $("users").addEventListener("click", async (event) => {
     return;
   }
 
+  if (user.active) {
+    const ok = await confirmAction({
+      title: `Deactivate ${user.name}?`,
+      body: user.role === "student"
+        ? "They are signed out and can't sign in again until you activate them. If they are in the middle of an exam, they can't go on with it; saved answers are still submitted at their deadline."
+        : "They are signed out and can't sign in again until you activate them.",
+      confirm: "Deactivate", danger: true
+    });
+    if (!ok) return;
+  }
   button.disabled = true;
   try {
     await api(`/api/admin/users/${user.id}`, {
       method: "PATCH", body: JSON.stringify({ active: !user.active })
     });
     await loadUsers();
+    showOk(user.active ? `${user.name} is deactivated.` : `${user.name} can sign in again.`);
   } catch (err) {
     showError("err", err.message);
     button.disabled = false;
@@ -224,6 +256,10 @@ function openEdit(user) {
   $("euName").value = user.name;
   $("euEmail").value = user.email;
   $("euRole").value = user.role;
+  // You can't change your own role (the server refuses to remove your own admin role).
+  $("euRole").disabled = user.id === ME;
+  $("euRoleField").hidden = user.id === ME;
+  $("editTitle").textContent = user.id === ME ? "Edit your name or email" : `Edit ${user.name}`;
   showError("euErr", "");
   if (editDialog.showModal) editDialog.showModal(); else editDialog.setAttribute("open", "");
 }
@@ -240,11 +276,11 @@ $("editUser").addEventListener("submit", async (event) => {
 
   $("euSave").disabled = true;
   try {
-    await api(`/api/admin/users/${userId}`, {
-      method: "PATCH", body: JSON.stringify({ name, email, role })
-    });
+    const body = userId === ME ? { name, email } : { name, email, role };
+    await api(`/api/admin/users/${userId}`, { method: "PATCH", body: JSON.stringify(body) });
     closeEdit();
     await loadUsers();
+    showOk(`Saved changes to ${name}.`);
   } catch (err) {
     showError("euErr", Object.values(err.fields || {}).join(" ") || err.message);
   } finally {
@@ -262,7 +298,7 @@ async function loadUsers() {
 async function loadClasses() {
   const classes = (await api("/api/classes")) || [];
   $("auClass").innerHTML = '<option value="">No class yet</option>' + classes.map((c) =>
-    `<option value="${Number(c.id)}">${esc(c.name)} (${esc(c.section)})${c.teacher_name ? ", " + esc(c.teacher_name) : ""}</option>`).join("");
+    `<option value="${Number(c.id)}">${esc(c.name)} ${esc(c.section)}${c.teacher_name ? ", " + esc(c.teacher_name) : ""}</option>`).join("");
 }
 
 async function init() {

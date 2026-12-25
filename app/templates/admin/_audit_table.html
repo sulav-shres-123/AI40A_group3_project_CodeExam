@@ -5,13 +5,15 @@
   "class.student_added": "Added a student to a class", "class.student_moved": "Moved a student",
   "class.student_removed": "Removed a student from a class",
   "exam.classes_set": "Assigned classes to an exam", "exam.published": "Published an exam",
-  "exam.unpublished": "Unpublished an exam", "grade_override": "Overrode a score",
+  "exam.unpublished": "Unpublished an exam", "exam.archived": "Archived an exam",
+  "exam.unarchived": "Unarchived an exam", "discussion.post_deleted": "Deleted a discussion post", "grade_override": "Overrode a score",
   "homework_assigned": "Assigned homework", "homework_updated": "Edited homework",
   "practice_question_approved": "Approved a practice question",
   "practice_question_edited": "Edited a practice question",
   "practice_question_rejected": "Rejected a practice question",
   "practice_question_submitted": "Submitted a practice question",
   "session.extension_granted": "Added exam time",
+  "exam.extra_time_planned": "Set extra time before the start",
   "user.activated": "Reactivated a user", "user.created": "Created a user",
   "user.password_changed": "Changed their password", "user.password_reset": "Reset a password",
   "user.profile_photo_removed": "Removed a profile photo",
@@ -26,7 +28,7 @@
     <tbody>
       {% for row in rows %}
       {% set label = action_labels.get(row.action, row.action|replace("_", " ")|replace(".", ": ")|capitalize) %}
-      {% set target = row.target|replace("_", " ")|replace(" #", " ")|capitalize %}
+      {% set target = row.target %}
       <tr data-search="{{ (row.actor ~ ' ' ~ label ~ ' ' ~ target)|lower }}">
         <td class="first when">{{ row.when|local_time }}</td>
         <td data-label="Who">{{ row.actor }}</td>

@@ -30,6 +30,19 @@
     reconnect: "Reconnect"
   };
 
+  // Answers column: saved so far while writing (nothing is submitted until the end),
+  // submitted once the attempt is in.
+  function answersCell(student, status) {
+    const total = Number(student.questions_total) || 0;
+    if (status === "not_started") return '<span class="muted">None</span>';
+    if (status === "active") {
+      return (Number(student.questions_saved) || 0) + " / " + total
+        + ' <span class="muted small">saved</span>';
+    }
+    return (Number(student.questions_submitted) || 0) + " / " + total
+      + ' <span class="muted small">submitted</span>';
+  }
+
   let students = [];
   let flagSort = null;        // null (server order), "desc" or "asc"
   const expanded = new Set(); // student ids whose flag breakdown is open
@@ -161,10 +174,7 @@
         + "</span></td>" +
         '<td data-label="Session"><span class="' + (STATUS_TAGS[status] || "tag") + '">'
         + esc(statusLabel(status)) + "</span></td>" +
-        '<td class="num" data-label="Submitted">' + (status === "not_started"
-          ? '<span class="muted">None</span>'
-          : (Number(student.questions_submitted) || 0) + " / " + (Number(student.questions_total) || 0))
-        + "</td>" +
+        '<td class="num" data-label="Answers">' + answersCell(student, status) + "</td>" +
         '<td class="num" data-label="Time left">' + timeCell(student, status) + "</td>" +
         '<td class="num" data-label="Flags">' + flagCell + "</td>" +
         "</tr>"

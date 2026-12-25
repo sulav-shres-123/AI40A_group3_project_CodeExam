@@ -37,13 +37,19 @@
       <fieldset class="practice-tests-field stack-s">
         <legend class="label">Test cases</legend>
         <p class="muted small">Visible tests are shown to students; hidden tests are used when they submit.</p>
-        <div class="practice-test-rows" id="practiceTestRows"></div>
+        <div class="table-wrap">
+          <table class="test-table">
+            <thead><tr><th class="num">#</th><th>Input</th><th>Expected output</th><th>Hidden</th><th><span class="sr-only">Remove</span></th></tr></thead>
+            <tbody id="practiceTestRows"></tbody>
+          </table>
+        </div>
       </fieldset>
       <div class="alert alert-err" id="practiceFormError" role="alert" hidden></div>
       <div class="alert alert-ok" id="practiceFormSuccess" role="status" hidden></div>
       <div class="form-actions">
         <button type="button" class="btn btn-sm" id="addPracticeTest"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add test case</button>
         <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" id="cancelPracticeEdit" hidden>Cancel editing</button>
         <button type="submit" class="btn btn-primary" id="savePracticeQuestion">Save practice question</button>
       </div>
     </form>
@@ -66,7 +72,8 @@
   <section class="panel practice-sets-card" aria-labelledby="practiceSetsHeading">
     <div class="panel-head"><h2 id="practiceSetsHeading">Practice sets</h2><p>Bundle several practice questions into a set. Students open the whole set in the multi-question workspace.</p></div>
     <div class="grid-2 practice-sets-grid">
-      <form class="stack" id="practiceSetForm" novalidate>
+      <form class="stack" id="practiceSetForm" novalidate aria-labelledby="setFormH">
+        <h3 class="practice-set-list-title" id="setFormH">New practice set</h3>
         <div class="form-grid">
           <div class="field"><label for="setTitle">Set title</label><input id="setTitle" name="title" maxlength="255" autocomplete="off" required></div>
           <div class="field"><label for="setClass">Assign to</label>
@@ -83,7 +90,7 @@
         </fieldset>
         <div class="alert alert-err" id="practiceSetError" role="alert" hidden></div>
         <div class="alert alert-ok" id="practiceSetSuccess" role="status" hidden></div>
-        <div class="form-actions"><button type="submit" class="btn btn-primary" id="savePracticeSet">Create practice set</button></div>
+        <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelSetEdit" hidden>Cancel editing</button><span class="spacer"></span><button type="submit" class="btn btn-primary" id="savePracticeSet">Create practice set</button></div>
       </form>
       <div class="stack-s">
         <h3 class="practice-set-list-title">Your practice sets</h3>

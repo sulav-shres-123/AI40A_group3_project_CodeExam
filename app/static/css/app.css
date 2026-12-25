@@ -160,6 +160,8 @@ code, pre, kbd, .mono { font-family: var(--font-code); font-variant-numeric: tab
 .btn-primary:active { background: var(--accent-hover); box-shadow: var(--shadow-key-press); }
 .btn-danger { color: var(--err); }
 .btn-danger:hover { color: var(--err); background: var(--err-soft); border-color: var(--err); }
+.btn-danger-solid { background: var(--err); border-color: var(--err); color: var(--surface); }
+.btn-danger-solid:hover { filter: brightness(0.92); }
 .btn-ghost, .btn-ghost:hover, .btn-ghost:active { box-shadow: none; transform: none; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--text-2); }
 .btn-ghost:hover { background: var(--surface-3); border-color: transparent; }
@@ -375,7 +377,7 @@ table.grid-table thead tr > :first-child { background: var(--surface-2); }
 .topbar .context { color: var(--text-3); font-size: var(--fs-14); }
 .user-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 22ch; }
 .menu-btn { display: none; }
-.main { padding: var(--s8) var(--s8) var(--s16); }
+.main { padding: var(--s6) var(--s8) var(--s16); }
 .container { max-width: var(--container); margin: 0 auto; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3) var(--s4); margin-bottom: var(--s6); }
 .page-head .lede { color: var(--text-3); margin-top: var(--s2); max-width: 68ch; font-size: var(--fs-16); }
@@ -625,7 +627,7 @@ table.compare tbody tr:hover td { background: transparent; }
 .err-page { max-width: 560px; margin: 0 auto; padding: var(--s16) var(--s4); }
 /* the field inside the app: a dashboard's head band, the empty states, the error pages. Never behind a table, a form
    or the workspace, and only where the screen has room: on a phone it is dropped */
-.head-band { min-height: 124px; padding-top: var(--s4); }
+.head-band { padding-block: var(--s2); }   /* the field draws behind the title; it adds no empty room above it */
 .empty.field-host { min-height: 220px; align-content: center; }
 /* panels that carry a moment: the exam clock, the submitted tick, a result landing, a grading pass while loading */
 .clock-slot { height: 176px; margin-block: calc(var(--s2) * -1); }
@@ -672,9 +674,10 @@ table.compare tbody tr:hover td { background: transparent; }
 .timebar.crit span { background: var(--err); }
 .ws-banner { padding: var(--s2) var(--s4) 0; }
 .ws-switch { display: none; }
-.ws-body { display: grid; min-height: 0; gap: 1px; background: var(--line); border-top: 1px solid var(--line); margin-top: var(--s2);
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(190px, 40%); grid-template-areas: "q ed" "q res"; }
-.ws-body.has-hint { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: "q ed h" "q res h"; }
+/* --pane-q-w and --pane-side-w are set when the student drags a pane's edge (exam_workspace.js) */
+.ws-body { position: relative; display: grid; min-height: 0; gap: 1px; background: var(--line); border-top: 1px solid var(--line); margin-top: var(--s2);
+  grid-template-columns: var(--pane-q-w, minmax(300px, 380px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(190px, 40%); grid-template-areas: "q ed" "q res"; }
+.ws-body.has-hint { grid-template-columns: var(--pane-q-w, minmax(300px, 360px)) minmax(0, 1fr) var(--pane-side-w, minmax(260px, 320px)); grid-template-areas: "q ed h" "q res h"; }
 .ws-pane { background: var(--surface); min-height: 0; overflow: auto; }
 .pane-q { grid-area: q; }
 .pane-ed { grid-area: ed; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--code-bg); }
@@ -703,7 +706,7 @@ table.compare tbody tr:hover td { background: transparent; }
 .io { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-bottom: var(--s3); }
 .io span { display: block; font-size: var(--fs-12); color: var(--text-3); margin-bottom: 2px; }
 .io pre { background: var(--surface-2); border-radius: 6px; padding: var(--s2) var(--s3); font-size: var(--fs-12); white-space: pre-wrap; }
-.ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--code-bg-2); border-bottom: 1px solid var(--code-line); color: var(--code-muted); font-size: var(--fs-12); }
+.ed-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--code-bg-2); border-bottom: 1px solid var(--code-line); color: var(--code-muted); font-size: var(--fs-12); }
 .ed-bar .file { font-family: var(--font-code); color: var(--code-text); }
 .ed-bar .btn { background: var(--ink); color: var(--code-text); border-color: var(--code-line); box-shadow: var(--shadow-key-ink); }
 .ed-bar .btn:hover { background: var(--ink-3); color: var(--code-text); box-shadow: var(--shadow-key-ink-hover); }
@@ -766,7 +769,7 @@ dialog[open] { animation: dlg-in var(--dur-long) var(--ease-out); }
 .reveal > * { animation: land var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 140ms); }
 
 @media (max-width: 1279px) {
-  .ws-body.has-hint { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-areas: "q ed" "q res"; }
+  .ws-body.has-hint { grid-template-columns: var(--pane-q-w, minmax(280px, 340px)) minmax(0, 1fr); grid-template-areas: "q ed" "q res"; }
   .ws-body.has-hint .pane-h { grid-area: q; }
   .ws-body.has-hint .pane-tabs { display: flex; }
   .ws-body.has-hint[data-left="q"] .pane-h { display: none; }
@@ -842,7 +845,15 @@ dialog[open] { animation: dlg-in var(--dur-long) var(--ease-out); }
 /* forms */
 .form-error, .field-error { color: var(--err); font-size: var(--fs-12); }
 .hint { color: var(--text-3); font-size: var(--fs-12); font-weight: 400; }
-input[type="file"] { font: var(--fs-14) var(--font); color: var(--text-2); }
+input[type="file"] { font: var(--fs-14) var(--font); color: var(--text-2); max-width: 100%; }
+input[type="file"]::file-selector-button {
+  font: 600 var(--fs-14) var(--font); min-height: 36px; padding: 0 var(--s4); margin-right: var(--s3);
+  border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  background: var(--surface); color: var(--text); cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+}
+input[type="file"]:hover::file-selector-button { background: var(--surface-2); border-color: var(--accent); }
+input[type="file"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-control); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* the shell's account menu: the real photo stands in the avatar circle, logging out is a POST form */
 img.avatar { object-fit: cover; background: var(--accent-soft); }
@@ -851,3 +862,7 @@ img.avatar { object-fit: cover; background: var(--accent-soft); }
 .inline-form { display: inline; }
 .menu-list form { display: grid; }
 .user-menu > summary { padding: 0 var(--s2); gap: var(--s2); }
+
+/* One test-case table for the practice forms that post the page (partials/_test_table.html) */
+.test-table textarea { min-height: 38px; width: 100%; resize: vertical; }
+.test-table td.test-number, .test-table th.num { width: 3em; color: var(--text-3); font-variant-numeric: tabular-nums; }

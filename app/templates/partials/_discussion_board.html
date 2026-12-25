@@ -7,7 +7,7 @@
   <div class="actions"><div class="field board-class-field"><label for="discussionClassSelect">Class</label>
     <select id="discussionClassSelect" name="class_id">
       {% for school_class in discussion_classes %}
-      <option value="{{ school_class.id }}">{{ school_class.name }} – {{ school_class.section }}</option>
+      <option value="{{ school_class.id }}">{{ school_class.name }} {{ school_class.section }}</option>
       {% endfor %}
     </select></div></div>
   {% endif %}

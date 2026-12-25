@@ -26,6 +26,8 @@ class TeacherRoutes(BaseRoutes):
                  self.controller.question_bank, roles=("teacher",))
         self.add("/teacher/grading", "grading",
                  self.controller.grading, roles=("teacher",))
+        self.add("/teacher/grading/sessions/<int:session_id>", "grade_attempt",
+                 self.controller.grade_attempt, roles=("teacher",))
         self.add("/teacher/classes", "classes",
                  self.controller.classes, roles=("teacher",))
         self.add("/teacher/exams/<int:exam_id>/monitor", "exam_monitor",
