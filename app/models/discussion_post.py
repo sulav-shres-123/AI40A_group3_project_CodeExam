@@ -18,34 +18,53 @@ _SELECT = """
 
 class DiscussionPost(BaseModel):
     TABLE = "discussion_posts"
-    COLUMNS = ("id", "class_id", "author_id", "question_id", "body", "created_at",
-               "author", "question_title", "author_role")
+    COLUMNS = ("id", "class_id", "author_id", "question_id", "parent_id", "body",
+               "created_at", "edited_at", "author", "question_title", "author_role")
     OWNER_COLUMN = "author_id"
     ADMIN_OWNS_ALL = False
     DEFAULT_ORDER = "created_at, id"
 
     def __init__(self, id, class_id, author_id, question_id, body, created_at,
-                 author=None, question_title=None, author_role=None):
+                 author=None, question_title=None, author_role=None, parent_id=None,
+                 edited_at=None):
         self.id = id
         self.class_id = class_id
         self.author_id = author_id
         self.question_id = question_id
+        self.parent_id = parent_id
         self.body = body
         self.created_at = created_at
+        self.edited_at = edited_at
         self.author = author
         self.question_title = question_title
         self.author_role = author_role
 
     @classmethod
-    def create(cls, class_id, author_id, body, question_id=None):
-        """Insert one post; created_at is always the server's current time."""
+    def create(cls, class_id, author_id, body, question_id=None, parent_id=None):
+        """Insert one post (or a reply to parent_id); created_at is always the server's
+        current time."""
         if not isinstance(body, str) or not body.strip():
             raise ValueError("A discussion post needs a body")
         body = body.strip()
         if len(body) > MAX_BODY:
             raise ValueError(f"Discussion post must be {MAX_BODY} characters or fewer")
         return cls.insert(class_id=class_id, author_id=author_id, question_id=question_id,
-                          body=body, created_at=clock.now())
+                          parent_id=parent_id, body=body, created_at=clock.now())
+
+    def edit(self, body):
+        """Change the text; edited_at records when (server clock)."""
+        body = (body or "").strip()
+        if not body or len(body) > MAX_BODY:
+            raise ValueError(f"A discussion post needs a body of at most {MAX_BODY} characters")
+        self.save(body=body, edited_at=clock.now())
+        return DiscussionPost.find_by_id(self.id)
+
+    def remove(self):
+        """Delete the post and every reply to it."""
+        db = self.db()
+        with db.transaction():
+            db.execute("DELETE FROM discussion_posts WHERE parent_id = %s", (self.id,))
+            db.execute("DELETE FROM discussion_posts WHERE id = %s", (self.id,))
 
     @classmethod
     def find_by_id(cls, record_id):
@@ -68,5 +87,7 @@ class DiscussionPost(BaseModel):
             "body": self.body,
             "question_id": self.question_id,
             "question_title": self.question_title,
+            "parent_id": self.parent_id,
             "created_at": self.iso(self.created_at),
+            "edited_at": self.iso(self.edited_at),
         }

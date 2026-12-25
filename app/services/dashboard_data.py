@@ -26,6 +26,12 @@ def homework_progress(student_id, now):
                       AND tests_passed = tests_total""",
                 (homework.id, student_id, *question_ids))
             done = int(row["n"]) if row else 0
+        # started: any attempt or saved draft, so the button says Start or Continue (#41)
+        started = done > 0 or get_db().fetch_one(
+            """SELECT 1 AS x FROM practice_attempts WHERE homework_id = %s AND student_id = %s
+               UNION ALL
+               SELECT 1 FROM homework_snapshots WHERE homework_id = %s AND student_id = %s
+               LIMIT 1""", (homework.id, student_id, homework.id, student_id)) is not None
         items.append({
             "id": homework.id,
             "title": homework.title,
@@ -34,6 +40,7 @@ def homework_progress(student_id, now):
             "is_late": homework.is_late(now),
             "question_count": len(question_ids),
             "done_count": done,
+            "started": started,
         })
     items.sort(key=lambda item: (item["due_at"] is None, item["due_at"] or now))
     return items
@@ -54,7 +61,8 @@ def best_practice_attempts(student_id):
     """{question_id: {"passed", "total"}}: the student's best graded attempt at each question."""
     rows = get_db().fetch_all(
         """SELECT question_id, tests_passed, tests_total FROM practice_attempts
-           WHERE student_id = %s AND status = 'completed' AND tests_total > 0""",
+           WHERE student_id = %s AND status = 'completed' AND tests_total > 0
+             AND homework_id IS NULL""",
         (student_id,))
     best = {}
     for row in rows:
