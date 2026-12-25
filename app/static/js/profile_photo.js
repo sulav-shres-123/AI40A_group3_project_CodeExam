@@ -6,6 +6,7 @@
   var cropImage = document.getElementById("cropImage");
   var zoomInput = document.getElementById("cropZoom");
   var cropError = document.getElementById("cropError");
+  var preview = document.getElementById("cropPreview");
   var form = photoInput && photoInput.form;
   if (!photoInput || !cropBox || !stage || !cropImage || !zoomInput || !form) return;
 
@@ -50,8 +51,10 @@
   function resetCrop() {
     state = { ready: false, zoom: 1, cx: 0.5, cy: 0.5, last: null };
     cropBox.hidden = true;
+    if (preview) preview.hidden = false;
     cropError.textContent = "";
     zoomInput.value = "1";
+    zoomInput.disabled = true;
     if (objectUrl) {
       URL.revokeObjectURL(objectUrl);
       objectUrl = null;
@@ -75,6 +78,8 @@
     cropImage.onload = function () {
       state = { ready: true, zoom: 1, cx: 0.5, cy: 0.5, last: null };
       cropBox.hidden = false;
+      if (preview) preview.hidden = true;
+      zoomInput.disabled = false;
       render();
       stage.focus();
     };

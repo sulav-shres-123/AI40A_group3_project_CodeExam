@@ -1,223 +1,141 @@
 {% extends "base.html" %}
-{% block title %}CodeExam – Academic Platform{% endblock %}
+{% block title %}CodeExam – Python exams on Sandboxed Code execution{% endblock %}
 {% block styles %}
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
 {% endblock %}
 
+{# Every statement here describes what CodeExam does. No invented numbers, quotes or logos. #}
 {% block body %}
-<header>
- <div class="container nav">
-  <a href="#top" class="logo"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam home" width="227" height="71"></a>
-  <nav id="menu" aria-label="Main navigation">
-   <ul>
-    <li><a href="#architecture" class="active">Architecture</a></li>
-    <li><a href="#platform">Summative Platform</a></li>
-    <li><a href="#learning">Learning Hub</a></li>
-    <li><a href="#telemetry">Telemetry</a></li>
-    <li><a href="#impact">Impact</a></li>
-   </ul>
-  </nav>
-  <div class="nav-actions">
-   <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Log in</a>
-   <button class="menu-btn" id="menuBtn" aria-label="Toggle menu" aria-expanded="false" aria-controls="menu">☰</button>
-  </div>
- </div>
-</header>
-
-<main id="top">
- <!-- Hero -->
- <section class="hero" id="architecture">
-  <div class="container hero-grid">
-   <div>
-    <span class="tag">▣ Modern Computer Invigilation &amp; Mastery</span>
-    <h1>Replace Handwritten Paper Exams with Real <span>Sandboxed Code</span> Execution.</h1>
-    <p>The dual-pillar assessment and practice environment purpose-built for university Computer Science faculties. Evaluate students via isolated Judge0 execution containers, automated hidden test cases, and Socratic learning AI outside exam conditions.</p>
-    <div class="cta-row">
-     <a href="#pilot" class="btn btn-primary">Explore Faculty Demo →</a>
-     <a href="{{ url_for('auth.login') }}" class="btn btn-outline">Log in to CodeExam</a>
+<div class="land-band field-host" data-field="right">
+  <header class="public-top">
+    <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam home"></a>
+    <span class="spacer"></span>
+    <a class="btn" href="{{ url_for('auth.login') }}">Log in</a>
+  </header>
+  <div class="land-hero">
+    <div data-field-clear>
+      <h1>Python coding exams that grade fairly</h1>
+      <p class="lede">Teachers write problems with sample and hidden tests. Students write and run Python in the browser, then submit. Every answer is checked against the hidden tests and given partial credit.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">Log in</a>
+        <span class="note">Your administrator creates your account.</span>
+      </div>
     </div>
-    <ul class="badges" style="list-style:none">
-     <li class="badge"><i>◈</i> Hidden test cases</li>
-     <li class="badge"><i>✓</i> Partial-credit grading</li>
-     <li class="badge"><i>⏱</i> Server-Authoritative Clock</li>
-    </ul>
-   </div>
-
-   <div class="ide" role="img" aria-label="Preview of the CodeExam exam session interface">
-    <div class="ide-top"><span class="dot" style="background:#ef4444"></span><span class="dot" style="background:#f59e0b"></span><span class="dot" style="background:#10b981"></span> EXAM-SESSION: CS-301 // Midterm Q2 <span class="timer">⏲ 08:39 remaining</span></div>
-    <div class="ide-body">
-     <div class="editor">
-      <div class="n">STUDENT EDITOR (PYTHON 3.10)</div>
-      <div><span class="k">def</span> reverse(head):</div>
-      <div>&nbsp;&nbsp;prev = <span class="k">None</span></div>
-      <div>&nbsp;&nbsp;cur = head</div>
-      <div>&nbsp;&nbsp;<span class="k">while</span> cur:</div>
-      <div>&nbsp;&nbsp;&nbsp;&nbsp;nxt = cur.next</div>
-      <div>&nbsp;&nbsp;&nbsp;&nbsp;cur.next = prev</div>
-      <div>&nbsp;&nbsp;&nbsp;&nbsp;prev = cur; cur = nxt</div>
-      <div>&nbsp;&nbsp;<span class="k">return</span> prev</div>
-      <div class="res"><span>test_empty_list</span><span class="pass">✓ PASS (14ms)</span></div>
-      <div class="res"><span>test_single_node</span><span class="pass">✓ PASS (18ms)</span></div>
-      <div class="res"><span>test_cyclic_detect</span><span class="fail">✕ FAIL (Line 6)</span></div>
-      <div class="res n"><span>4 Hidden Cases</span><span>Evaluated on submit</span></div>
-     </div>
-     <div class="review">
-      <h4>Instructor Review &amp; Audit</h4>
-      <dl>
-       <dt>Judge0 Worker</dt><dd>worker-node-04</dd>
-       <dt>Wall Exec Time</dt><dd>18 ms</dd>
-       <dt>Peak Memory</dt><dd>12,416 KB</dd>
-       <dt>Tab Blurs</dt><dd>0 Recorded</dd>
-      </dl>
-      <label for="credit" class="n">Manual partial credit adjustment</label>
-      <div class="score"><input id="credit" value="+1.0 (Edge case logic)"><button type="button">Save</button></div>
-      <p style="margin-top:8px;color:#94a3b8">Atomic audit table preserves auto-score alongside human override.</p>
-     </div>
-    </div>
-    <div class="ide-foot"><span><b>●</b> Append-Only AutoSave: 4s ago</span><span>REST Endpoints: 40/40 Verified</span></div>
-   </div>
+    <figure class="sample" data-field-center aria-label="Example: a student's answer and how it was graded">
+      <div class="sample-code">
+        <span class="file">solution.py</span>
+        <pre class="code" aria-hidden="true"><span class="l">values = <span class="kw">input</span>().split()</span><span class="l"><span class="kw">if</span> <span class="kw">len</span>(values) &gt; <span class="nu">1</span>:</span><span class="l">    values.reverse()</span><span class="l">    <span class="kw">print</span>(<span class="str">" "</span>.join(values))</span></pre>
+      </div>
+      <div class="sample-score">
+        <p class="figure">7.5<small>/ 10</small></p>
+        <span class="segs" role="img" aria-label="3 of 4 tests passed; sample test 2 failed"><i></i><i class="f"></i><i></i><i></i></span>
+        <p class="sample-note">3 of 4 tests passed. Sample 2 printed nothing for input 7.</p>
+      </div>
+    </figure>
   </div>
- </section>
+</div>
 
- <!-- Pillars -->
- <section class="alt" id="platform">
-  <div class="container">
-   <span class="tag">● The Dual-Pillar Framework</span>
-   <h2>Built from One Codebase: Summative Rigor Meets Formative Mastery</h2>
-   <p class="lead">Why maintain two separate, disjointed software vendors? CodeExam unites a strictly hardened, invigilated exam state machine with a continuous weekly practice laboratory powered by Socratic AI.</p>
-
-   <div class="pillars">
-    <article class="card pillar">
-     <div class="p-head"><span class="icon">🔒</span><div><h3>Summative Examination Deck</h3><small>High-stakes invigilation pipeline</small></div><span class="pill">Locked &amp; Authoritative</span></div>
-     <p>Engineered for formal examination halls where final grades carry absolute legal and ABET scrutiny. Untrusted student code is safely isolated under massive burst concurrency.</p>
-     <ul class="checks">
-      <li><b>Server-Authoritative Clock:</b> Browser JavaScript timer controls countdown logic, but server dates override and cannot circumvent server-enforced submission deadlines.</li>
-      <li><b>Judge0 Isolated Sandbox:</b> Hardened Linux cgroups enforce rigid CPU time bounds, wall-clock limits, network air-gaps, and fork-bomb prevention.</li>
-      <li><b>Hidden Test Matrix &amp; Partial Credit:</b> Students validate public test samples locally; formal submission triggers unexposed test vectors calculating deterministic scores.</li>
-      <li><b>Integrity Event Ledger:</b> Tab switches, window blurs, and paste events are logged with UTC timestamps and streamed directly to proctor dashboards.</li>
-      <li><b>Faculty Override Audit Trail:</b> Professors preserve final authority to reward partial marks with written justifications stored in an immutable audit table.</li>
-     </ul>
-     <div class="p-foot"><span>● State Machine Hardened</span><b>18 Tables Normalized</b></div>
-    </article>
-
-    <article class="card pillar">
-     <div class="p-head"><span class="icon">💡</span><div><h3>Formative Learning Hub</h3><small>Weekly lab practice &amp; problem solving</small></div><span class="pill">Continuous Mastery</span></div>
-     <p>Employed semester-long for homework sets, lab tasks, and collaborative peer learning. Reuses the identical compiler queue, Monaco editor, and execution sandbox.</p>
-     <ul class="checks">
-      <li><b>Socratic AI Hint Assistant:</b> Analyzes student AST code structures directly to pose progressive guiding questions rather than outputting solutions.</li>
-      <li><b>Strict Exam Blueprint Exclusion:</b> The AI tutoring route is physically stripped from exam endpoints, guaranteeing zero leakage during summative tests.</li>
-      <li><b>Student-Authored Question Bank:</b> Advanced students author algorithmic challenges and unit vectors, validated through faculty peer-review before release.</li>
-      <li><b>Untimed Algorithmic Sandbox:</b> Unlimited test runs across taxonomy tags (Dynamic Programming, Graph Theory, Pointer Mechanics).</li>
-      <li><b>Integrated Discussion Boards:</b> Scoped per-challenge forum threads where cohorts analyze Big-O complexity curves and memory tradeoffs.</li>
-     </ul>
-     <div class="p-foot"><span>● Pedagogy: Guided Inquiry</span><b>LLM-Grounded Prompts</b></div>
-    </article>
-   </div>
-  </div>
- </section>
-
- <!-- Philosophy -->
- <section id="learning">
-  <div class="container">
-   <div class="center">
-    <span class="tag">Engineering Philosophy</span>
-    <h2>Built for Systemic Integrity, Not Superficial Surveillance</h2>
-    <p>Traditional platforms deploy invasive biometric surveillance that infringes on student privacy without stopping actual malpractice. CodeExam enforces deterministic execution boundaries and mathematical audit trails.</p>
-   </div>
-
-   <div class="phil" id="telemetry">
-    <article class="card eth">
-     <span class="tag red" style="align-self:flex-start">⊘ Ethical Engineering Principle</span>
-     <h3>Webcam Surveillance Purposely Excluded</h3>
-     <p>Biometric recording photographs student documents and families, generating immense institutional GDPR and FERPA legal exposure. Technically, it fails: a secondary display or smartphone placed behind a laptop screen remains completely unrecorded. We replace invasive theater with empirical sandbox constraints.</p>
-     <div class="ok"><span>✓</span> 100% Privacy &amp; Data Sovereign Compliant</div>
-    </article>
-    <div class="tele">
-     <div class="tele-head"><span>● CLUSTER TELEMETRY · JUDGE0 PRODUCTION POOL</span><b>SYS-OK 99.98%</b></div>
-     <div class="tbl">
-      <table>
-       <thead><tr><th>NODE ID</th><th>MEMORY CAP</th><th>CPU QUOTA</th><th>ACTIVE TASKS</th><th>HEALTH</th></tr></thead>
-       <tbody>
-        <tr><td>judge0-prod-worker-01</td><td>64 MB / run</td><td>2.0s wall</td><td>0 queued</td><td class="ready">READY</td></tr>
-        <tr><td>judge0-prod-worker-02</td><td>64 MB / run</td><td>2.0s wall</td><td class="act">1 running</td><td class="act">ACTIVE</td></tr>
-        <tr><td>judge0-prod-worker-03</td><td>64 MB / run</td><td>2.0s wall</td><td>0 queued</td><td class="ready">READY</td></tr>
-        <tr><td>judge0-prod-worker-04</td><td>64 MB / run</td><td>2.0s wall</td><td>0 queued</td><td class="ready">READY</td></tr>
-       </tbody>
+<main class="land" id="main">
+  <section class="land-wide" aria-labelledby="l-two">
+    <header>
+      <h2 id="l-two">One editor, two ways to use it</h2>
+      <p class="muted">Exams and practice share the editor and the grader. What changes is the clock, the hints and who sees the score.</p>
+    </header>
+    <div class="compare-wrap">
+      <table class="compare">
+        <thead><tr><th scope="col"><span class="sr-only">Topic</span></th><th scope="col">Exam</th><th scope="col">Practice and homework</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Clock</th><td>Starts when you press Start. The server ends it.</td><td>No clock. Homework has a due date.</td></tr>
+          <tr><th scope="row">Tests</th><td>Sample tests while you work, hidden tests when you submit</td><td>The same</td></tr>
+          <tr><th scope="row">Hints</th><td>Off</td><td>On request, never the full solution</td></tr>
+          <tr><th scope="row">Attempts</th><td>One session. Saved code is submitted at the deadline.</td><td>As many as you like</td></tr>
+          <tr><th scope="row">Score</th><td>Partial credit. A teacher can override it.</td><td>Partial credit, kept in your practice history</td></tr>
+        </tbody>
       </table>
-     </div>
-     <div class="stats">
-      <div class="stat"><strong>18ms</strong>Median Evaluation</div>
-      <div class="stat"><strong>0.0s</strong>Queue Wait Delay</div>
-      <div class="stat"><strong class="g">100%</strong>Fork-Bomb Isolation</div>
-     </div>
     </div>
-   </div>
+  </section>
 
-   <div class="mini">
-    <article class="card"><h4>◔ Continuous AutoSave</h4><p>Append-only snapshotting logs code every 5 seconds. If a laptop crashes or power fails, work is restored instantly upon session reconnect without clock leakage.</p></article>
-    <article class="card"><h4>⊘ Egress Air-Gap</h4><p>Runtime containers run with zero outbound network routing. Untrusted code cannot fetch answers from external web APIs or attack university intranet gateways.</p></article>
-    <article class="card"><h4>⚖ Zero Automated Penalties</h4><p>AI flags compress student telemetry tokens and tab switches into an empirical summary. AI models never hold veto power or adjust grades without faculty sign-off.</p></article>
-   </div>
-  </div>
- </section>
-
- <!-- Outcomes -->
- <section class="alt" id="impact">
-  <div class="container">
-   <div class="center">
-    <span class="tag">Institutional Outcomes</span>
-    <h2>Proven Across Rigorous University Engineering Cohorts</h2>
-    <p>Read how Computer Science department chairs and algorithms faculty transitioned away from unexecutable paper exams.</p>
-   </div>
-   <div class="big">
-    <article class="card"><strong>85%</strong><h3>Grading Turnaround Reduction</h3><p>From 9 days of manual marker review to 4 hours of automated edge-case validation.</p></article>
-    <article class="card"><strong>100K+</strong><h3>Sandboxed Executions</h3><p>Zero host outages, zero container leaks, and zero memory exhaustion incidents.</p></article>
-    <article class="card"><strong>0</strong><h3>Submissions Lost</h3><p>Guaranteed by transactional MySQL 8 row-locking and append-only database snapshots.</p></article>
-   </div>
-   <div class="quotes">
-    <figure class="card">
-     <div class="stars" aria-label="5 out of 5 stars">★★★★★</div>
-     <blockquote>“Reading 350 handwritten Python recursion solutions on physical paper was academic torture. Marker inconsistency led to dozens of grade appeals every single semester. CodeExam gave us empirical unit test evaluations while letting our TAs manually reward clever algorithmic attempts.”</blockquote>
-     <figcaption class="who"><span class="av">AV</span><div><strong>Dr. Alistair Vance</strong><small>Chair of Systems &amp; Software Engineering, Polydor University</small></div><span class="course">CS-201 Algorithms</span></figcaption>
-    </figure>
-    <figure class="card">
-     <div class="stars" aria-label="5 out of 5 stars">★★★★★</div>
-     <blockquote>“The server-authoritative timer solved our biggest headache during remote and hybrid test delivery. Students cannot alter system dates in DevTools to sneak extra minutes, and our faculty loved that the Socratic AI assistant completely unloads during the exam window.”</blockquote>
-     <figcaption class="who"><span class="av">ER</span><div><strong>Prof. Elena Rostova</strong><small>Director of Undergraduate Computing Studies, Metro State Tech</small></div><span class="course">CS-182 Data Structures</span></figcaption>
-    </figure>
-   </div>
-  </div>
- </section>
-
- <!-- CTA -->
- <section id="pilot">
-  <div class="container">
-   <div class="cta-box">
+  <section class="pipe" aria-labelledby="l-pipe">
     <div>
-     <span class="tag">Faculty Pilot Program</span>
-     <h2>Bring Modern Algorithmic Assessment to Your Department</h2>
-     <p class="lead">Deploy CodeExam on your institution's infrastructure or access our dedicated academic cloud cluster. We provide custom roster synchronization, Moodle/Canvas CSV gradebook bridges, and sandbox load testing.</p>
-     <ul class="badges" style="list-style:none;margin-top:20px">
-      <li class="badge"><i>✓</i> Instant Docker Setup</li>
-      <li class="badge"><i>✓</i> CSV roster upload</li>
-      <li class="badge"><i>✓</i> Full Staff Onboarding</li>
-     </ul>
+      <h2 id="l-pipe">What happens when you submit</h2>
+      <p class="pipe-lede">Your code never runs on the web server. It waits in a queue and runs in a sandbox, one test at a time.</p>
     </div>
-    <form id="pilotForm" novalidate>
-     <label for="name">Faculty Name</label>
-     <input id="name" name="name" type="text" placeholder="Rahul Sharma" required>
-     <label for="email">Institutional (.edu) Email</label>
-     <input id="email" name="email" type="email" placeholder="rahulsharma@softwarica.edu.np" required>
-     <label for="course">Department / Target Course</label>
-     <input id="course" name="course" type="text" placeholder="Computer Science &amp; AI // CS204" required>
-     <button class="btn btn-primary" type="submit">Request Department ▷</button>
-     <p id="msg" role="status" aria-live="polite"></p>
-    </form>
-   </div>
-  </div>
- </section>
-</main>
-{% endblock %}
+    <div>
+      <ol class="steps">
+        <li><strong>Saved first</strong><p>The answer is stored as queued before the page replies. If the grader is down, it waits. Nothing is lost.</p></li>
+        <li><strong>Run in a sandbox</strong><p>Each test runs in Judge0 with no network and its own time and memory limits.</p></li>
+        <li><strong>One result per test</strong><p>Output, errors, time and memory are kept for every test case.</p></li>
+        <li><strong>Scored</strong><p>Tests passed divided by tests, times the question's points.</p></li>
+      </ol>
+      <p class="pipe-legend">Each test ends with exactly one of these:</p>
+      <ul class="status-row" aria-label="Test results">
+        <li class="st st-ok">Accepted</li><li class="st st-err">Wrong answer</li><li class="st st-warn">Time limit</li><li class="st st-warn">Memory limit</li><li class="st st-err">Compile error</li><li class="st st-err">Runtime error</li><li class="st st-info">Internal error, retried and never scored as zero</li>
+      </ul>
+    </div>
+  </section>
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/landing.js') }}"></script>{% endblock %}
+  <section class="land-section" aria-labelledby="l-fair">
+    <div><h2 id="l-fair">How an exam stays fair</h2><p class="muted">The server keeps the clock and the tests, not the browser.</p></div>
+    <ol class="land-list">
+      <li><strong>The deadline is set by the server</strong><p>The timer starts when you press Start. Changing the computer's clock changes nothing, and saved code is submitted when time is up, even if the tab is closed.</p></li>
+      <li><strong>Hidden tests stay hidden</strong><p>Students see the sample tests and how many hidden tests there are. The hidden inputs and outputs are never sent to the browser.</p></li>
+      <li><strong>Partial credit, and a teacher has the last word</strong><p>The score is the share of tests passed times the question's points. A teacher can override it, and the automatic score is kept next to the override.</p></li>
+      <li><strong>Integrity events, no webcam</strong><p>Tab switches, leaving full screen, paste attempts and reconnects are logged for the teacher. These checks are best effort, and students are told before they start.</p></li>
+    </ol>
+  </section>
+
+  <section class="land-split" aria-labelledby="l-watch">
+    <div>
+      <h2 id="l-watch">Integrity without a webcam</h2>
+      <p class="muted">CodeExam never turns on a camera or a microphone. It records what happens in the exam tab, with the server's time.</p>
+      <ul class="plain-list">
+        <li>Logging never stops a student from working. If an event can't be sent, it is retried.</li>
+        <li>Flags are advice. Only a teacher's reviewed decision can change a grade, and that decision goes in the audit log.</li>
+        <li>Students never see flags.</li>
+      </ul>
+    </div>
+    <figure class="event-log" aria-labelledby="l-watch-cap">
+      <figcaption id="l-watch-cap">Example: events from one exam session</figcaption>
+      <ol>
+        <li><time>10:02:11</time><span>Started the exam</span></li>
+        <li><time>10:24:37</time><span>Left full screen</span></li>
+        <li><time>10:24:52</time><span>Back in full screen</span></li>
+        <li><time>10:31:05</time><span>Switched to another tab</span></li>
+        <li><time>10:40:18</time><span>Paste attempt in the editor</span></li>
+        <li><time>10:47:40</time><span>Reconnected, saved code restored</span></li>
+      </ol>
+    </figure>
+  </section>
+
+  <section class="land-section" aria-labelledby="l-learn">
+    <div><h2 id="l-learn">Between exams</h2><p class="muted">The same editor and grader, without the clock.</p></div>
+    <ol class="land-list">
+      <li><strong>Practice bank and practice sets</strong><p>Untimed questions by chapter and difficulty. Attempts are saved separately from exams.</p></li>
+      <li><strong>Homework</strong><p>Teachers assign practice questions to a class with a due date.</p></li>
+      <li><strong>Hints, never in an exam</strong><p>In practice and homework, students can ask for a hint about their code. Hints don't give the full solution, and they are switched off during exams.</p></li>
+      <li><strong>Class discussion</strong><p>Students and teachers post questions and tips for their class.</p></li>
+    </ol>
+  </section>
+
+  <section class="land-section" aria-labelledby="l-roles">
+    <div><h2 id="l-roles">Who does what</h2><p class="muted">Three roles, each with its own screens.</p></div>
+    <dl class="roles">
+      <div><dt>Students</dt><dd>Sit exams, practise, hand in homework and join their class discussion.</dd></div>
+      <div><dt>Teachers</dt><dd>Write exams and questions, watch an exam live, give extra time, and review and override grades.</dd></div>
+      <div><dt>Administrators</dt><dd>Create every account and class list, reset passwords, and read the audit log.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<section class="land-close field-host" data-field="right" aria-labelledby="l-close">
+  <div class="land-close-in">
+    <div data-field-clear>
+      <h2 id="l-close">Getting an account</h2>
+      <p>There is no public sign-up. Your administrator creates your account and gives you a temporary password. You choose your own the first time you log in.</p>
+      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">Log in</a>
+    </div>
+  </div>
+</section>
+<footer class="land-foot">CodeExam, Softwarica College of IT &amp; E-Commerce</footer>
+{% endblock %}
