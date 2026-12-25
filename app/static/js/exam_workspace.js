@@ -41,7 +41,7 @@
   const passCount = $("passCount");
   const runtimeMeta = $("runtimeMeta");
   const CONSOLE_EMPTY =
-    "Console is empty. Press Run code or Run tests to see the output and errors here.";
+    "Console is empty. Press Run to run your code, or Run sample tests.";
 
   // Server fallback only: lines typed into the console are collected here and sent to
   // Judge0 as stdin. In the live console the program asks for each line itself.
@@ -422,10 +422,10 @@
     error: "Error"
   };
   const GRADE_PILLS = {
-    queued: "pill-blue",
-    running: "pill-amber",
-    graded: "pill-green",
-    error: "pill-red"
+    queued: "tag-info",
+    running: "tag-warn",
+    graded: "tag-ok",
+    error: "tag-err"
   };
   const POLL_MS = 3000;
   const pollTimers = {};   // question number -> { submissionId, timer }
@@ -788,7 +788,7 @@
   function announceGrade(number, data) {
     if (data.status === "graded") {
       const points = QUESTIONS[number - 1].points;
-      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " marks.",
+      showToast("Q" + number + " graded: " + data.auto_score + " / " + points + " points.",
         "success");
     } else {
       showToast("Q" + number + " could not be graded. Your code was still saved.", "error");
@@ -807,6 +807,11 @@
     if (!badge) return;
     badge.textContent = text;
     badge.className = "autosave" + (kind ? " is-" + kind : "");
+    const box = badge.closest(".ws-save");
+    if (box) {
+      box.toggleAttribute("data-saving", /^Saving/.test(text));
+      box.classList.toggle("is-warn", kind === "warn");
+    }
   }
 
   function formatSavedTime(iso) {
@@ -853,7 +858,7 @@
       const data = await response.json().catch(() => ({}));
       if (response.status === 409) {
         stopAutosave();
-        setAutosaveStatus("Auto-save stopped — time is up.", "warn");
+        setAutosaveStatus("Auto-save stopped, time is up.", "warn");
         return false;
       }
       if (!response.ok) {
@@ -867,7 +872,7 @@
       }
       return true;
     } catch (error) {
-      if (number === currentQuestion) setAutosaveStatus("Not saved — retrying", "warn");
+      if (number === currentQuestion) setAutosaveStatus("Not saved, retrying", "warn");
       return false;
     } finally {
       savingNumbers.delete(number);
@@ -922,7 +927,7 @@
       }
       return true;
     } catch (error) {
-      if (number === currentQuestion) setAutosaveStatus("Not saved – retrying", "warn");
+      if (number === currentQuestion) setAutosaveStatus("Not saved, retrying", "warn");
       return false;
     } finally {
       savingNumbers.delete(number);
@@ -1098,8 +1103,16 @@
     indexQuestionState();
     currentQuestion = 1;
     if ($("examTitle")) $("examTitle").textContent = data.title || "Homework";
-    if ($("homeworkDue") && data.due_at) {
-      $("homeworkDue").textContent = data.due_at.replace("T", " ") + " UTC";
+    const due = $("homeworkDue");
+    if (due && data.due_at) {
+      const iso = data.due_at.replace(/Z$/, "") + "Z";
+      const local = window.CodeExamLocalTime;
+      if (local && due.tagName === "TIME") {
+        due.setAttribute("datetime", iso);
+        due.textContent = local.format(new Date(iso));
+      } else {
+        due.textContent = data.due_at.replace("T", " ") + " UTC";
+      }
     }
     if ($("homeworkLate") && data.late) $("homeworkLate").hidden = false;
     editor.open(currentQuestion, currentState().code);
@@ -1134,9 +1147,7 @@
     QUESTIONS = loaded;
     indexQuestionState();
     currentQuestion = 1;
-    if ($("examTitle")) {
-      $("examTitle").textContent = (data.title || "Practice set") + " · Practice set";
-    }
+    if ($("examTitle")) $("examTitle").textContent = data.title || "Practice set";
     editor.open(currentQuestion, currentState().code);
   }
 
@@ -1152,7 +1163,7 @@
     if ($("problemBadge")) $("problemBadge").hidden = true;
     if ($("problemStatement")) $("problemStatement").textContent = text;
     if ($("problemSamples")) {
-      $("problemSamples").replaceChildren(el("p", "notice", "No sample tests loaded."));
+      $("problemSamples").replaceChildren(el("p", "muted small", "No sample tests loaded."));
     }
     ["runCode", "runTests", "resetCode", "submitAttempt"].forEach((id) => {
       const button = $(id);
@@ -1216,13 +1227,23 @@
     let remaining = SESSION_SECONDS;
     const timer = $("examTimer");
     if (!timer) return;
-    const timerBox = timer.closest(".ws-timer");
+    const timerBox = timer.closest(".timer");
+    const timebarFill = $("timebarFill");
+    const totalSeconds = Math.max(Number(workspaceRoot.dataset.totalSeconds) || 0, remaining, 1);
     const warningsShown = new Set();
     const paint = () => {
       timer.textContent = formatClock(remaining);
       if (timerBox) {
         timerBox.classList.toggle("is-low", remaining <= TIME_WARNINGS[0].seconds);
         timerBox.classList.toggle("is-critical", remaining <= TIME_WARNINGS[1].seconds);
+        timerBox.classList.toggle("warn", remaining <= TIME_WARNINGS[0].seconds);
+        timerBox.classList.toggle("crit", remaining <= TIME_WARNINGS[1].seconds);
+      }
+      if (timebarFill) {
+        const used = Math.min(1, Math.max(0, 1 - remaining / totalSeconds));
+        timebarFill.style.setProperty("--v", used.toFixed(4));
+        timebarFill.parentElement.classList.toggle("warn", remaining <= TIME_WARNINGS[0].seconds);
+        timebarFill.parentElement.classList.toggle("crit", remaining <= TIME_WARNINGS[1].seconds);
       }
       if (!SESSION_ID) return;
       const warning = dueTimeWarning(remaining, warningsShown);
@@ -1270,20 +1291,75 @@
     return value === null || value === undefined ? "–" : value;
   }
 
-  function resultCard(result) {
-    const ok = result.status === "Accepted";
-    const card = el("div", "result-card" + (ok ? "" : " is-fail"));
+  // One strip cell per test: p passed, f failed, g grader problem, empty still running.
+  function cellClass(status) {
+    if (!status) return "";
+    if (status === "not-run") return "h";
+    if (status === "Accepted") return "p";
+    return status === "Internal Error" ? "g" : "f";
+  }
 
-    const left = el("div");
-    const name = el("span", "result-name");
-    name.append(el("span", "mark " + (ok ? "pass" : "fail"), ok ? "✓" : "✗"));
-    name.append(document.createTextNode(" " + result.status));
-    left.append(name);
-    left.append(el("span", "result-time", "(" + numberOrDash(result.time_ms) + " ms)"));
-    card.append(left);
+  function testStrip(statuses, label) {
+    const strip = el("span", "strip lg");
+    strip.setAttribute("role", "img");
+    strip.setAttribute("aria-label", label);
+    statuses.forEach((status) => strip.append(el("i", cellClass(status))));
+    return strip;
+  }
 
-    card.append(el("span", "pill " + (ok ? "pill-green" : "pill-red"), ok ? "PASS" : "FAIL"));
-    return card;
+  function resultTag(status) {
+    const tone = RESULT_TONES[status] || "fault";
+    const colour = tone === "pass" ? "tag-ok" : tone === "fail" ? "tag-err"
+      : tone === "fault" ? "" : "tag-warn";
+    return el("span", ("tag " + colour + " result-badge tone-" + tone).replace("  ", " "),
+      RESULT_LABELS[status] || status);
+  }
+
+  function summaryLine(statuses, passed, total, noun) {
+    const box = el("div", "res-summary");
+    const label = passed + " of " + total + " " + noun + (total === 1 ? "" : "s") + " passed";
+    box.append(testStrip(statuses, label));
+    const text = el("span");
+    text.append(el("strong", "num", passed + " of " + total));
+    text.append(document.createTextNode(" " + noun + (total === 1 ? "" : "s") + " passed"));
+    box.append(text);
+    return box;
+  }
+
+  function detailCell(label, value, isDiff) {
+    const cell = el("div");
+    cell.append(el("span", null, label));
+    cell.append(el("pre", isDiff ? "diff" : null, value));
+    return cell;
+  }
+
+  function resultRow(index, status, name, timeMs, details) {
+    const row = el("li", "result-row");
+    row.style.setProperty("--i", String(index));
+    row.append(resultTag(status));
+    row.append(el("span", null, name));
+    if (timeMs !== null && timeMs !== undefined) row.append(el("span", "meta", timeMs + " ms"));
+    if (details && details.length) {
+      const box = el("div", "result-detail");
+      details.forEach((cell) => box.append(cell));
+      row.append(box);
+    }
+    return row;
+  }
+
+  function setPassCount(text, allPass, hasFail) {
+    if (!passCount) return;
+    passCount.textContent = text;
+    passCount.hidden = text === "" || text === "–";
+    passCount.classList.toggle("all-pass", Boolean(allPass));
+    passCount.classList.toggle("has-fail", Boolean(hasFail));
+  }
+
+  function noticeBlock(message, cells) {
+    const box = el("div", "res-summary");
+    box.append(testStrip(new Array(cells || 2).fill("not-run"), message));
+    box.append(el("span", "muted", message));
+    return box;
   }
 
   // US-15 console, like LeetCode/HackerRank: the program runs once with its input, then the
@@ -1295,7 +1371,7 @@
   }
 
   function statusLine(result) {
-    return "── " + result.status + " · " + numberOrDash(result.time_ms) + " ms · " +
+    return "── " + result.status + ", " + numberOrDash(result.time_ms) + " ms, " +
       numberOrDash(result.memory_kb) + " KB";
   }
 
@@ -1314,38 +1390,23 @@
     return parts.join("\n");
   }
 
-  // Run tests: one banner that states the overall PASS/FAIL before the per-sample cards.
-  function runSummary(passed, count, totalTime) {
-    const ok = passed === count;
-    const banner = el("div", "run-summary " + (ok ? "is-pass" : "is-fail"));
-    banner.append(el("span", "run-summary-verdict", ok ? "PASS" : "FAIL"));
-    banner.append(el("span", "run-summary-text",
-      passed + " of " + count + " sample test" + (count === 1 ? "" : "s") + " passed" +
-      (ok ? "" : " · " + (count - passed) + " failed")));
-    banner.append(el("span", "run-summary-time", totalTime + " ms"));
-    return banner;
+  // Run tests: the summary line, then one row per sample. A failed sample opens its
+  // input, expected output and the student's output underneath.
+  function runSummary(passed, count, statuses) {
+    return summaryLine(statuses, passed, count, "sample test");
   }
 
-  // Run tests: the sample's title, PASS/FAIL badge and its input/expected/actual values.
-  function sampleResultCard(sample, result) {
+  function sampleResultCard(sample, result, index) {
     const ok = result.status === "Accepted";
-    const wrap = el("div", "sample-result " + (ok ? "is-pass" : "is-fail"));
-    const head = el("div", "sample-result-head");
-    head.append(el("h3", null, sample.title));
-    head.append(el("span", "verdict " + (ok ? "verdict-pass" : "verdict-fail"), ok ? "PASS" : "FAIL"));
-    wrap.append(head);
-    wrap.append(resultCard(result));
-    const list = el("dl");
-    const rows = [["Input", sample.input],
-     ["Expected", sample.output],
-     ["Your output", result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"]];
-    if (result.stderr) rows.push(["Error", result.stderr.replace(/\n$/, "")]);
-    rows.forEach(([label, value]) => {
-      list.append(el("dt", null, label));
-      list.append(el("dd", null, value));
-    });
-    wrap.append(list);
-    return wrap;
+    const details = [];
+    if (!ok) {
+      details.push(detailCell("Input", sample.input));
+      details.push(detailCell("Expected", sample.output));
+      details.push(detailCell("Your output",
+        result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)", true));
+      if (result.stderr) details.push(detailCell("Error", result.stderr.replace(/\n$/, ""), true));
+    }
+    return resultRow(index, result.status, sample.title, result.time_ms, details);
   }
 
   // Run code: the input the student typed, the real output, the real error, then the status.
@@ -1428,15 +1489,24 @@
     renderSubmissionFacts();
   }
 
+  // Practice and homework only: a line for motion.js to draw the tests on (decoration, hidden from readers).
+  // The exam screen never gets one.
+  function pyBoard(kind) {
+    const line = el("div", "py-line");
+    line.dataset.py = kind;
+    line.setAttribute("aria-hidden", "true");
+    return line;
+  }
+
   function resetResultsPanel(message) {
     if (resultsPanel) {
-      resultsPanel.replaceChildren(el("p", "notice", message));
+      const question = currentQuestionData();
+      const count = question && question.samples ? Math.max(question.samples.length, 1) : 2;
+      resultsPanel.replaceChildren(noticeBlock(message, count));
+      if (UNTIMED_MODE) resultsPanel.append(pyBoard("ready"));
     }
-    if (passCount) {
-      passCount.textContent = "–";
-      passCount.classList.remove("all-pass", "has-fail");
-    }
-    if (runtimeMeta) runtimeMeta.textContent = "Runtime: –";
+    setPassCount("–");
+    if (runtimeMeta) runtimeMeta.textContent = "";
   }
 
   function questionMatchesFilter(question) {
@@ -1514,7 +1584,7 @@
     if (state.grade) {
       renderGradedResults();
     } else {
-      resetResultsPanel("Switch tabs or press Run tests to check Q" + number + ".");
+      resetResultsPanel("Run the sample tests to check Q" + number + ".");
     }
     renderQuestionSidebar();
     renderProblem();
@@ -1554,7 +1624,7 @@
       const row = el("span", "question-row");
       row.append(el("span", "question-num", String(question.number)));
       row.append(el("span", "question-title", question.title));
-      row.append(el("span", "question-points", question.points + " marks"));
+      row.append(el("span", "question-points", question.points + " points"));
       item.append(row);
       const meta = el("span", "question-meta");
       meta.append(el("span",
@@ -1562,7 +1632,7 @@
         STATUS_LABELS[state.status]));
       if (question.topic) meta.append(el("span", "question-topic", question.topic));
       item.append(meta);
-      if (question.topic) item.title += " · " + question.topic;
+      if (question.topic) item.title += ", " + question.topic;
       fragment.append(item);
     });
     list.replaceChildren(fragment);
@@ -1582,36 +1652,34 @@
 
   function renderProblem() {
     const question = currentQuestionData();
+    const many = QUESTIONS.length > 1 || !PRACTICE_MODE;
 
     if ($("currentQuestionLabel")) {
-      $("currentQuestionLabel").textContent = PRACTICE_SET_MODE
-        ? "Q" + question.number + " of " + QUESTIONS.length
-        : (UNTIMED_MODE
-          ? (HOMEWORK_MODE ? "Homework question" : "Practice question")
-          : "Q" + question.number + " of " + QUESTIONS.length);
+      $("currentQuestionLabel").textContent = "Question " + question.number + " of " + QUESTIONS.length;
     }
     if ($("currentQuestionTitle")) {
       $("currentQuestionTitle").textContent = question.title;
     }
     if ($("currentQuestionPoints")) {
-      $("currentQuestionPoints").textContent = question.points + " marks";
+      $("currentQuestionPoints").textContent = question.points + " points";
     }
     if ($("totalPoints")) {
       const total = QUESTIONS.reduce((sum, item) => sum + item.points, 0);
-      $("totalPoints").textContent = UNTIMED_MODE
-        ? "Untimed"
-        : total + " marks total";
+      const count = QUESTIONS.length + " question" + (QUESTIONS.length === 1 ? "" : "s");
+      let subtitle;
+      if (PRACTICE_SET_MODE) subtitle = "Practice set, " + count;
+      else if (PRACTICE_MODE) {
+        subtitle = ["Practice bank", question.topic, question.difficulty].filter(Boolean).join(", ");
+      } else subtitle = (($("courseName") && $("courseName").textContent) ? ", " : "")
+        + count + ", " + formatPoints(total) + " points";
+      $("totalPoints").textContent = subtitle;
     }
 
-    $("problemTitle").textContent = (UNTIMED_MODE ? "" : question.number + ". ") + question.title;
+    $("problemTitle").textContent = question.title;
     const badge = $("problemBadge");
-    const badgeColour = question.difficulty === "Easy" ? "pill-green"
-      : question.difficulty === "Medium" ? "pill-amber"
-      : question.difficulty === "Hard" ? "pill-red" : "pill-blue";
-    badge.className = "pill " + badgeColour;
-    badge.textContent = (question.topic ? question.topic + " · " : "") +
-      (question.difficulty ? question.difficulty + " · " : "") +
-      question.points + " marks";
+    badge.className = "tag";
+    badge.textContent = question.difficulty || question.topic || "";
+    badge.hidden = !badge.textContent;
 
     if ($("problemTimeLimit")) $("problemTimeLimit").textContent = question.timeLimit || "–";
     if ($("problemMemory")) $("problemMemory").textContent = question.memory || "–";
@@ -1630,41 +1698,45 @@
     const samples = $("problemSamples");
     const fragment = document.createDocumentFragment();
     question.samples.forEach((sample) => {
-      const article = el("article", "sample");
-      article.append(el("h3", null, sample.title));
-      const list = el("dl", "sample-io");
-      list.append(sampleRow("Input", sample.input));
-      list.append(sampleRow("Output", sample.output));
-      article.append(list);
-      if (sample.note) {
-        article.append(el("p", "sample-note", sample.note));
-      }
-      fragment.append(article);
+      const io = el("div", "io");
+      const input = el("div");
+      input.append(el("span", null, question.samples.length > 1 ? sample.title + ", input" : "Input"));
+      input.append(el("pre", null, sample.input));
+      const output = el("div");
+      output.append(el("span", null, "Expected output"));
+      output.append(el("pre", null, sample.output));
+      io.append(input, output);
+      fragment.append(io);
+      if (sample.note) fragment.append(el("p", "muted small", sample.note));
     });
     if (!question.samples.length) {
-      fragment.append(el("p", "notice", "No sample tests for this question."));
+      fragment.append(el("p", "muted small", "No sample tests for this question."));
     }
     samples.replaceChildren(fragment);
 
     if ($("hiddenTestsNote")) {
       const hidden = question.hiddenTestCount || 0;
-      $("hiddenTestsNote").hidden = hidden === 0;
-      $("hiddenTestsNote").textContent = hidden
+      const shown = question.samples.length;
+      $("hiddenTestsNote").hidden = shown + hidden === 0;
+      $("hiddenTestsNote").textContent = shown + " sample" +
+        (hidden ? ", " + hidden + " hidden test" + (hidden === 1 ? "" : "s") : " test" + (shown === 1 ? "" : "s"));
+      $("hiddenTestsNote").title = hidden
         ? hidden + (hidden === 1 ? " hidden test is" : " hidden tests are") +
           " used for grading. They never appear here."
         : "";
     }
 
-    if (submitLabel()) {
-      submitLabel().textContent = UNTIMED_MODE
-        ? "Submit attempt"
-        : "Submit solution (Q" + question.number + ")";
-    }
+    if (submitLabel()) submitLabel().textContent = "Submit answer";
+    if (!many && submitButton()) submitButton().title = "";
 
     document.querySelectorAll("[data-question-nav]").forEach((button) => {
       const isPrev = button.dataset.questionNav === "prev";
       button.disabled = isPrev ? currentQuestion === 1 : currentQuestion === QUESTIONS.length;
     });
+    if ($("editorNavLabel") && many) {
+      $("editorNavLabel").textContent = "Q" + question.number + " of " + QUESTIONS.length;
+    }
+    if ($("editorNavTitle")) $("editorNavTitle").textContent = question.title;
   }
 
   function renderSubmissionFacts() {
@@ -1675,28 +1747,28 @@
 
     if ($("lastStatus")) {
       if (grade) {
-        let colour = "pill-amber";
+        let colour = "tag-warn";
         let label = "Grading…";
         if (grade.status === "graded") {
           const passed = Number(grade.tests_passed) || 0;
           const total = Number(grade.tests_total) || 0;
           label = "Graded";
-          colour = total > 0 && passed === total ? "pill-green"
-            : passed > 0 ? "pill-amber" : "pill-red";
+          colour = total > 0 && passed === total ? "tag-ok"
+            : passed > 0 ? "tag-warn" : "tag-err";
         } else if (grade.status === "error") {
           label = "Not scored";
-          colour = "pill-red";
+          colour = "tag-err";
         }
-        $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+        $("lastStatus").replaceChildren(el("span", "tag " + colour, label));
       } else {
         let label = STATUS_LABELS[state.status];
-        let colour = state.status === "in_progress" ? "pill-amber" : "pill-blue";
+        let colour = state.status === "in_progress" ? "tag-warn" : "tag-info";
         if (state.status === "submitted") {
           const status = state.gradeStatus || "queued";
           label = GRADE_LABELS[status] || GRADE_LABELS.queued;
           colour = GRADE_PILLS[status] || GRADE_PILLS.queued;
         }
-        $("lastStatus").replaceChildren(el("span", "pill " + colour, label));
+        $("lastStatus").replaceChildren(el("span", "tag " + colour, label));
       }
     }
     if ($("lastScore")) {
@@ -1732,49 +1804,57 @@
     const grade = state.grade;
 
     if (grade.status === "error") {
-      resultsPanel.replaceChildren(el("p", "notice",
+      const alert = el("div", "alert alert-warn");
+      alert.setAttribute("role", "status");
+      alert.append(el("div", null,
         "This submission could not be scored. It was not marked wrong."));
-      if (passCount) {
-        passCount.textContent = "–";
-        passCount.classList.remove("all-pass", "has-fail");
-      }
+      resultsPanel.replaceChildren(alert);
+      setPassCount("–");
       return;
     }
     if (grade.status !== "graded") {
-      resultsPanel.replaceChildren(el("p", "notice", "Grading your submission…"));
-      if (passCount) {
-        passCount.textContent = "…";
-        passCount.classList.remove("all-pass", "has-fail");
-      }
+      const waiting = el("div", "res-summary");
+      waiting.append(testStrip(new Array(Number(grade.tests_total) || 3).fill(""), "Waiting for the grader"));
+      waiting.append(el("span", "tag tag-info", "Queued"));
+      waiting.append(el("span", null, "Waiting for the grader; this page checks every few seconds."));
+      resultsPanel.replaceChildren(waiting,
+        el("p", "muted small", "You can keep working on other questions. Your answer is safe even if you close this tab."));
+      setPassCount("…");
       return;
     }
 
     const passed = Number(grade.tests_passed) || 0;
     const total = Number(grade.tests_total) || 0;
     const allPass = total > 0 && passed === total;
+    const results = grade.results || [];
 
-    const summary = el("div", "grade-summary");
-    summary.append(el("strong", null,
-      "Score " + formatPoints(grade.auto_score) + " / " + formatPoints(grade.max_points)));
-    summary.append(el("span", null, " — " + passed + " of " + total + " test"
+    const summary = el("div", "res-summary grade-summary");
+    const score = el("span", "score", formatPoints(grade.auto_score) + " ");
+    score.append(el("small", null, "/ " + formatPoints(grade.max_points)));
+    score.setAttribute("aria-label", "Score " + formatPoints(grade.auto_score) + " / " + formatPoints(grade.max_points));
+    summary.append(score);
+    summary.append(el("span", "tag " + (allPass ? "tag-ok" : passed > 0 ? "tag-warn" : "tag-err"),
+      allPass ? "Full marks" : passed > 0 ? "Partial" : "No tests passed"));
+    summary.append(testStrip(results.map((result) => result.status),
+      passed + " of " + total + " tests passed"));
+    summary.append(el("span", "muted", passed + " of " + total + " test"
       + (total === 1 ? "" : "s") + " passed"));
 
     // Only the test position, its hidden flag and the status are shown: never the
     // hidden test's input, expected output, or the student's output.
-    const rows = (grade.results || []).map((result) => {
-      const row = el("div", "result-card" + (result.status === "Accepted" ? "" : " is-fail"));
-      row.append(el("span", "result-name",
-        (result.is_hidden ? "Hidden test " : "Test ") + result.position));
-      row.append(el("span", "result-badge tone-" + (RESULT_TONES[result.status] || "fault"),
-        RESULT_LABELS[result.status] || result.status));
-      return row;
+    const list = el("ul", "result-list");
+    results.forEach((result, index) => {
+      list.append(resultRow(index, result.status,
+        (result.is_hidden ? "Hidden test " : "Sample test ") + result.position, null));
     });
-    resultsPanel.replaceChildren(summary, ...rows);
-    if (passCount) {
-      passCount.textContent = passed + "/" + total;
-      passCount.classList.toggle("all-pass", allPass);
-      passCount.classList.toggle("has-fail", !allPass);
+    const nodes = [summary];
+    if (results.some((result) => result.status === "Internal Error")) {
+      const alert = el("div", "alert alert-warn");
+      alert.append(el("div", null, "A grader problem is retried automatically and is never scored as zero. You don't need to submit again."));
+      nodes.unshift(alert);
     }
+    resultsPanel.replaceChildren(...nodes, list);
+    setPassCount(passed + "/" + total, allPass, !allPass);
   }
 
   // ── Event: Run code ────────────────────────────────────────────────────────
@@ -1891,7 +1971,7 @@
 
   function liveStatusLine(result) {
     if (result.status === "Stopped") return "^C\n── Stopped";
-    const time = result.ms === null || result.ms === undefined ? "" : " · " + result.ms + " ms";
+    const time = result.ms === null || result.ms === undefined ? "" : ", " + result.ms + " ms";
     return "── " + result.status + time;
   }
 
@@ -1909,11 +1989,11 @@
     consoleOutput.append(block);
     liveRun = { number, block, pendingInput: null };
     activateTab("console");
-    passCount.textContent = "…";
-    passCount.classList.remove("all-pass", "has-fail");
-    runtimeMeta.textContent = "Runtime: running…";
-    resultsPanel.replaceChildren(el("p", "notice",
-      "Run code shows its output in the Console tab. Run tests checks the sample tests."));
+    setPassCount("–");
+    runtimeMeta.textContent = "Running…";
+    resultsPanel.replaceChildren(noticeBlock(
+      "Run shows its output in the Console tab. Run sample tests checks the sample tests.",
+      Math.max((currentQuestionData().samples || []).length, 1)));
 
     const loadingNote = el("span", "console-note", "Starting Python…\n");
     block.append(loadingNote);
@@ -1951,9 +2031,9 @@
     if (number === currentQuestion) {
       consoleLog.push(transcript);
       scrollConsoleToEnd();
-      passCount.textContent = "–";
+      setPassCount("–");
       runtimeMeta.textContent = result.ms === null || result.ms === undefined
-        ? "Runtime: –" : "Runtime: " + result.ms + " ms · in your browser";
+        ? "" : "Finished in " + (result.ms / 1000).toFixed(2) + " s, in your browser";
     } else {
       stateFor(number).consoleLog.push(transcript);   // the student moved to another question
     }
@@ -1980,18 +2060,18 @@
     const consoleEl = $("console");
     const resizer = $("consoleResizer");
     const collapseBtn = $("collapseConsole");
-    const pane = consoleEl ? consoleEl.closest(".ws-editor") : null;
+    // The results pane is the second row of the .ws-body grid; dragging sets that row.
+    const pane = consoleEl ? consoleEl.closest(".ws-body") : null;
     if (!consoleEl || !consoleBody || !pane) return;
 
     function maxHeight() {
-      // Everything in the editor pane except the editor and the console body itself.
-      const fixed = pane.clientHeight - consoleBody.offsetHeight - $("editor").parentElement.offsetHeight;
-      return Math.max(CONSOLE_MIN_PX, pane.clientHeight - fixed - EDITOR_MIN_PX);
+      return Math.max(CONSOLE_MIN_PX, pane.clientHeight - EDITOR_MIN_PX);
     }
 
     function setHeight(px, remember) {
       const height = Math.round(Math.min(maxHeight(), Math.max(CONSOLE_MIN_PX, px)));
-      consoleEl.style.setProperty("--console-height", height + "px");
+      pane.style.setProperty("--console-height", height + "px");
+      pane.classList.add("has-console-height");
       if (resizer) resizer.setAttribute("aria-valuenow", String(height));
       if (remember) writeSetting(CONSOLE_HEIGHT_KEY, String(height));
       return height;
@@ -1999,6 +2079,7 @@
 
     function setCollapsed(collapsed) {
       consoleEl.classList.toggle("is-collapsed", collapsed);
+      pane.classList.toggle("res-collapsed", collapsed);
       if (collapseBtn) {
         collapseBtn.setAttribute("aria-expanded", String(!collapsed));
         const label = collapseBtn.querySelector("span");
@@ -2023,7 +2104,7 @@
       event.preventDefault();
       if (consoleEl.classList.contains("is-collapsed")) setCollapsed(false);
       const startY = event.clientY;
-      const startHeight = consoleBody.getBoundingClientRect().height;
+      const startHeight = consoleEl.getBoundingClientRect().height;
       resizer.setPointerCapture(event.pointerId);
       document.body.classList.add("is-resizing-console");
       const move = (e) => setHeight(startHeight + (startY - e.clientY), false);
@@ -2032,7 +2113,7 @@
         resizer.removeEventListener("pointerup", end);
         resizer.removeEventListener("pointercancel", end);
         document.body.classList.remove("is-resizing-console");
-        setHeight(consoleBody.getBoundingClientRect().height, true);
+        setHeight(consoleEl.getBoundingClientRect().height, true);
       };
       resizer.addEventListener("pointermove", move);
       resizer.addEventListener("pointerup", end);
@@ -2043,7 +2124,7 @@
     });
     resizer.addEventListener("keydown", (event) => {
       const step = event.shiftKey ? 60 : 20;
-      const now = consoleBody.getBoundingClientRect().height;
+      const now = consoleEl.getBoundingClientRect().height;
       if (event.key === "ArrowUp") setHeight(now + step, true);
       else if (event.key === "ArrowDown") setHeight(now - step, true);
       else if (event.key === "Enter" || event.key === " ") {
@@ -2053,8 +2134,8 @@
     });
     // Keep the editor usable when the window gets smaller.
     window.addEventListener("resize", () => {
-      if (consoleEl.style.getPropertyValue("--console-height")) {
-        setHeight(consoleBody.getBoundingClientRect().height, false);
+      if (pane.style.getPropertyValue("--console-height")) {
+        setHeight(consoleEl.getBoundingClientRect().height, false);
       }
     });
   }
@@ -2063,30 +2144,33 @@
   async function runOnJudge0(source) {
     const runBtn = $("runCode");
     if (runBtn) runBtn.disabled = true;
-    resultsPanel.replaceChildren(el("p", "notice", "Running in the Judge0 sandbox…"));
+    resultsPanel.replaceChildren(noticeBlock("Running in the Judge0 sandbox…", 1));
     consoleLog.push("\n$ python3 solution.py\nRunning in the Judge0 sandbox…");
     renderConsole();
-    passCount.textContent = "…";
-    passCount.classList.remove("all-pass", "has-fail");
-    runtimeMeta.textContent = "Runtime: running…";
+    setPassCount("…");
+    runtimeMeta.textContent = "Running…";
     activateTab("console");
 
     try {
       const stdin = stdinLines.join("\n") + (stdinLines.length ? "\n" : "");
       const result = await runOnServer(source, stdin);
-      resultsPanel.replaceChildren(resultCard(result));
+      const list = el("ul", "result-list");
+      list.append(resultRow(0, result.status, "Your program", result.time_ms,
+        result.stderr ? [detailCell("Error", result.stderr.replace(/\n$/, ""), true)] : []));
+      resultsPanel.replaceChildren(list);
       finishRun(consoleReport(result, stdin));
       const ok = result.status === "Accepted";
-      passCount.textContent = ok ? "1/1" : "0/1";
-      passCount.classList.toggle("all-pass", ok);
-      runtimeMeta.textContent = "Runtime: " + numberOrDash(result.time_ms)
-        + " ms · " + numberOrDash(result.memory_kb) + " KB";
+      setPassCount(ok ? "1/1" : "0/1", ok, !ok);
+      runtimeMeta.textContent = "Runtime " + numberOrDash(result.time_ms)
+        + " ms, " + numberOrDash(result.memory_kb) + " KB";
     } catch (error) {
-      resultsPanel.replaceChildren(el("p", "notice", error.message));
+      const alert = el("div", "alert alert-err");
+      alert.setAttribute("role", "alert");
+      alert.append(el("div", null, error.message));
+      resultsPanel.replaceChildren(alert);
       finishRun("$ python3 solution.py\nError: " + error.message);
-      passCount.textContent = "–";
-      passCount.classList.remove("all-pass", "has-fail");
-      runtimeMeta.textContent = "Runtime: –";
+      setPassCount("–");
+      runtimeMeta.textContent = "";
       showToast(error.message, "error");
       handleRunRefusal(error);
     } finally {
@@ -2120,18 +2204,22 @@
     if (runTestsBtn) runTestsBtn.disabled = true;
 
     const count = samples.length;
-    resultsPanel.replaceChildren(
-      el("p", "notice", "Running " + count + " sample test" + (count === 1 ? "" : "s") + "…"));
+    const runningBox = el("div", "res-summary is-running");
+    runningBox.append(testStrip(new Array(count).fill(""), "Running"));
+    runningBox.append(el("span", "muted", "Running the sample tests…"));
+    const skeleton = el("div", "skeleton");
+    skeleton.append(el("span"), el("span"));
+    resultsPanel.replaceChildren(runningBox, skeleton);
     consoleLog.push("\n$ python3 solution.py < " + count + " sample test" +
       (count === 1 ? "" : "s") + "\nRunning in the Judge0 sandbox…");
     renderConsole();
-    passCount.textContent = "…";
-    passCount.classList.remove("all-pass", "has-fail");
-    runtimeMeta.textContent = "Runtime: running…";
+    setPassCount("…");
+    runtimeMeta.textContent = "Running…";
     activateTab("results");
 
     let passed = 0;
     let totalTime = 0;
+    const statuses = [];
     const cards = [];
     const reports = [];
     try {
@@ -2155,21 +2243,25 @@
       pairs.forEach(([sample, result]) => {
         if (result.status === "Accepted") passed += 1;
         totalTime += Number(result.time_ms) || 0;
-        cards.push(sampleResultCard(sample, result));
+        statuses.push(result.status);
+        cards.push(sampleResultCard(sample, result, cards.length));
         reports.push(consoleTestReport(sample, result));
       });
-      resultsPanel.replaceChildren(runSummary(passed, count, totalTime), ...cards);
-      passCount.textContent = passed + "/" + count;
-      passCount.classList.toggle("all-pass", passed === count);
-      passCount.classList.toggle("has-fail", passed < count);
-      runtimeMeta.textContent = "Runtime: " + totalTime + " ms · " + passed + "/" + count + " passed";
+      const list = el("ul", "result-list");
+      cards.forEach((card) => list.append(card));
+      resultsPanel.replaceChildren(runSummary(passed, count, statuses), list);
+      if (UNTIMED_MODE) resultsPanel.append(pyBoard("results"));
+      setPassCount(passed + "/" + count, passed === count, passed < count);
+      runtimeMeta.textContent = "Runtime " + totalTime + " ms";
       finishRun(reports.join("\n\n"));
     } catch (error) {
-      resultsPanel.replaceChildren(el("p", "notice", error.message));
+      const alert = el("div", "alert alert-err");
+      alert.setAttribute("role", "alert");
+      alert.append(el("div", null, error.message));
+      resultsPanel.replaceChildren(alert);
       finishRun("$ python3 solution.py\nError: " + error.message);
-      passCount.textContent = "–";
-      passCount.classList.remove("all-pass", "has-fail");
-      runtimeMeta.textContent = "Runtime: –";
+      setPassCount("–");
+      runtimeMeta.textContent = "";
       showToast(error.message, "error");
       handleRunRefusal(error);
     } finally {
@@ -2202,8 +2294,8 @@
     updateQueuedInput();
     renderConsole();
     resetResultsPanel(UNTIMED_MODE
-      ? "Code reset. Write your solution, then run or submit your attempt."
-      : "Code reset. Write your solution and press Run tests.");
+      ? "Code reset. Write your solution, then run the sample tests or submit your answer."
+      : "Code reset. Write your solution and run the sample tests.");
     renderQuestionSidebar();
     renderSubmissionFacts();
     if (sessionReady) saveCode(currentQuestion);
@@ -2237,41 +2329,16 @@
   }
 
   // ── US-30: practice results and attempt submit ────────────────────────────
-  function practiceTestResult(result) {
+  function practiceTestResult(result, index) {
     const ok = result.status === "Accepted";
-    const item = el("div", "sample-result " + (ok ? "is-pass" : "is-fail"));
-    const head = el("div", "sample-result-head");
-    head.append(el("h3", null, "Test " + result.position +
-      (result.is_hidden ? " · Hidden" : "")));
-    head.append(el("span", "verdict " + (ok ? "verdict-pass" : "verdict-fail"),
-      ok ? "PASS" : "FAIL"));
-    item.append(head);
-
-    const facts = el("div", "result-card" + (ok ? "" : " is-fail"));
-    const left = el("div");
-    const name = el("span", "result-name");
-    name.append(el("span", "mark " + (ok ? "pass" : "fail"), ok ? "✓" : "✗"));
-    name.append(document.createTextNode(" " + result.status));
-    left.append(name);
-    if (!result.is_hidden) {
-      left.append(el("span", "result-time", "(" + numberOrDash(result.time_ms) + " ms)"));
+    const name = (result.is_hidden ? "Hidden test " : "Test ") + result.position;
+    const details = [];
+    if (!ok && !result.is_hidden) {
+      details.push(detailCell("Your output",
+        result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)", true));
+      if (result.stderr) details.push(detailCell("Error", result.stderr.replace(/\n$/, ""), true));
     }
-    facts.append(left);
-    facts.append(el("span", "pill " + (ok ? "pill-green" : "pill-red"),
-      ok ? "PASS" : "FAIL"));
-    item.append(facts);
-
-    if (result.is_hidden) {
-      item.append(el("p", "sample-note", "Hidden test output is not shown."));
-    } else {
-      const details = el("dl");
-      details.append(sampleRow("Output",
-        result.stdout ? result.stdout.replace(/\n$/, "") : "(no output)"));
-      details.append(sampleRow("Errors",
-        result.stderr ? result.stderr.replace(/\n$/, "") : "(none)"));
-      item.append(details);
-    }
-    return item;
+    return resultRow(index, result.status, name, result.is_hidden ? null : result.time_ms, details);
   }
 
   function renderPracticeAttempt(body) {
@@ -2279,25 +2346,23 @@
     const passed = attempt.tests_passed;
     const total = attempt.tests_total;
     const fullPass = attempt.status === "completed" && total > 0 && passed === total;
-    const verdict = fullPass ? "PASS" : (passed > 0 ? "PARTIAL" : "FAIL");
-    const banner = el("div", "run-summary " + (fullPass ? "is-pass" : "is-fail"));
-    banner.append(el("span", "run-summary-verdict", verdict));
-    banner.append(el("span", "run-summary-text",
-      numberOrDash(passed) + " of " + numberOrDash(total) + " tests passed"));
-    banner.append(el("span", "run-summary-time",
-      body.late ? "Attempt saved · Marked late" : "Attempt saved"));
+    const results = body.results || [];
 
-    const nodes = [banner];
-    (body.results || []).forEach((result) => nodes.push(practiceTestResult(result)));
-    resultsPanel.replaceChildren(...nodes);
+    const summary = summaryLine(results.map((result) => result.status),
+      Number(passed) || 0, Number(total) || 0, "test");
+    summary.append(el("span", "tag " + (fullPass ? "tag-ok" : passed > 0 ? "tag-warn" : "tag-err"),
+      fullPass ? "Passed" : (passed > 0 ? "Partial" : "Failed")));
+    if (body.late) summary.append(el("span", "tag tag-warn", "Marked late"));
 
-    passCount.textContent = numberOrDash(passed) + "/" + numberOrDash(total);
-    passCount.classList.toggle("all-pass", fullPass);
-    passCount.classList.toggle("has-fail", !fullPass);
-    runtimeMeta.textContent = body.late
-      ? "Attempt saved to homework and marked late"
-      : (body.homework_id != null ? "Attempt saved to homework"
-        : "Attempt saved to practice history");
+    const list = el("ul", "result-list");
+    results.forEach((result, index) => list.append(practiceTestResult(result, index)));
+    const note = el("p", "muted small", body.homework_id != null
+      ? "Attempt saved to this homework." : "Attempt saved to your practice history.");
+    resultsPanel.replaceChildren(summary, list, note);
+    resultsPanel.append(pyBoard("results"));
+
+    setPassCount(numberOrDash(passed) + "/" + numberOrDash(total), fullPass, !fullPass);
+    runtimeMeta.textContent = body.late ? "Saved, marked late" : "Attempt saved";
     activateTab("results");
 
     const lines = [
@@ -2306,7 +2371,7 @@
       "Tests:   " + numberOrDash(passed) + " / " + numberOrDash(total) + " passed"
     ];
     if (body.late) lines.push("Late:    yes (past the due date)");
-    (body.results || []).forEach((result) => {
+    results.forEach((result) => {
       lines.push("", "Test " + result.position + (result.is_hidden ? " (hidden)" : "") +
         ": " + result.status);
       if (!result.is_hidden) {
@@ -2372,10 +2437,12 @@
         : "Attempt saved: " + numberOrDash(passed) + " / " + numberOrDash(total) +
           " tests passed.", "success");
     } catch (error) {
-      resultsPanel.replaceChildren(el("p", "notice", error.message));
-      passCount.textContent = "–";
-      passCount.classList.remove("all-pass", "has-fail");
-      runtimeMeta.textContent = "Runtime: –";
+      const alert = el("div", "alert alert-err");
+      alert.setAttribute("role", "alert");
+      alert.append(el("div", null, error.message));
+      resultsPanel.replaceChildren(alert);
+      setPassCount("–");
+      runtimeMeta.textContent = "";
       consoleLog.push("\n$ submit practice attempt");
       finishRun("$ submit practice attempt\nError: " + error.message);
       activateTab("results");
@@ -2445,10 +2512,12 @@
           " tests passed.";
       showToast(body.late ? headline + " Marked late." : headline, "success");
     } catch (error) {
-      resultsPanel.replaceChildren(el("p", "notice", error.message));
-      passCount.textContent = "–";
-      passCount.classList.remove("all-pass", "has-fail");
-      runtimeMeta.textContent = "Runtime: –";
+      const alert = el("div", "alert alert-err");
+      alert.setAttribute("role", "alert");
+      alert.append(el("div", null, error.message));
+      resultsPanel.replaceChildren(alert);
+      setPassCount("–");
+      runtimeMeta.textContent = "";
       consoleLog.push("\n$ submit homework attempt");
       finishRun("$ submit homework attempt\nError: " + error.message);
       activateTab("results");
@@ -2683,8 +2752,8 @@
     updateQueuedInput();
     renderConsole();
     resetResultsPanel(UNTIMED_MODE
-      ? "Write your solution, then press Run code or Submit attempt."
-      : "Write your solution, then press Run tests.");
+      ? "Run the sample tests to see results here. Submitting an answer runs every test."
+      : "Run the sample tests to see results here. Hidden tests run only when you submit an answer.");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();

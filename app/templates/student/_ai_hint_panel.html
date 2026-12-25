@@ -1,15 +1,27 @@
 {# US-35: the AI hint assistant. Included only in practice, practice sets and homework,
    never on the exam page. ai_hint.js fills it in; every hint is shown as plain text. #}
-<section class="side-block ai-hint" id="aiHintPanel" aria-labelledby="aiHintTitle">
-  <h2 class="side-head">
-    <span id="aiHintTitle">Hint assistant</span>
-    <span class="side-count" id="aiHintLeft" hidden></span>
-  </h2>
-  <p class="side-note">Stuck? Get a hint about your current code and your last run. Hints point you in the right direction; they never give the full solution.</p>
-  <label class="ai-hint-label" for="aiHintMessage">What are you stuck on? <span>(optional)</span></label>
-  <textarea class="ai-hint-input" id="aiHintMessage" rows="2" maxlength="500"
-            placeholder="e.g. Why does my loop stop early?"></textarea>
-  <button type="button" class="btn btn-primary btn-sm ai-hint-ask" id="aiHintAsk">Get a hint</button>
-  <p class="ai-hint-status" id="aiHintStatus" role="status" aria-live="polite" hidden></p>
-  <ol class="ai-hint-list" id="aiHintList" aria-label="Hints for this question, newest first"></ol>
-</section>
+<aside class="ws-pane pane-h ai-hint" id="aiHintPanel" aria-labelledby="aiHintTitle">
+  <div class="tabs pane-tabs" role="tablist" aria-label="Left pane">
+    <button type="button" class="tab" role="tab" data-left-btn="q" aria-selected="false">Question</button>
+    <button type="button" class="tab" role="tab" data-left-btn="h" aria-selected="true">Hint</button>
+  </div>
+  <div class="pane-inner stack">
+    <div class="row hint-head">
+      <span class="empty-icon hint-icon"><svg class="icon" aria-hidden="true"><use href="#i-bulb"/></svg></span>
+      <h2 id="aiHintTitle">Hint assistant</h2>
+      <span class="spacer"></span>
+      <span class="tag" id="aiHintLeft" hidden></span>
+    </div>
+    <p class="muted">Stuck? Get a hint about your current code and your last run. Hints point you in the right direction; they never give the full solution.</p>
+    <div class="field">
+      <label for="aiHintMessage">What are you stuck on? (optional)</label>
+      <textarea class="ai-hint-input" id="aiHintMessage" rows="2" maxlength="500"
+                placeholder="e.g. Why does my loop stop early?"></textarea>
+    </div>
+    <button type="button" class="btn ai-hint-ask" id="aiHintAsk">Get a hint</button>
+    <div class="skeleton ai-hint-skeleton" id="aiHintSkeleton" hidden><span></span><span></span><span></span></div>
+    <div class="ai-hint-status" id="aiHintStatus" role="status" aria-live="polite" hidden></div>
+    <div class="py-line gap" id="aiHintGap" data-py="gap" aria-hidden="true" hidden></div>
+    <ol class="ai-hint-list" id="aiHintList" aria-label="Hints for this question, newest first"></ol>
+  </div>
+</aside>
