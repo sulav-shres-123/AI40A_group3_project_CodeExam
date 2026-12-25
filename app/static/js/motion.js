@@ -844,8 +844,9 @@
         draw: function (p, t) { var K = p.K; p.track(K, 10, K.L, 15, 1.6); p.snake({ path: K, s0: K.L * 0.11, s1: K.L * 0.66, r: 11, amp: 0, t: t, breathe: 0.08, asleep: true }); }
       });
     });
-    // Teachers and admins, an error or a warning: in the alert's free room, a python stops at the gap (red, or amber for a warning)
-    pick(root, '.alert-err, .alert-warn').forEach(function (el) {
+    // Teachers and admins, a warning: in the alert's free room, a python stops at the gap (amber).
+    // Never on an error: an error message stays still so it can be read (#64).
+    pick(root, '.alert-warn').forEach(function (el) {
       if (el.closest('.ws') || !staff) return;
       var txt = el.querySelector(':scope > div');
       if (!txt) return;

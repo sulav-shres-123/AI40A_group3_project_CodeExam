@@ -2,3 +2,13 @@
 .moderation-list { max-width: 900px; }
 .moderation-card-head { align-items: baseline; flex-wrap: wrap; }
 .moderation-error { margin-bottom: var(--s5); }
+.moderation-check { border-top: 1px solid var(--line); padding-top: var(--s3); }
+.moderation-check > summary { display: flex; align-items: center; gap: var(--s2); cursor: pointer; font-weight: 600; list-style: none; }
+.moderation-check > summary::-webkit-details-marker { display: none; }
+.moderation-check > summary .icon { width: 16px; height: 16px; color: var(--text-3); transition: transform var(--dur-short) var(--ease-out); }
+.moderation-check[open] > summary .icon { transform: rotate(180deg); }
+.moderation-check > .stack-s { margin-top: var(--s3); }
+.check-results { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); }
+.check-results li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.moderation-history { max-width: 900px; margin-top: var(--s8); }
+@media (prefers-reduced-motion: reduce) { .moderation-check > summary .icon { transition: none; } }

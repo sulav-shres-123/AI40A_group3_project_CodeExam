@@ -1,15 +1,9 @@
 /* Teacher practice authoring. Shared form, panel and list styles come from app.css. */
 .practice-author-grid { align-items: start; margin-bottom: var(--s6); }
 .practice-tests-field { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
-.practice-test-rows { display: grid; gap: var(--s3); }
-.practice-test-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
-  align-items: end; gap: var(--s3);
-  padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface-2);
-}
-.practice-test-row .field { display: grid; gap: var(--s1); font-size: var(--fs-12); color: var(--text-2); margin: 0; }
-.practice-test-row textarea { font: var(--fs-12)/1.5 var(--font-code); min-height: 0; resize: vertical; }
-.practice-test-hidden { padding-bottom: var(--s2); }
+.practice-author-grid .test-table textarea { font: var(--fs-12)/1.5 var(--font-code); }
+.practice-authored-card .row-actions { display: flex; gap: var(--s1); flex-shrink: 0; }
+.practice-authored-card.is-editing { box-shadow: inset 3px 0 0 var(--accent); }
 .icon-btn { padding: 0; width: 32px; justify-content: center; }
 .icon-btn .icon { margin: 0; }
 .icon-btn.q-up .icon { transform: rotate(180deg); }
@@ -30,6 +24,5 @@
 .practice-set-question-order { margin-top: var(--s1); }
 
 @media (max-width: 720px) {
-  .practice-test-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .practice-test-row .field { grid-column: 1 / -1; }
+  .practice-authored-card { flex-wrap: wrap; }
 }

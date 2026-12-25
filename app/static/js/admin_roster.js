@@ -39,7 +39,7 @@ function showError(message) {
 
 function classLabel(id) {
   const cls = classes.find((c) => c.id === id);
-  return cls ? `${cls.name} (${cls.section})` : `Class ${id}`;
+  return cls ? `${cls.name} ${cls.section}` : `Class ${id}`;
 }
 
 function currentClass() {
@@ -49,7 +49,7 @@ function currentClass() {
 /* ---------- rendering ---------- */
 
 function renderStudents(detail) {
-  $("clsName").textContent = `${detail.name} (${detail.section})`;
+  $("clsName").textContent = `${detail.name} ${detail.section}`;
   $("listCount").textContent = detail.students.length;
   $("list").innerHTML = detail.students.length
     ? detail.students.map((s) => `<tr><td class="first"><span class="title">${esc(s.name)}</span></td><td data-label="Email">${esc(s.email)}</td></tr>`).join("")

@@ -79,7 +79,7 @@
     var first = element("td", "first");
     first.appendChild(element("span", "title", question.title));
     tr.appendChild(first);
-    tr.appendChild(cell("Chapter", question.topic || "General"));
+    tr.appendChild(cell("Topic", question.topic || "General"));
     tr.appendChild(cell("Difficulty", question.difficulty));
     tr.appendChild(cell("Your best", bestCell(question.best)));
 
@@ -95,7 +95,7 @@
   function renderTable(questions) {
     var table = element("table", "stack-table");
     var head = element("tr");
-    ["Question", "Chapter", "Difficulty", "Your best"].forEach(function (label) {
+    ["Question", "Topic", "Difficulty", "Your best"].forEach(function (label) {
       head.appendChild(element("th", null, label));
     });
     var actionHead = element("th");

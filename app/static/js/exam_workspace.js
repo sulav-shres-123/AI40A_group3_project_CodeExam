@@ -551,7 +551,14 @@
     });
     document.addEventListener("fullscreenchange", () => {
       if (document.fullscreenElement || workspaceIsLocked) return;
-      recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
+      // Switching away from the tab also ends full screen: that is one action, already
+      // logged as a tab switch, so it is not counted twice. The gate still shows.
+      // The browser fires the two events in either order, so wait a moment before deciding.
+      const exitedAt = Date.now();
+      setTimeout(() => {
+        const partOfTabSwitch = document.hidden || Math.abs(lastTabBlurAt - exitedAt) < 1500;
+        if (!partOfTabSwitch) recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
+      }, 800);
       showFullscreenGate("You left full screen, and this was recorded for your teacher. Go back "
         + "to full screen to carry on. Your code is saved and the timer is still running.");
     });
@@ -819,7 +826,29 @@
     if (box) {
       box.toggleAttribute("data-saving", /^Saving/.test(text));
       box.classList.toggle("is-warn", kind === "warn");
+      // the tick means saved: no tick next to "Unsaved changes" (#39)
+      box.classList.toggle("is-unsaved", kind === "muted");
     }
+  }
+
+  // The question form allows **bold**, `code` and line breaks (the teacher's preview shows
+  // the same). Built from text nodes only, so nothing in a statement is read as HTML.
+  function renderStatement(target, text) {
+    const nodes = [];
+    String(text || "").split(/\n/).forEach((line, index) => {
+      if (index) nodes.push(document.createElement("br"));
+      line.split(/(\*\*[^*\n]+?\*\*|`[^`\n]+?`)/).forEach((part) => {
+        if (!part) return;
+        if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
+          nodes.push(el("strong", null, part.slice(2, -2)));
+        } else if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
+          nodes.push(el("code", null, part.slice(1, -1)));
+        } else {
+          nodes.push(document.createTextNode(part));
+        }
+      });
+    });
+    target.replaceChildren(...nodes);
   }
 
   function formatSavedTime(iso) {
@@ -827,7 +856,7 @@
     const hasZone = /Z$|[+-]\d{2}:?\d{2}$/.test(iso);
     const when = new Date(hasZone ? iso : iso + "Z");
     if (isNaN(when.getTime())) return "";
-    return when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   }
 
   function saveUrl(number) {
@@ -1086,7 +1115,8 @@
       hiddenTestCount: Number(detail.hidden_test_count) || 0,
       savedCode: savedCode,
       savedAt: detail.saved_at || null,
-      status: savedCode != null ? "in_progress" : "not_started",
+      // done once an attempt passed every test (the server keeps it across reloads)
+      status: detail.completed ? "submitted" : savedCode != null ? "in_progress" : "not_started",
       submissionId: null,
       gradeStatus: null,
       autoScore: null,
@@ -1629,7 +1659,8 @@
       item.append(row);
       const meta = el("span", "question-meta");
       meta.append(el("span",
-        "question-status status-" + state.status.replace(/_/g, "-"),
+        "question-status status-" + state.status.replace(/_/g, "-")
+          + (!UNTIMED_MODE && state.status === "in_progress" ? " is-answered" : ""),
         STATUS_LABELS[state.status]));
       if (question.topic) meta.append(el("span", "question-topic", question.topic));
       item.append(meta);
@@ -1682,7 +1713,7 @@
     badge.textContent = question.difficulty || question.topic || "";
     badge.hidden = !badge.textContent;
 
-    $("problemStatement").textContent = question.statement;
+    renderStatement($("problemStatement"), question.statement);
 
     // Demo questions carry a signature and constraints; the session API does not.
     if ($("signatureBlock")) $("signatureBlock").hidden = !question.signature;
@@ -1759,7 +1790,8 @@
         $("lastStatus").replaceChildren(el("span", "tag " + colour, label));
       } else {
         let label = STATUS_LABELS[state.status];
-        let colour = state.status === "in_progress" ? "tag-warn" : "tag-info";
+        // an exam answer that has been written is done: green, like other finished states
+        let colour = state.status === "in_progress" ? (UNTIMED_MODE ? "tag-info" : "tag-ok") : "";
         if (state.status === "submitted") {
           const status = state.gradeStatus || "queued";
           label = GRADE_LABELS[status] || GRADE_LABELS.queued;
@@ -1831,7 +1863,7 @@
     score.setAttribute("aria-label", "Score " + formatPoints(grade.auto_score) + " / " + formatPoints(grade.max_points));
     summary.append(score);
     summary.append(el("span", "tag " + (allPass ? "tag-ok" : passed > 0 ? "tag-warn" : "tag-err"),
-      allPass ? "Full marks" : passed > 0 ? "Partial" : "No tests passed"));
+      allPass ? "Full points" : passed > 0 ? "Partial" : "No tests passed"));
     summary.append(testStrip(results.map((result) => result.status),
       passed + " of " + total + " tests passed"));
     summary.append(el("span", "muted", passed + " of " + total + " test"
@@ -2534,7 +2566,11 @@
       currentState().attempts += 1;
       const attempt = body.attempt || {};
       if (PRACTICE_SET_MODE) {
-        currentState().status = "submitted";
+        // a question is done once an attempt passes every test, as on the Practice page
+        const allPassed = attempt.status === "completed" && attempt.tests_total > 0
+          && attempt.tests_passed === attempt.tests_total;
+        if (allPassed) currentState().status = "submitted";
+        else if (currentState().status !== "submitted") currentState().status = "in_progress";
         currentState().testsPassed = attempt.tests_passed;
         currentState().testsTotal = attempt.tests_total;
         renderQuestionSidebar();
@@ -2618,6 +2654,11 @@
       const passed = attempt.tests_passed;
       const total = attempt.tests_total;
       const fullPass = attempt.status === "completed" && total > 0 && passed === total;
+      // #34: a question is done once an attempt passes every test; it stays done
+      if (fullPass) currentState().status = "submitted";
+      else if (currentState().status !== "submitted") currentState().status = "in_progress";
+      renderQuestionSidebar();
+      renderSubmissionFacts();
       const headline = fullPass
         ? "Attempt saved: all tests passed."
         : "Attempt saved: " + numberOrDash(passed) + " / " + numberOrDash(total) +
@@ -2704,8 +2745,11 @@
     const count = QUESTIONS.length;
     const confirmed = await askInPage({
       title: "Submit exam",
-      message: warning + "Submit all " + count + " answer" + (count === 1 ? "" : "s")
-        + " now? You cannot reopen the exam after submitting.",
+      message: warning + (pending.length
+        ? "Submit the exam now with " + (count - pending.length) + " of " + count
+          + " question" + (count === 1 ? "" : "s") + " answered?"
+        : "Submit all " + count + " answer" + (count === 1 ? "" : "s") + " now?")
+        + " You cannot reopen the exam after submitting.",
       confirmLabel: "Submit exam",
       cancelLabel: "Keep working"
     });
@@ -2792,7 +2836,15 @@
       try {
         await bootSession();
         // US-17: reopening an existing session is reported as a reconnect (not awaited).
-        recordIntegrityEvent("reconnect");
+        // The first load straight after pressing Start is not one: the instructions page
+        // leaves a one-time note for it.
+        let freshStart = false;
+        try {
+          const key = "ce-fresh-start-" + SESSION_ID;
+          freshStart = sessionStorage.getItem(key) === "1";
+          sessionStorage.removeItem(key);
+        } catch (e) { /* storage blocked: treat as a reopen */ }
+        if (!freshStart) recordIntegrityEvent("reconnect", "Exam page opened again");
       } catch (err) {
         showToast(err.message, "error");
       }

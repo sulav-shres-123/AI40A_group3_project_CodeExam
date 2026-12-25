@@ -68,7 +68,7 @@ function tag(kind, text) {
 }
 
 function classNames(exam) {
-  return (exam.classes || []).map((c) => c.name + " – " + c.section).join(", ");
+  return (exam.classes || []).map((c) => c.name + " " + c.section).join(", ");
 }
 
 function examLink(exam) {
@@ -90,7 +90,8 @@ function renderFeature(exam) {
     tag(resuming ? "info" : "ok", resuming ? "In progress" : "Open now"),
     document.createTextNode(" " + [classNames(exam), exam.question_count + " questions, " +
       points(exam.total_points) + " points"].filter(Boolean).join(", ") +
-      ". " + exam.duration_minutes + " minutes once you press Start.")
+      (resuming ? ". You have started; the clock keeps running."
+        : ". " + exam.duration_minutes + " minutes once you press Start."))
   );
 
   if (opens && closes && closes > opens) {
@@ -147,7 +148,7 @@ function homeworkRow(hw) {
   else if (days === 1) li.append(tag("warn", "Due tomorrow"));
   else if (days !== null) li.append(tag("info", "In " + days + " days"));
 
-  const link = node("a", "btn", done ? "Review" : "Continue");
+  const link = node("a", "btn", done ? "Review" : hw.started ? "Continue" : "Start");
   link.href = "/homework/" + hw.id;
   li.append(link);
   return li;
@@ -193,7 +194,7 @@ function renderRecent(result, attempt) {
     item.append(node("dt", null, result.exam));
     const dd = node("dd");
     if (result.graded && result.score != null) {
-      dd.append(document.createTextNode(result.score.toFixed(2)));
+      dd.append(document.createTextNode(points(result.score)));
       dd.append(node("small", null, "/ " + points(result.total)));
     } else {
       dd.textContent = "Grading";
@@ -283,6 +284,18 @@ async function load() {
 
   renderRecent(overview.recentResult, overview.recentPractice);
   $("dashNormal").hidden = false;
+  reloadWhenNextExamOpens(exams);
+}
+
+// #59: an upcoming exam gets its Start button at its open time without a manual reload
+function reloadWhenNextExamOpens(exams) {
+  const now = Date.now();
+  const next = exams.filter((e) => e.state === "upcoming")
+    .map((e) => toDate(e.opens_at)).filter((d) => d && d > now)
+    .sort((a, b) => a - b)[0];
+  if (!next) return;
+  const wait = next - now + 1500;
+  if (wait < 12 * 3600 * 1000) setTimeout(() => location.reload(), wait);
 }
 
 load();

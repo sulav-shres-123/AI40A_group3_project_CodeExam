@@ -276,7 +276,9 @@
             svg.append(use);
             state.append(svg);
           }
+          const examMode = root && root.dataset.mode === "exam";
           state.append(document.createTextNode(isMarked ? "Marked"
+            : !examMode ? (isDone ? "Done" : status === "in-progress" ? "Saved, not done" : "Not started")
             : status === "submitted" ? "Submitted" : isDone ? "Answered" : "Not started"));
           button.append(state);
         } else {
@@ -303,7 +305,7 @@
         const parts = ["Q" + number];
         if (info.title) parts.push(info.title);
         parts.push(isDone ? (root.dataset.mode === "exam" ? (status === "submitted" ? "Submitted" : "Answered") : "Done")
-          : status === "in-progress" ? "Saved, not submitted" : "Not started");
+          : status === "in-progress" ? (root.dataset.mode === "exam" ? "Saved, not submitted" : "Saved, not done") : "Not started");
         if (info.points) parts.push(info.points.trim());
         if (isMarked) parts.push("Marked");
         button.title = parts.join(", ");
