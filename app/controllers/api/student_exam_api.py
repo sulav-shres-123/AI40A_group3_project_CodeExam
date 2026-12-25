@@ -13,6 +13,7 @@ from app.models.question import Question
 from app.models.submission import Submission
 from app.services import clock
 from app.services.auto_submit import finalise_expired
+from app.services.dashboard_data import session_score
 from app.services.exam_access import check_student_access
 from app.services.sessions import (SessionRefused, exam_state, question_status,
                                    seconds_left, start_session)
@@ -104,6 +105,13 @@ class StudentExamApiController(BaseController):
                 "session_id": session.id if session else None,
                 "classes": classes_by_exam.get(exam.id, []),
             })
+            # Read-only extras for the exam list: time left on an attempt in progress, and the
+            # score of a submitted one (None while answers are still being graded).
+            state = items[-1]["state"]
+            if session is not None and state == "in_progress":
+                items[-1]["seconds_left"] = seconds_left(session, now)
+            if session is not None and state == "submitted":
+                items[-1]["score"] = session_score(session.id)
         return self.ok(items)
 
     def instructions(self, exam_id):

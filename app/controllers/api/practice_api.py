@@ -6,6 +6,7 @@ from app.models.practice_attempt import PracticeAttempt
 from app.models.practice_set import PracticeSet
 from app.models.question import Question
 from app.services import practice
+from app.services.dashboard_data import best_practice_attempts
 from app.services.judge0_client import Judge0Error, Judge0Unavailable
 from app.services.sandbox import ACCEPTED, INTERNAL_ERROR
 
@@ -41,9 +42,14 @@ class PracticeApiController(BaseController):
                                            difficulty=difficulty or None,
                                            student_id=student_id)
         completed_ids = PracticeAttempt.completed_question_ids(student_id)
+        best = best_practice_attempts(student_id)
+        summaries = []
+        for question in questions:
+            summary = self._summary(question, question.id in completed_ids)
+            summary["best"] = best.get(question.id)
+            summaries.append(summary)
         return self.ok({
-            "questions": [self._summary(question, question.id in completed_ids)
-                          for question in questions],
+            "questions": summaries,
             "topics": Question.practice_topics(student_id=student_id),
             "difficulties": list(Question.DIFFICULTIES),
         })

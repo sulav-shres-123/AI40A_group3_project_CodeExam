@@ -64,11 +64,20 @@
     });
   }
 
+  // "Wed 23 Dec, 10:12" in the viewer's own time zone (the API sends naive UTC)
   function formatTime(iso) {
     if (!iso) return "";
-    var date = new Date(iso);
+    var date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
     if (isNaN(date.getTime())) return iso;
+    if (window.CodeExamLocalTime) return window.CodeExamLocalTime.format(date, true);
     return date.toLocaleString();
+  }
+
+  function initials(name) {
+    var parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
   function showBlocked(message) {
@@ -92,7 +101,7 @@
   function refreshQuestionOptions(questions) {
     var previous = questionSelect.value;
     var fragment = document.createDocumentFragment();
-    var none = element("option", null, "No question tag");
+    var none = element("option", null, "No question");
     none.value = "";
     fragment.appendChild(none);
     var found = false;
@@ -116,24 +125,26 @@
 
     var fragment = document.createDocumentFragment();
     posts.forEach(function (post) {
-      var article = element("article", "discussion-post");
+      var article = element("article", "post");
       article.setAttribute("data-post-id", String(post.id));
 
-      var head = element("div", "discussion-post-head");
-      head.appendChild(element("strong", "discussion-author", post.author || "Unknown"));
-      var time = element("time", "discussion-time", formatTime(post.created_at));
+      var head = element("div", "post-head");
+      var avatar = element("span", "avatar", initials(post.author));
+      avatar.setAttribute("aria-hidden", "true");
+      head.appendChild(avatar);
+      head.appendChild(element("strong", null, post.author || "Unknown"));
+      if (post.author_role === "teacher") head.appendChild(element("span", "tag tag-info", "Teacher"));
+      var time = element("time", null, formatTime(post.created_at));
       if (post.created_at) time.setAttribute("datetime", post.created_at);
       head.appendChild(time);
+      if (post.question_id) {
+        var tag = element("span", "tag", post.question_title || ("Question " + post.question_id));
+        tag.setAttribute("aria-label", "Tagged question: " + (post.question_title || post.question_id));
+        head.appendChild(tag);
+      }
       article.appendChild(head);
 
-      if (post.question_id) {
-        var tag = element("p", "discussion-tag");
-        tag.appendChild(element("span", "discussion-tag-label", "Question: "));
-        tag.appendChild(element("span", null, post.question_title || ("#" + post.question_id)));
-        article.appendChild(tag);
-      }
-
-      article.appendChild(element("p", "discussion-post-body", post.body));
+      article.appendChild(element("p", "post-body", post.body));
       fragment.appendChild(article);
     });
     list.appendChild(fragment);

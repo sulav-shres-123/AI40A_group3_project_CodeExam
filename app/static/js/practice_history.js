@@ -3,6 +3,7 @@
   "use strict";
 
   var API = "/api/practice/history";
+  var STRIP_MAX = 10;
   var loading = document.getElementById("historyLoading");
   var errorBox = document.getElementById("historyError");
   var empty = document.getElementById("historyEmpty");
@@ -16,59 +17,79 @@
     return node;
   }
 
+  // "Sun 20 Dec 2026, 18:40" in the viewer's own time zone
   function formatTime(iso) {
-    if (!iso) return "—";
+    if (!iso) return "";
     var date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
     if (Number.isNaN(date.getTime())) return iso;
-    return new Intl.DateTimeFormat("en-GB", {
-      day: "numeric", month: "short", year: "numeric",
-      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kathmandu"
-    }).format(date);
+    if (window.CodeExamLocalTime) return window.CodeExamLocalTime.format(date, false);
+    return date.toLocaleString();
   }
 
-  function resultPill(attempt) {
-    if (attempt.status === "error") return element("span", "history-pill is-error", "Error");
-    return attempt.passed
-      ? element("span", "history-pill is-passed", "Passed")
-      : element("span", "history-pill is-failed", "Not passed");
+  function resultTag(attempt) {
+    var passed = attempt.tests_passed || 0;
+    if (attempt.status === "error") return element("span", "tag tag-err", "Error");
+    if (attempt.tests_total === null || attempt.tests_total === undefined) {
+      return element("span", "tag tag-info", "Being graded");
+    }
+    if (attempt.passed) return element("span", "tag tag-ok", "Passed");
+    if (passed > 0) return element("span", "tag tag-warn", "Partial");
+    return element("span", "tag tag-err", "Wrong answer");
   }
 
   function renderSummary(summary) {
-    document.getElementById("summaryAttempts").textContent = summary.attempts;
-    document.getElementById("summaryPassed").textContent = summary.passed;
-    document.getElementById("summaryRate").textContent = summary.pass_rate.toFixed(1);
+    var attempts = summary.attempts || 0;
+    var rate = Number(summary.pass_rate) || 0;
+    document.getElementById("summaryAttempts").textContent = attempts;
+    document.getElementById("summaryPassed").textContent = summary.passed || 0;
+    document.getElementById("summaryRate").textContent = Math.round(rate);
     document.getElementById("summaryRateUnit").textContent = "%";
+    document.getElementById("summaryMeterFill").style.setProperty("--v", rate + "%");
+    document.getElementById("summaryMeter").setAttribute("aria-label",
+      (summary.passed || 0) + " of " + attempts + " attempts fully passed");
+    document.getElementById("historySummary").hidden = attempts === 0;
+  }
+
+  function testsCell(attempt) {
+    var row = element("span", "strip-row");
+    var total = attempt.tests_total || 0;
+    var passed = attempt.tests_passed || 0;
+    if (total && total <= STRIP_MAX) {
+      var strip = element("span", "strip");
+      strip.setAttribute("role", "img");
+      strip.setAttribute("aria-label", passed + " of " + total + " passed");
+      for (var i = 0; i < total; i += 1) strip.appendChild(element("i", i < passed ? "p" : "f"));
+      row.appendChild(strip);
+    } else if (total) {
+      row.appendChild(element("span", "small", passed + " of " + total));
+    }
+    row.appendChild(resultTag(attempt));
+    if (attempt.is_late) row.appendChild(element("span", "tag tag-warn", "Late"));
+    return row;
+  }
+
+  function cell(label, content) {
+    var td = element("td");
+    td.dataset.label = label;
+    if (typeof content === "string") td.textContent = content;
+    else td.appendChild(content);
+    return td;
   }
 
   function renderRow(attempt) {
     var row = element("tr");
-
-    var questionCell = element("td");
-    var link = element("a", null, attempt.question_title);
+    var first = element("td", "first");
+    var link = element("a", "title", attempt.question_title);
     link.href = attempt.homework_id
       ? "/homework/" + attempt.homework_id
       : "/practice/" + attempt.question_id;
-    questionCell.appendChild(link);
-    row.appendChild(questionCell);
+    first.appendChild(link);
+    if (attempt.homework_id) first.appendChild(element("span", "sub", "Homework"));
+    row.appendChild(first);
 
-    row.appendChild(element("td", null, attempt.topic));
-    var difficulty = element("td");
-    difficulty.appendChild(element("span", "history-pill is-" +
-      attempt.difficulty.toLowerCase(), attempt.difficulty));
-    row.appendChild(difficulty);
-
-    var result = element("td");
-    result.appendChild(resultPill(attempt));
-    if (attempt.is_late) {
-      result.appendChild(element("span", "history-pill is-late", "Late"));
-    }
-    row.appendChild(result);
-
-    var tests = attempt.tests_total === null
-      ? "—"
-      : (attempt.tests_passed === null ? "—" : attempt.tests_passed) + " / " + attempt.tests_total;
-    row.appendChild(element("td", null, tests));
-    row.appendChild(element("td", null, formatTime(attempt.attempted_at)));
+    row.appendChild(cell("Topic", attempt.topic || "General"));
+    row.appendChild(cell("Tests", testsCell(attempt)));
+    row.appendChild(cell("Attempted", formatTime(attempt.attempted_at)));
     return row;
   }
 

@@ -1,81 +1,43 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
 {% block title %}Dashboard · CodeExam{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student_dashboard.css') }}">{% endblock %}
+{% block student_content %}
+<div class="page-head head-band"><div><h1>Hello, {{ current_user.name.split()[0] if current_user.name else 'there' }}</h1><p class="lede">Only exams assigned to your classes are listed. Opening this page never starts an exam.</p></div></div>
 
-{% block content %}
-<div class="page">
-  <div class="dash-layout" id="dashLayout">
-    {% include "student/_sidebar.html" %}
+<div class="panel skeleton" id="dashLoading" aria-label="Loading your exams"><span></span><span></span><span></span></div>
+<div class="alert alert-err" role="alert" id="examsError" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>Couldn't load your exams. Check your connection, then <a href="{{ url_for('student.dashboard') }}">reload the page</a>.</div></div>
+<div class="panel empty" id="examsEmpty" hidden><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg></span><p class="empty-title">No exams or homework yet</p><p id="examsEmptyText">When your teacher publishes an exam or assigns homework to your class, it appears here.</p><a class="btn" href="{{ url_for('student.practice_bank') }}">Go to practice</a></div>
 
-    <div class="dash-main">
-  <section class="exams" aria-labelledby="examsTitle">
-    <div class="exams-head">
-      <h2 id="examsTitle">Your exams</h2>
-      <p class="muted">Only exams assigned to your classes are listed. Opening this page never
-        starts your timer.</p>
+<div id="dashNormal" hidden>
+  {# The one thing to do next: the open exam (or the attempt in progress), filled by student_dashboard.js #}
+  <article class="feature on-ink" id="featureCard" aria-labelledby="featTitle" hidden>
+    <div>
+      <h2 id="featTitle"></h2>
+      <p class="meta" id="featMeta"></p>
+      <div class="window">
+        <span class="meter" id="featMeter" role="img"><span id="featMeterFill"></span></span>
+        <div class="window-ends"><span id="featOpened"></span><span id="featCloses"></span></div>
+      </div>
     </div>
-    <p class="muted" id="examsLoading">Loading your exams…</p>
-    <p class="muted" id="examsEmpty" hidden>No exams are assigned to your classes yet.</p>
-    <p class="form-error" id="examsError" hidden></p>
-    <div class="exam-rows" id="examRows"></div>
-  </section>
-
-  <div class="stats loading" id="stats">
-    <!-- Enrolled courses -->
-    <article class="card" aria-label="Enrolled courses">
-      <div class="top">
-        <h3>Enrolled courses</h3>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
-      </div>
-      <div class="big-row">
-        <p class="big" id="courseCount">–</p>
-        <span class="tag plain">Active term</span>
-      </div>
-      <div class="foot"><span id="courseList"></span><b id="credits"></b></div>
-    </article>
-
-    <!-- Upcoming exams -->
-    <article class="card" aria-label="Upcoming exams">
-      <div class="top">
-        <h3>Upcoming exams</h3>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
-      </div>
-      <div class="big-row">
-        <p class="big" id="examCount">–</p>
-        <span class="tag">Scheduled this week</span>
-      </div>
-      <div class="foot"><span id="examList"></span></div>
-    </article>
-
-    <!-- Practice problems -->
-    <article class="card" aria-label="Practice problems solved">
-      <div class="top">
-        <h3>Practice problems solved</h3>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-      </div>
-      <div class="big-row">
-        <p class="big"><span id="solved">–</span> <small>/ <span id="total">–</span></small></p>
-        <span class="tag" id="pct"></span>
-      </div>
-      <div class="bar" role="progressbar" aria-label="Practice problems solved" aria-valuemin="0" aria-valuemax="100" id="barWrap"><span id="barFill"></span></div>
-    </article>
-  </div>
+    <div>
+      <p class="figure-label" id="featFigureLabel">Exam closes in</p><p class="figure" id="featFigure"></p>
+      <a class="btn btn-primary btn-lg" id="featAction" href="{{ url_for('student.exams') }}" style="margin-top:var(--s6)">Read instructions and start</a>
     </div>
+  </article>
+
+  <div class="section-title" id="comingTitle" style="margin-top:var(--s8)"><h2>Coming up</h2></div>
+  <div class="grid-2">
+    <section class="panel panel-flush" aria-label="Your exams and homework">
+      <ul class="list-rows" id="examRows"></ul>
+      <p class="muted" id="comingEmpty" style="padding:var(--s5) var(--s6)" hidden>Nothing else is due or coming up.</p>
+    </section>
+    <section class="panel" aria-labelledby="recent">
+      <div class="panel-head"><h2 id="recent">Recent results</h2><span class="spacer"></span><a class="small" href="{{ url_for('student.submissions') }}">All</a></div>
+      <div id="recentResult"></div>
+      <div id="recentPractice"></div>
+      <p class="muted" id="recentEmpty" hidden>Your exam results and practice attempts appear here.</p>
+    </section>
   </div>
 </div>
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/student_dashboard.js') }}"></script>
-<script>
-  (function () {
-    var layout = document.getElementById('dashLayout');
-    var toggle = document.getElementById('navToggle');
-    if (!layout || !toggle) return;
-    toggle.addEventListener('click', function () {
-      var collapsed = layout.classList.toggle('nav-collapsed');
-      toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
-      toggle.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
-    });
-  })();
-</script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/student_dashboard.js') }}"></script>{% endblock %}
