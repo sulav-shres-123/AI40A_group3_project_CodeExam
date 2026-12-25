@@ -11,15 +11,19 @@ AUDIT_PAGE_LIMIT = 200          # the Audit log page shows this many of the late
 class AdminController(BaseController):
     @staticmethod
     def _audit_rows(names, limit):
-        """The latest audit entries, newest first, with the actor's name in place of their id."""
+        """The latest audit entries, newest first, with names in place of ids."""
+        from app.services.audit_targets import target_labels
+
+        entries = AuditLog.list_recent(limit)
+        labels = target_labels(entries)
         return [
             {
                 "action": row.action,
-                "actor": names.get(row.actor_id, f"#{row.actor_id}"),
-                "target": f"{row.target_type} #{row.target_id}" if row.target_type else "—",
+                "actor": names.get(row.actor_id, "A deleted user" if row.actor_id else "System"),
+                "target": labels.get((row.target_type, row.target_id), "—"),
                 "when": row.created_at,                    # shown with |local_time
             }
-            for row in AuditLog.list_recent(limit)
+            for row in entries
         ]
 
     def _page(self, template, active_page, **context):

@@ -70,7 +70,7 @@ class AdminApiController(BaseController):
                    UNION ALL
                    SELECT c.teacher_id, c.name, c.section FROM classes c
                    ORDER BY name, section"""):
-            classes.setdefault(row["user_id"], []).append(f"{row['name']} – {row['section']}")
+            classes.setdefault(row["user_id"], []).append(f"{row['name']} {row['section']}")
         items = []
         for user in User.list_all():
             item = user.to_dict()

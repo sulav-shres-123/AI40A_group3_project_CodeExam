@@ -4,6 +4,7 @@ The teacher who owns the exam and any admin may open the monitor. Students post 
 integrity events here while their session is active; the server sets the timestamp.
 """
 from app.controllers.base_controller import BaseController
+from app.models.code_snapshot import CodeSnapshot
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.models.integrity_event import IntegrityEvent
@@ -26,6 +27,7 @@ class MonitoringApiController(BaseController):
         now = clock.now()
         question_count, _ = exam.question_summary()
         submitted = Submission.count_submitted_for_exam(exam.id)
+        saved = CodeSnapshot.count_saved_for_exam(exam.id)
         flags = IntegrityEvent.counts_for_exam(exam.id)
         students = []
         for row in ExamSession.list_students_for_exam(exam.id):
@@ -49,6 +51,10 @@ class MonitoringApiController(BaseController):
                 "questions_submitted": (submitted.get(session_id, 0)
                                         if session_id is not None else 0),
                 "questions_total": question_count,
+                # Mid-exam nothing is submitted yet (one submit at the end), so the monitor
+                # shows how many answers have saved code instead.
+                "questions_saved": (saved.get(session_id, 0)
+                                    if session_id is not None else 0),
                 "flag_count": sum(by_type.values()),
                 "flags_by_type": by_type,
             })

@@ -41,7 +41,7 @@ class PracticeApiController(BaseController):
         questions = Question.list_practice(topic=topic or None,
                                            difficulty=difficulty or None,
                                            student_id=student_id)
-        completed_ids = PracticeAttempt.completed_question_ids(student_id)
+        completed_ids = PracticeAttempt.completed_question_ids(student_id, practice_only=True)
         best = best_practice_attempts(student_id)
         summaries = []
         for question in questions:
@@ -63,7 +63,7 @@ class PracticeApiController(BaseController):
     def list_sets(self):
         """Practice sets a student may open: global sets plus their classes' sets."""
         student_id = self.current_user.id
-        completed_ids = PracticeAttempt.completed_question_ids(student_id)
+        completed_ids = PracticeAttempt.completed_question_ids(student_id, practice_only=True)
         sets = []
         for practice_set in PracticeSet.list_for_student(student_id):
             questions = practice_set.questions()
@@ -87,7 +87,7 @@ class PracticeApiController(BaseController):
         if not practice_set.is_available_to_student(student_id):
             return self.error("This practice set isn't assigned to any of your classes.",
                               status=403)
-        completed_ids = PracticeAttempt.completed_question_ids(student_id)
+        completed_ids = PracticeAttempt.completed_question_ids(student_id, practice_only=True)
         questions = []
         for number, question in enumerate(practice_set.questions(), start=1):
             body = question.to_student_dict()
@@ -119,13 +119,10 @@ class PracticeApiController(BaseController):
             "is_hidden": bool(test.is_hidden),
             "status": result.status,
         }
+        # time and memory say nothing about a hidden test's data, so every test has them (#50)
+        body.update({"time_ms": result.time_ms, "memory_kb": result.memory_kb})
         if not test.is_hidden:
-            body.update({
-                "stdout": result.stdout,
-                "stderr": result.stderr,
-                "time_ms": result.time_ms,
-                "memory_kb": result.memory_kb,
-            })
+            body.update({"stdout": result.stdout, "stderr": result.stderr})
         return body
 
     def create_attempt(self, question_id):

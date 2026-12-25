@@ -12,6 +12,12 @@ from app.models.test_case import TestCase
 # Once any student has started an exam, archiving is the only way out (US-03/US-04).
 STARTED_MESSAGE = "Students have started this exam. Archive it instead."
 FIELD_LOCKED_MESSAGE = "Students have started this exam; this field can no longer change."
+# #56: say what is locked, not "archive the whole exam", when one question or test is refused
+STARTED_MESSAGES = {
+    "question": "Students have started this exam, so its questions can no longer be removed.",
+    "exam": "Students have started this exam, so questions can no longer be added.",
+    "test": "Students have started this exam, so its test cases can no longer change.",
+}
 
 
 class ExamContentController(BaseController):
@@ -24,7 +30,8 @@ class ExamContentController(BaseController):
         """
         exam = Exam.find_by_id(exam_id)
         if exam is not None and exam.has_started():
-            return self.error(STARTED_MESSAGE, status=409, fields={field: STARTED_MESSAGE})
+            message = STARTED_MESSAGES.get(field, STARTED_MESSAGE)
+            return self.error(message, status=409, fields={field: message})
         return None
 
     def refuse_if_question_started(self, question_id, field):
