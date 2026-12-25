@@ -188,3 +188,64 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
   .ws-back .icon { display: inline-block; }
   .ws-path { align-items: center; }
 }
+
+/* ---------- exam: the right-hand rail (progress, every question and its state, this question's facts) ---------- */
+.ws-body.has-status { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr) minmax(240px, 280px); grid-template-areas: "q ed s" "q res s"; }
+.pane-s { grid-area: s; background: var(--surface-2); }
+.problem.problem-lead { margin-top: 0; padding-top: 0; border-top: 0; }
+.problem-of { font-size: var(--fs-14); color: var(--text-3); margin: var(--s1) 0 var(--s4); }
+.problem-lead .problem-meta:not(:has(.tag:not([hidden]))) { display: none; }
+.rail-sec { padding: var(--s4) var(--s5); }
+.rail-sec + .rail-sec { border-top: 1px solid var(--line); }
+.rail-h { font-size: var(--fs-14); font-weight: 600; color: var(--text-2); margin-bottom: var(--s3); }
+.rail-count { font-size: var(--fs-14); color: var(--text-2); margin-bottom: var(--s2); }
+.rail-count strong { font: 600 var(--fs-23)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text); margin-right: var(--s1); }
+.q-rail { list-style: none; padding: 0; margin: 0 calc(-1 * var(--s2)); display: grid; gap: 2px; }
+.q-row { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--s3); align-items: center; padding: 6px var(--s2); border: 0; border-radius: var(--r-control); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.q-row:hover { background: var(--surface-3); }
+.q-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.q-row[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.q-num { grid-row: 1 / 3; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-control); border: 1px solid var(--line-strong); background: var(--surface); font: 600 var(--fs-12)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.q-row.is-done .q-num { background: var(--ok); border-color: var(--ok); color: var(--on-accent); }
+.q-row.is-saved .q-num { border: 1px dashed var(--accent); color: var(--accent-ink); }
+.q-row[aria-current="true"] .q-num { border-color: var(--accent); }
+.q-name { font-size: var(--fs-14); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-row[aria-current="true"] .q-name { color: var(--accent-ink); font-weight: 600; }
+.q-state { font-size: var(--fs-12); color: var(--text-3); display: inline-flex; align-items: center; gap: var(--s1); }
+.q-row.is-done .q-state { color: var(--ok); }
+.q-state.is-flag { color: var(--warn); }
+.q-row.is-flagged .q-num { border-color: var(--warn); color: var(--warn); }
+.q-state .icon { width: 12px; height: 12px; }
+.rail-find { margin-top: var(--s3); padding-top: var(--s3); }
+.rail-find > summary { font-size: var(--fs-12); font-weight: 500; color: var(--text-2); }
+.rail-facts { display: grid; gap: var(--s2); margin: 0 0 var(--s4); }
+.rail-facts div { display: flex; justify-content: space-between; gap: var(--s3); font-size: var(--fs-14); }
+.rail-facts dt { color: var(--text-3); }
+.rail-facts dd { margin: 0; text-align: right; color: var(--text); }
+.rail-facts dd .tag { margin: 0; }
+.pane-s .btn-block { width: 100%; justify-content: center; }
+
+/* a laptop under 1100px: the rail folds into a strip of question numbers above the question */
+@media (max-width: 1100px) {
+  .ws-body.has-status { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(190px, 40%); grid-template-areas: "s ed" "q ed" "q res"; }
+  .ws-body.has-status.has-console-height { grid-template-rows: auto minmax(0, 1fr) var(--console-height); }
+  .ws-body.has-status.res-collapsed { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .pane-s { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); overflow: visible; }
+  .pane-s .rail-sec { padding: 0; border: 0; }
+  .pane-s .rail-h, .pane-s .rail-facts, .pane-s .meter, .pane-s .q-name, .pane-s .q-state, .pane-s .rail-find { display: none; }
+  .pane-s .rail-count { margin: 0; }
+  .pane-s .q-rail { display: flex; flex-wrap: wrap; gap: var(--s1); margin: 0; }
+  .pane-s .q-row { display: block; padding: 2px; width: auto; }
+  .pane-s .q-row[aria-current="true"] { box-shadow: none; }
+  .pane-s .rail-sec:last-child { margin-left: auto; }
+  /* the flag keeps its words for screen readers; on screen the strip shows the flag alone */
+  .pane-s #topFlag { width: auto; padding-inline: var(--s2); }
+  .pane-s #topFlag span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* phones: the strip sits under the question, on the Question tab only */
+@media (max-width: 760px) {
+  .ws-body.has-status, .ws-body.has-status.has-console-height, .ws-body.has-status.res-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; grid-template-areas: "m" "s"; }
+  .ws-body.has-status .pane-s { grid-area: s; min-height: 0; }
+  .ws-body.has-status:not([data-pane="q"]) .pane-s { display: none; }
+  .ws-body.has-status[data-pane="q"] .pane-s { display: flex; }
+}

@@ -626,7 +626,7 @@
   // A drop lands on the countdown every 3 seconds; the pointer leaves small ripples anywhere on the card
   function inkCard(card) {
     if (started.has(card)) return; started.add(card);
-    var figEl = card.querySelector('.figure'), barEl = card.querySelector('.meter[data-hours]');
+    var figEl = card.querySelector('.figure'), barEl = null;
     if (!figEl) return;
     var cs = getComputedStyle(document.documentElement), mono = cs.getPropertyValue('--font-code').trim();
     var TONE = [0, 0, 0, 1, 1, 2, 2, 3, 3, 3], INK = [1, 2, 3, 4].map(function (k) { return cs.getPropertyValue('--ink-glyph-' + k).trim(); });
@@ -640,9 +640,15 @@
       var p = { el: el, cv: cv, g: g, CW: CW, CH: CH, FS: FS, cell: cell, w: 0, h: 0 }; parts.push(p); return p;
     }
     var fig = add(figEl, 4, 6, 7, countCell), mask = [], mcols = 0;
-    var bar = barEl ? add(barEl, 5, 7, 9, python) : null;
-    var done = 0, hours = 0;
-    if (barEl) { var b0 = barEl.querySelector('span'); done = b0 ? parseFloat(b0.style.getPropertyValue('--v')) / 100 || 0 : 0; hours = parseFloat(barEl.dataset.hours) || 0; }
+    var bar = null, done = 0, hours = 0;
+    // the page's own script fills the card after it loads: it writes the countdown with textContent, which takes the
+    // canvas out of the figure, and it gives the window bar its data-hours only then. So each size puts the canvases
+    // back, finds the bar once it has its hours and reads how much of the window has gone
+    function attach() {
+      parts.forEach(function (p) { if (p.cv.parentNode !== p.el) p.el.appendChild(p.cv); });
+      if (!bar) { barEl = card.querySelector('.meter[data-hours]'); if (barEl) bar = add(barEl, 5, 7, 9, python); }
+      if (barEl) { var b0 = barEl.querySelector('span'); done = b0 ? parseFloat(b0.style.getPropertyValue('--v')) / 100 || 0 : 0; hours = parseFloat(barEl.dataset.hours) || 0; }
+    }
     // the countdown's letters, set once off screen in the page's own face at the board's 86px, smaller only if the column is narrow
     function makeMask(p) {
       var m = document.createElement('canvas'), g = m.getContext('2d'), fam = getComputedStyle(p.el).fontFamily, F = 86;
@@ -656,6 +662,7 @@
       }
     }
     function size() {
+      attach();
       var r = card.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2); cr = r;
       parts.forEach(function (p) {
         var b = p.el.getBoundingClientRect(); p.w = b.width; p.h = b.height; p.x = b.left - r.left; p.y = b.top - r.top;
@@ -723,6 +730,14 @@
     if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) show(); else pause(); }); }).observe(card);
     else show();
     if ('ResizeObserver' in window) new ResizeObserver(function () { if (card.offsetParent) { size(); draw(); } }).observe(card);
+    // a new countdown, a new exam or the bar's hours arriving: measure again on the next frame (once for a burst of changes)
+    if ('MutationObserver' in window) {
+      var queued = 0;
+      new MutationObserver(function () {
+        if (queued) return;
+        queued = requestAnimationFrame(function () { queued = 0; if (card.offsetParent) { size(); draw(); } else attach(); });
+      }).observe(card, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-hours', 'hidden'] });
+    }
     document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); else if (card.offsetParent) play(); });
   }
 

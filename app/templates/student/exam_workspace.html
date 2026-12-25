@@ -78,7 +78,7 @@
     {% if is_untimed %}<button type="button" class="tab" role="tab" data-pane-btn="h" aria-selected="false">Hint</button>{% endif %}
   </nav>
 
-  <div class="ws-body{% if is_untimed %} has-hint{% endif %}" id="wsBody" data-pane="ed" data-left="q">
+  <div class="ws-body{% if is_untimed %} has-hint{% endif %}{% if is_exam %} has-status{% endif %}" id="wsBody" data-pane="ed" data-left="q">
     <section class="ws-pane pane-q" aria-label="Question">
       {% if is_untimed %}
       <div class="tabs pane-tabs" role="tablist" aria-label="Left pane">
@@ -87,7 +87,7 @@
       </div>
       {% endif %}
       <div class="pane-inner">
-        {% if has_many %}
+        {% if has_many and not is_exam %}
         <div class="q-progress"><strong id="questionProgressText">0 of 0</strong><span class="muted small">{{ 'submitted' if is_exam else 'done' }}</span><span class="spacer"></span><span class="muted small" id="currentQuestionLabel">Question 1</span></div>
         <span class="meter ok" id="questionMeter" role="img" aria-label="Questions done"><span id="questionProgressBar" style="--v:0%"></span></span>
         <div class="palette" id="questionIndex" role="group" aria-label="Questions"></div>
@@ -109,12 +109,12 @@
         </details>
         {% endif %}
 
-        <article class="problem{% if is_practice %} problem-first{% endif %}">
+        <article class="problem{% if is_practice %} problem-first{% endif %}{% if is_exam %} problem-lead{% endif %}">
           <h2 id="problemTitle">Loading question…</h2>
+          {% if is_exam %}<p class="problem-of" id="currentQuestionLabel">Question 1</p>{% endif %}
           <div class="problem-meta">
             <span class="tag" id="problemBadge" hidden></span>
-            {% if is_exam %}<span class="tag" id="currentQuestionPoints">–</span>{% endif %}
-            <span class="tag" id="hiddenTestsNote" hidden></span>
+            {% if not is_exam %}<span class="tag" id="hiddenTestsNote" hidden></span>{% endif %}
             <span class="tag" id="timeLimitMeta" hidden>Time limit <strong id="problemTimeLimit">–</strong></span>
             <span class="tag" id="memoryMeta" hidden>Memory <strong id="problemMemory">–</strong></span>
           </div>
@@ -138,12 +138,6 @@
           </details>
 
           {% if is_exam %}
-          <div class="row problem-actions"><button type="button" class="btn btn-sm" id="topFlag" aria-pressed="false">{{ icon("flag") }}<span>Mark for review</span></button></div>
-          <dl class="answer-facts" aria-label="Your answer to this question">
-            <div><dt>Attempts</dt><dd id="attemptCount">0</dd></div>
-            <div><dt>Status</dt><dd id="lastStatus">–</dd></div>
-            <div><dt>Score</dt><dd id="lastScore">–</dd></div>
-          </dl>
           <p class="muted small">Only the last answer you submit before the deadline is graded.</p>
           {% elif is_homework %}
           <p class="muted small" id="homeworkNoTimer">No timer and no exam rules. Your saved work restores when you return to this homework.</p>
@@ -213,6 +207,46 @@
         </div>
       </div>
     </section>
+
+    {% if is_exam %}
+    {# The exam's right-hand rail: how far the student is, every question with its state, and this question's facts #}
+    <aside class="ws-pane pane-s" aria-label="Exam progress">
+      <section class="rail-sec" aria-labelledby="railProgress">
+        <h2 class="rail-h" id="railProgress">Progress</h2>
+        <p class="rail-count"><strong id="questionProgressText">0 of 0</strong> submitted</p>
+        <span class="meter ok" id="questionMeter" role="img" aria-label="Questions submitted"><span id="questionProgressBar" style="--v:0%"></span></span>
+      </section>
+      <section class="rail-sec" aria-labelledby="railQuestions">
+        <h2 class="rail-h" id="railQuestions">Questions</h2>
+        <ol class="q-rail" id="questionIndex" aria-label="Questions"></ol>
+        <details class="q-find rail-find">
+          <summary>Find a question <span class="count" id="questionCount">0</span></summary>
+          <div class="q-find-tools">
+            <input type="search" id="questionFilter" placeholder="Number or title" autocomplete="off" aria-label="Filter questions">
+            <div class="question-filter-status row" role="group" aria-label="Filter questions by status">
+              <button type="button" class="btn btn-sm qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="btn btn-sm qfilter" data-status-filter="open" aria-pressed="false">Not submitted</button>
+              <button type="button" class="btn btn-sm qfilter" data-status-filter="done" aria-pressed="false">Submitted</button>
+              <button type="button" class="btn btn-sm qfilter" data-gui-filter="marked" aria-pressed="false">Marked</button>
+            </div>
+          </div>
+          <div class="question-list" id="questionList" aria-label="Exam questions"></div>
+          <p class="muted small" id="questionEmpty" hidden>No questions match this filter.</p>
+        </details>
+      </section>
+      <section class="rail-sec" aria-labelledby="railThis">
+        <h2 class="rail-h" id="railThis">This question</h2>
+        <dl class="rail-facts" aria-label="Your answer to this question">
+          <div><dt>Points</dt><dd id="currentQuestionPoints">–</dd></div>
+          <div><dt>Tests</dt><dd id="hiddenTestsNote">–</dd></div>
+          <div><dt>Attempts</dt><dd id="attemptCount">0</dd></div>
+          <div><dt>Status</dt><dd id="lastStatus">–</dd></div>
+          <div><dt>Score</dt><dd id="lastScore">–</dd></div>
+        </dl>
+        <button type="button" class="btn btn-sm btn-block" id="topFlag" aria-pressed="false">{{ icon("flag") }}<span>Mark for review</span></button>
+      </section>
+    </aside>
+    {% endif %}
 
     {# US-35: hints only in practice and homework, never in an exam. #}
     {% if is_untimed %}{% include "student/_ai_hint_panel.html" %}{% endif %}
