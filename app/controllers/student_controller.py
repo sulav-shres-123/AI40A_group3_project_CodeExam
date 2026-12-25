@@ -205,40 +205,54 @@ class StudentController(BaseController):
                            discussion_classes=classes, exam_blocked=exam_blocked)
 
     def submissions(self):
-        """Submissions & Feedback: the student's final exam submissions and their results."""
+        """Submissions & Feedback: one row per finished exam with the whole exam's score.
+        An exam is submitted as a whole (US-18), so it is marked as a whole: the total shows
+        once every answer is graded, and an answer still grading is never counted as zero."""
         from app.database import get_db
-        from app.services import clock
-        from app.services.results import score_text, status_label
 
-        rows = get_db().fetch_all(
-            """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
-                      s.tests_total, q.title AS question_title, q.points, e.title AS exam_title,
-                      o.manual_score
-               FROM submissions s
-               JOIN exam_sessions es ON es.id = s.session_id
-               JOIN questions q ON q.id = s.question_id
-               JOIN exams e ON e.id = q.exam_id
-               LEFT JOIN grade_overrides o ON o.submission_id = s.id
-               WHERE es.student_id = %s AND s.is_final = 1
-               ORDER BY s.submitted_at DESC, s.id DESC""",
+        db = get_db()
+        sessions = db.fetch_all(
+            """SELECT es.id, es.submitted_at, es.deadline_at, e.title,
+                      (SELECT COALESCE(SUM(q.points), 0) FROM questions q
+                        WHERE q.exam_id = e.id) AS total_points
+               FROM exam_sessions es
+               JOIN exams e ON e.id = es.exam_id
+               WHERE es.student_id = %s AND es.status <> 'active'
+               ORDER BY COALESCE(es.submitted_at, es.deadline_at) DESC, es.id DESC""",
             (self.current_user.id,))
-        now = clock.now()
-        submissions = []
-        for row in rows:
-            submissions.append({
-                "exam": row["exam_title"],
-                "question": row["question_title"],
-                "submitted_at": row["submitted_at"],      # shown with |local_time
-                "status": row["status"],
-                "status_label": status_label(row["status"], row["submitted_at"], now),
-                "score_text": score_text(row["status"], row["auto_score"],
-                                         row["manual_score"], row["points"]),
-                "overridden": row["manual_score"] is not None,
-                "tests_passed": row["tests_passed"],
-                "tests_total": row["tests_total"],
+        answers = {}
+        for row in db.fetch_all(
+                """SELECT s.session_id, s.status, s.auto_score, o.manual_score
+                   FROM submissions s
+                   JOIN exam_sessions es ON es.id = s.session_id
+                   LEFT JOIN grade_overrides o ON o.submission_id = s.id
+                   WHERE es.student_id = %s AND s.is_final = 1""",
+                (self.current_user.id,)):
+            answers.setdefault(row["session_id"], []).append(row)
+
+        exams = []
+        for session in sessions:
+            rows = answers.get(session["id"], [])
+            # an override wins; otherwise a graded answer's automatic score counts
+            scored = [row for row in rows
+                      if row["manual_score"] is not None
+                      or (row["status"] == "graded" and row["auto_score"] is not None)]
+            waiting = len(rows) - len(scored)
+            total = sum(float(row["manual_score"] if row["manual_score"] is not None
+                              else row["auto_score"]) for row in scored)
+            exams.append({
+                "title": session["title"],
+                "submitted_at": session["submitted_at"] or session["deadline_at"],
+                "answers": len(rows),
+                "waiting": waiting,
+                "retrying": any(row["status"] == "error" and row["manual_score"] is None
+                                for row in rows),
+                "score_text": (None if waiting else
+                               f"{round(total, 2):g} / {float(session['total_points']):g}"),
+                "overridden": any(row["manual_score"] is not None for row in rows),
             })
         return self.render("student/submissions.html", active_page="submissions",
-                           submissions=submissions)
+                           exams=exams)
 
     def exam_workspace(self):
         """The exam workspace page (US-13), opened after starting an exam.

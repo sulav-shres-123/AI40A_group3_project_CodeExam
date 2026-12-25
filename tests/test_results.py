@@ -372,10 +372,11 @@ def test_score_lists_show_the_override_and_not_the_automatic_score(app, client, 
                       overrides={(0, 0): Decimal("9.00")})
     assert world["submissions"]
 
+    # the student sees one score for the whole exam: the override (9) plus the automatic 5
     login(STUDENT)
     page = client.get("/student/submissions").get_data(as_text=True)
-    assert "9 / 10" in page                 # Question 1: overridden
-    assert page.count("5 / 10") == 1        # Question 2: still the automatic score
+    assert "14 / 20" in page
+    assert "9 / 10" not in page and "5 / 10" not in page     # no per-question marks
     assert page.count("set by your teacher") == 1
     assert "Rechecked by teacher" not in page
 
@@ -389,6 +390,19 @@ def test_score_lists_show_the_override_and_not_the_automatic_score(app, client, 
     assert "9 / 10" in attempt
     assert "5 / 10" in attempt
     assert attempt.count("Overridden, auto 5") == 1
+
+
+def test_the_student_sees_waiting_until_every_answer_of_the_exam_is_graded(
+        app, client, login, user_id):
+    world = seed_exam(app, user_id(TEACHER), [user_id(STUDENT)], question_count=2)
+    with app.app_context():
+        Submission.find_by_id(world["submissions"][(0, 1)].id).save(status="queued",
+                                                                    auto_score=None)
+    login(STUDENT)
+    page = client.get("/student/submissions").get_data(as_text=True)
+    assert "Data Structures Midterm" in page
+    assert "Waiting" in page and "Grading in progress" in page
+    assert "5 / 20" not in page and "0 / 20" not in page      # never a partial or zero total
 
 
 def test_score_text_never_turns_an_ungraded_answer_into_zero():

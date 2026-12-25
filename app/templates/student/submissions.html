@@ -4,35 +4,27 @@
 <div class="page-head head-band field-host" data-field="right" data-calm data-motion="tests" data-field-scale="0.3" data-field-cell="s">
   <div data-field-clear>
     <h1>Submissions &amp; Feedback</h1>
-    <p class="lede">Your submitted exam answers and their grading results.</p>
+    <p class="lede">Your finished exams and their scores.</p>
   </div>
 </div>
-<section class="panel panel-flush" aria-label="Your submitted answers">
-  {% if submissions %}
+<section class="panel panel-flush" aria-label="Your exams">
+  {% if exams %}
   <div class="table-wrap">
     <table class="stack-table">
-      <thead><tr><th>Question</th><th>Submitted</th><th>Tests</th><th class="num">Score</th></tr></thead>
+      <thead><tr><th>Exam</th><th>Submitted</th><th>Grading</th><th class="num">Score</th></tr></thead>
       <tbody>
-        {% for item in submissions %}
-        {% set total = item.tests_total or 0 %}
-        {% set passed = item.tests_passed or 0 %}
+        {% for item in exams %}
         <tr>
-          <td class="first"><span class="title">{{ item.question }}</span><span class="sub">{{ item.exam }}</span></td>
+          <td class="first"><span class="title">{{ item.title }}</span><span class="sub">{{ item.answers }} answer{{ "" if item.answers == 1 else "s" }} submitted</span></td>
           <td data-label="Submitted">{{ item.submitted_at|local_time }}</td>
-          <td data-label="Tests">
-            {% if item.status == "graded" and total and total <= 10 %}
-            <span class="strip" role="img" aria-label="{{ passed }} of {{ total }} passed">{% for n in range(total) %}<i class="{{ 'p' if n < passed else 'f' }}"></i>{% endfor %}</span>
-            {% elif item.status == "graded" and total %}
-            <span class="small">{{ passed }} of {{ total }} passed</span>
-            {% elif item.status == "error" %}
-            <span class="tag tag-warn">{{ item.status_label }}</span>
-            {% else %}
-            <span class="tag tag-info">{{ item.status_label }}</span>
-            {% endif %}
+          <td data-label="Grading">
+            {% if item.retrying %}<span class="tag tag-warn">Grader retrying</span>
+            {% elif item.waiting %}<span class="tag tag-info">Grading in progress</span>
+            {% else %}<span class="tag tag-ok">Graded</span>{% endif %}
           </td>
           <td class="num" data-label="Score">
-            {% if item.score_text != "—" %}{{ item.score_text }}{% else %}<span class="muted">Waiting</span>{% endif %}
-            {% if item.overridden %}<span class="sub">Score set by your teacher</span>{% endif %}
+            {% if item.score_text %}<strong>{{ item.score_text }}</strong>{% else %}<span class="muted">Waiting</span>{% endif %}
+            {% if item.overridden %}<span class="sub">Includes a score set by your teacher</span>{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -42,8 +34,8 @@
   {% else %}
   <div class="empty">
     <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg></span>
-    <p class="empty-title">You haven't submitted any answers yet</p>
-    <p>Answers you submit in an exam appear here with their score once they are graded.</p>
+    <p class="empty-title">You haven't finished an exam yet</p>
+    <p>Each exam you submit appears here with its score once it is graded.</p>
   </div>
   {% endif %}
 </section>
