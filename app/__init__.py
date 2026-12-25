@@ -28,6 +28,13 @@ def create_app(test_config=None):
         # Every template can use {{ current_user }}
         return {"current_user": g.get("user")}
 
+    from app.services.nav_counts import nav_counts
+
+    @app.context_processor
+    def inject_nav_counts():
+        # The sidebar badges, worked out only when a template asks for them
+        return {"nav_counts": lambda: nav_counts(g.get("user"))}
+
     _register_routes(app)
     _register_error_pages(app)
 

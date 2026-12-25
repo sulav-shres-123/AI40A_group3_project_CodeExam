@@ -1,39 +1,11 @@
-<aside class="side-nav" id="sideNav" aria-label="Navigation">
-  <div class="side-nav-head">
-    <span class="side-nav-kicker">Admin</span>
-    <button type="button" class="side-nav-toggle" id="navToggle"
-            aria-label="Collapse navigation" aria-expanded="true" aria-controls="sideNav"
-            title="Collapse navigation">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-    </button>
-  </div>
-  <nav class="side-nav-links">
-    <a class="side-nav-link{% if active_page == 'dashboard' %} is-active{% endif %}"
-       href="{{ url_for('admin.dashboard') }}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}>
-      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>
-      <span class="side-nav-label">Dashboard</span>
-      <span class="side-nav-dot" aria-hidden="true"></span>
-    </a>
-    <a class="side-nav-link{% if active_page == 'users' %} is-active{% endif %}"
-       href="{{ url_for('admin.users') }}"{% if active_page == 'users' %} aria-current="page"{% endif %}>
-      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.7 14.7A4.5 4.5 0 0 1 20.5 19"/></svg></span>
-      <span class="side-nav-label">Users</span>
-      <span class="side-nav-badge">{{ nav.users }}</span>
-    </a>
-    <a class="side-nav-link{% if active_page == 'classes' %} is-active{% endif %}"
-       href="{{ url_for('admin.classes') }}"{% if active_page == 'classes' %} aria-current="page"{% endif %}>
-      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v17H6a2 2 0 0 0-2 1.5z"/><path d="M6 19h13"/><path d="M9 7h6M9 11h6"/></svg></span>
-      <span class="side-nav-label">Classes</span>
-      <span class="side-nav-badge">{{ nav.classes }}</span>
-    </a>
-    <a class="side-nav-link{% if active_page == 'roster' %} is-active{% endif %}"
-       href="{{ url_for('admin.roster') }}"{% if active_page == 'roster' %} aria-current="page"{% endif %}>
-      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></svg></span>
-      <span class="side-nav-label">Roster Upload</span>
-    </a>
-    <a class="side-nav-link" href="{{ url_for('admin.dashboard') }}#audit">
-      <span class="side-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg></span>
-      <span class="side-nav-label">Audit Log</span>
-    </a>
-  </nav>
-</aside>
+{# Admin links, as in the mockup: user and class counts, and the live monitor of the exam that is open now
+   (or the latest one). #}
+{% set n = nav_counts() %}
+<ul>
+  <li><a class="nav-link" href="{{ url_for('admin.dashboard') }}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span class="nav-label">Dashboard</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('admin.users') }}"{% if active_page == 'users' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Users</span>{% if n.users is defined %}<span class="count">{{ n.users }}</span>{% endif %}</a></li>
+  <li><a class="nav-link" href="{{ url_for('admin.classes') }}"{% if active_page == 'classes' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="nav-label">Classes</span>{% if n.classes is defined %}<span class="count">{{ n.classes }}</span>{% endif %}</a></li>
+  <li><a class="nav-link" href="{{ url_for('admin.roster') }}"{% if active_page == 'roster' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Roster Upload</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('teacher.exam_monitor', exam_id=n.monitor_exam_id) if n.monitor_exam_id else url_for('admin.dashboard') }}"{% if active_page == 'monitor' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span class="nav-label">Live Monitor</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('admin.dashboard') }}#audit"><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg><span class="nav-label">Audit Log</span></a></li>
+</ul>
