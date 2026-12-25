@@ -1,30 +1,7 @@
-{% extends "base.html" %}
+{% extends "app_shell.html" %}
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/student_dashboard.css') }}">
 {% endblock %}
-{% block content %}
-<div class="page">
-  <div class="dash-layout" id="dashLayout">
-    {% include "student/_sidebar.html" %}
-    <div class="dash-main">
-      {% block student_content %}{% endblock %}
-    </div>
-  </div>
-</div>
-{% endblock %}
-{% block scripts %}
-<script>
-  (function () {
-    var layout = document.getElementById('dashLayout');
-    var toggle = document.getElementById('navToggle');
-    if (!layout || !toggle) return;
-    toggle.addEventListener('click', function () {
-      var collapsed = layout.classList.toggle('nav-collapsed');
-      toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
-      toggle.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
-    });
-  })();
-</script>
-{% endblock %}
+{% block sidebar %}{% include "student/_sidebar.html" %}{% endblock %}
+{% block content %}{% block student_content %}{% endblock %}{% endblock %}

@@ -1,33 +1,8 @@
-{% extends "base.html" %}
+{% extends "app_shell.html" %}
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_dashboard.css') }}">
 {% endblock %}
-{% block head %}{% endblock %}
-{% block content %}
-<div class="page">
-  <div class="dash-layout" id="dashLayout">
-    {% include "teacher/_sidebar.html" %}
-    <div class="dash-main">
-      {% block teacher_content %}{% endblock %}
-    </div>
-  </div>
-</div>
-<footer class="footer">CodeExam · Softwarica College of IT &amp; E-Commerce</footer>
-{% endblock %}
-{% block scripts %}
-{% block teacher_scripts %}{% endblock %}
-<script>
-  (function () {
-    var layout = document.getElementById('dashLayout');
-    var toggle = document.getElementById('navToggle');
-    if (!layout || !toggle) return;
-    toggle.addEventListener('click', function () {
-      var collapsed = layout.classList.toggle('nav-collapsed');
-      toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
-      toggle.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
-    });
-  })();
-</script>
-{% endblock %}
+{% block sidebar %}{% include "teacher/_sidebar.html" %}{% endblock %}
+{% block content %}{% block teacher_content %}{% endblock %}{% endblock %}
+{% block scripts %}{% block teacher_scripts %}{% endblock %}{% endblock %}

@@ -9,7 +9,7 @@ from app.services import clock
 MAX_BODY = 2000
 
 _SELECT = """
-    SELECT dp.*, u.name AS author, q.title AS question_title
+    SELECT dp.*, u.name AS author, u.role AS author_role, q.title AS question_title
     FROM discussion_posts dp
     JOIN users u ON u.id = dp.author_id
     LEFT JOIN questions q ON q.id = dp.question_id
@@ -19,13 +19,13 @@ _SELECT = """
 class DiscussionPost(BaseModel):
     TABLE = "discussion_posts"
     COLUMNS = ("id", "class_id", "author_id", "question_id", "body", "created_at",
-               "author", "question_title")
+               "author", "question_title", "author_role")
     OWNER_COLUMN = "author_id"
     ADMIN_OWNS_ALL = False
     DEFAULT_ORDER = "created_at, id"
 
     def __init__(self, id, class_id, author_id, question_id, body, created_at,
-                 author=None, question_title=None):
+                 author=None, question_title=None, author_role=None):
         self.id = id
         self.class_id = class_id
         self.author_id = author_id
@@ -34,6 +34,7 @@ class DiscussionPost(BaseModel):
         self.created_at = created_at
         self.author = author
         self.question_title = question_title
+        self.author_role = author_role
 
     @classmethod
     def create(cls, class_id, author_id, body, question_id=None):
@@ -63,6 +64,7 @@ class DiscussionPost(BaseModel):
             "class_id": self.class_id,
             "author_id": self.author_id,
             "author": self.author,
+            "author_role": self.author_role,
             "body": self.body,
             "question_id": self.question_id,
             "question_title": self.question_title,

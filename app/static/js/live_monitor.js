@@ -12,10 +12,16 @@
   const POLL_INTERVAL_MS = 5000;
 
   const STATUS_LABELS = {
-    active: "Active",
+    active: "In progress",
     submitted: "Submitted",
-    expired: "Expired",
+    expired: "Time is up",
     not_started: "Not started"
+  };
+  const STATUS_TAGS = {
+    active: "tag tag-info",
+    submitted: "tag tag-ok",
+    expired: "tag tag-warn",
+    not_started: "tag"
   };
   const FLAG_LABELS = {
     tab_blur: "Tab switch / window blur",
@@ -27,20 +33,35 @@
   let students = [];
   let flagSort = null;        // null (server order), "desc" or "asc"
   const expanded = new Set(); // student ids whose flag breakdown is open
+  const seenEvents = new Set();
   let hasLoaded = false;
   let loading = false;
+  let lastGood = "";
 
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[ch]));
+
+  const pad = (n) => String(n).padStart(2, "0");
+
+  function clockTime(date) {
+    return pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
+  }
+
+  // The server sends naive UTC timestamps; show them in the teacher's own time.
+  function eventTime(iso) {
+    if (!iso) return "";
+    const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
+    return isNaN(date) ? "" : clockTime(date);
+  }
 
   function formatSeconds(value) {
     const total = Math.max(0, Math.floor(Number(value) || 0));
     const hours = Math.floor(total / 3600);
     const minutes = Math.floor((total % 3600) / 60);
     const seconds = total % 60;
-    const mm = String(minutes).padStart(2, "0");
-    const ss = String(seconds).padStart(2, "0");
+    const mm = pad(minutes);
+    const ss = pad(seconds);
     return hours > 0 ? hours + ":" + mm + ":" + ss : mm + ":" + ss;
   }
 
@@ -66,29 +87,54 @@
     const entries = Object.entries(student.flags_by_type || {});
     if (!entries.length) return '<span class="muted">No flags recorded</span>';
     return entries.map(([type, count]) =>
-      '<span class="flag-chip"><span>' + esc(FLAG_LABELS[type] || type.replace(/_/g, " "))
-      + '</span><strong>' + Number(count) + "</strong></span>"
+      '<li><span>' + esc(FLAG_LABELS[type] || type.replace(/_/g, " "))
+      + '</span><strong>' + Number(count) + "</strong></li>"
     ).join("");
   }
 
+  function count(status) {
+    return students.filter((s) => (s.status || "not_started") === status).length;
+  }
+
   function renderSummary() {
-    const flagged = students.filter((s) => Number(s.flag_count) > 0).length;
-    const active = students.filter((s) => s.status === "active").length;
-    const notStarted = students.filter((s) => (s.status || "not_started") === "not_started").length;
-    const submitted = students.filter((s) => s.status === "submitted").length;
-    $("monitorSummary").innerHTML =
-      '<span class="summary-chip"><strong>' + students.length + "</strong>assigned</span>" +
-      '<span class="summary-chip"><strong>' + active + "</strong>active</span>" +
-      '<span class="summary-chip"><strong>' + notStarted + "</strong>not started</span>" +
-      '<span class="summary-chip"><strong>' + submitted + "</strong>submitted</span>" +
-      '<span class="summary-chip' + (flagged ? " is-flagged" : "") + '"><strong>'
-      + flagged + "</strong>flagged</span>";
+    const total = students.length;
+    const active = count("active");
+    const submitted = count("submitted");
+    const notStarted = count("not_started");
+    $("sumActive").textContent = active;
+    $("sumSubmitted").textContent = submitted;
+    $("sumNotStarted").textContent = notStarted;
+    const pct = (n) => (total ? (n / total) * 100 : 0).toFixed(2) + "%";
+    $("meterOk").style.width = pct(submitted);
+    $("meterRun").style.width = pct(active);
+    $("monitorMeter").setAttribute("aria-label",
+      submitted + " submitted, " + active + " in progress, " + notStarted + " not started");
+  }
+
+  function timeCell(student, status) {
+    if (status === "active") {
+      const left = Number(student.seconds_left) || 0;
+      const text = formatSeconds(left);
+      return left <= 600 ? '<span class="time-low">' + text + "</span>" : text;
+    }
+    if (status === "submitted") return '<span class="muted">Done</span>';
+    if (status === "expired") return '<span class="muted">Time is up</span>';
+    return '<span class="muted">None</span>';
   }
 
   function renderRows() {
     const body = $("monitorRows");
-    if (!students.length) {
-      body.innerHTML = '<tr><td colspan="5" class="monitor-empty">No students are assigned to this exam.</td></tr>';
+    const nobodyStarted = students.every((s) => (s.status || "not_started") === "not_started");
+    $("monitorEmpty").hidden = !(hasLoaded && nobodyStarted);
+    $("monitorTableWrap").hidden = hasLoaded && nobodyStarted;
+    if (hasLoaded && nobodyStarted) {
+      $("monitorEmptyTitle").textContent = students.length
+        ? "No one has started yet" : "No students are assigned";
+      $("monitorEmptyText").textContent = students.length
+        ? students.length + " student" + (students.length === 1 ? " is" : "s are")
+          + " assigned. Rows appear here as students press Start."
+        : "Assign a class to this exam to see students here.";
+      body.innerHTML = "";
       return;
     }
     const html = [];
@@ -104,62 +150,75 @@
       const flagCell = flagCount > 0
         ? '<button type="button" class="flag-count-btn" data-act="flags" data-student-id="' + id
           + '" aria-expanded="' + (isOpen ? "true" : "false")
-          + '" aria-label="Show flag breakdown for ' + esc(student.name) + '">'
-          + flagCount + " flag" + (flagCount === 1 ? "" : "s")
-          + ' <span class="caret" aria-hidden="true">' + (isOpen ? "▾" : "▸") + "</span></button>"
+          + '" aria-label="' + flagCount + " flag" + (flagCount === 1 ? "" : "s")
+          + ", show breakdown for " + esc(student.name) + '"><strong>' + flagCount + "</strong>"
+          + '<svg class="icon caret" aria-hidden="true"><use href="#i-chev-d"/></svg></button>'
         : '<span class="flag-zero">0</span>';
 
       html.push(
         '<tr class="' + rowClass + '" data-student-id="' + id + '">' +
-        '<td><div class="student-name">' + esc(student.name)
-        + (status === "not_started" ? '<span class="not-started-tag">Not started</span>' : "")
-        + '</div><div class="student-email">' + esc(student.email) + "</div></td>" +
-        '<td><span class="status-pill is-' + esc(status) + '">' + esc(statusLabel(status)) + "</span></td>" +
-        "<td>" + (Number(student.questions_submitted) || 0) + " / "
-        + (Number(student.questions_total) || 0) + "</td>" +
-        '<td class="time-left' + (status === "active" ? "" : " is-idle") + '">'
-        + (status === "active" ? formatSeconds(student.seconds_left) : "—") + "</td>" +
-        "<td>" + flagCell + "</td>" +
+        '<td class="first"><span class="title" title="' + esc(student.email) + '">' + esc(student.name)
+        + "</span></td>" +
+        '<td data-label="Session"><span class="' + (STATUS_TAGS[status] || "tag") + '">'
+        + esc(statusLabel(status)) + "</span></td>" +
+        '<td class="num" data-label="Submitted">' + (status === "not_started"
+          ? '<span class="muted">None</span>'
+          : (Number(student.questions_submitted) || 0) + " / " + (Number(student.questions_total) || 0))
+        + "</td>" +
+        '<td class="num" data-label="Time left">' + timeCell(student, status) + "</td>" +
+        '<td class="num" data-label="Flags">' + flagCell + "</td>" +
         "</tr>"
       );
 
       if (isOpen && flagCount > 0) {
         html.push(
           '<tr class="breakdown-row"><td colspan="5"><div class="flag-breakdown" data-breakdown-for="'
-          + id + '"><span class="breakdown-title">Flags by event type</span><div class="flag-chips">'
-          + flagBreakdown(student) + "</div></div></td></tr>"
+          + id + '"><span class="breakdown-title">Flags by event type</span><ul class="flag-list">'
+          + flagBreakdown(student) + "</ul></div></td></tr>"
         );
       }
     });
     body.innerHTML = html.join("");
   }
 
+  function renderFeed(events) {
+    const feed = $("feed");
+    const list = Array.isArray(events) ? events : [];
+    const first = seenEvents.size === 0;
+    feed.innerHTML = list.map((event) => {
+      const fresh = !first && !seenEvents.has(event.id);
+      return '<li' + (fresh ? ' class="fresh"' : "") + '><time datetime="' + esc(event.occurred_at)
+        + 'Z">' + esc(eventTime(event.occurred_at)) + "</time><div><strong>"
+        + esc(event.student_name) + "</strong><br>"
+        + esc(FLAG_LABELS[event.event_type] || String(event.event_type || "").replace(/_/g, " "))
+        + "</div></li>";
+    }).join("");
+    list.forEach((event) => seenEvents.add(event.id));
+    $("feedEmpty").hidden = list.length > 0;
+    feed.hidden = list.length === 0;
+  }
+
   function renderSortState() {
     const header = $("flagHeader");
-    const icon = $("sortIcon");
-    if (flagSort === "desc") {
-      header.setAttribute("aria-sort", "descending");
-      icon.textContent = "↓";
-    } else if (flagSort === "asc") {
-      header.setAttribute("aria-sort", "ascending");
-      icon.textContent = "↑";
-    } else {
-      header.setAttribute("aria-sort", "none");
-      icon.textContent = "↕";
-    }
+    header.classList.toggle("is-asc", flagSort === "asc");
+    header.classList.toggle("is-sorted", flagSort !== null);
+    if (flagSort === "desc") header.setAttribute("aria-sort", "descending");
+    else if (flagSort === "asc") header.setAttribute("aria-sort", "ascending");
+    else header.setAttribute("aria-sort", "none");
   }
 
   function updateExamMeta(data) {
     const exam = data.exam || {};
-    const bits = [];
-    if (exam.question_count != null) {
-      const count = Number(exam.question_count);
-      bits.push(count + " question" + (count === 1 ? "" : "s"));
-    }
-    if (exam.status) bits.push(String(exam.status));
-    $("monitorSubtitle").textContent = (exam.title || $("monitorSubtitle").textContent)
-      + " · live student progress and integrity signals"
-      + (bits.length ? " · " + bits.join(" · ") : "");
+    if (exam.title) $("monitorSubtitle").textContent = exam.title + ". Updates every few seconds.";
+  }
+
+  function showError(message) {
+    const box = $("monitorError");
+    box.innerHTML = '<div class="alert alert-warn"><svg class="icon" aria-hidden="true">'
+      + '<use href="#i-alert"/></svg><div>' + esc(message)
+      + (lastGood ? " Showing data from " + esc(lastGood) + "." : "")
+      + " Retrying in " + Math.round(POLL_INTERVAL_MS / 1000) + " seconds.</div></div>";
+    box.hidden = false;
   }
 
   async function refresh() {
@@ -176,7 +235,7 @@
         return;
       }
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "Could not load the live monitor.");
+      if (!response.ok) throw new Error(data.message || "Couldn't refresh.");
 
       students = Array.isArray(data.students) ? data.students : [];
       hasLoaded = true;
@@ -184,13 +243,13 @@
       renderSummary();
       renderRows();
       renderSortState();
+      renderFeed(data.recent_events);
       $("monitorError").hidden = true;
-      $("monitorError").textContent = "";
-      $("lastUpdated").textContent = "Updated " + new Date().toLocaleTimeString()
-        + " · refreshes every " + Math.round(POLL_INTERVAL_MS / 1000) + "s";
+      $("monitorError").innerHTML = "";
+      lastGood = clockTime(new Date());
+      $("lastUpdated").textContent = lastGood;
     } catch (error) {
-      $("monitorError").textContent = error.message || "Could not load the live monitor.";
-      $("monitorError").hidden = false;
+      showError(error.message || "Couldn't refresh.");
       if (!hasLoaded) {
         $("monitorRows").innerHTML =
           '<tr><td colspan="5" class="monitor-empty">Could not load students.</td></tr>';
@@ -207,6 +266,8 @@
     if (expanded.has(id)) expanded.delete(id);
     else expanded.add(id);
     renderRows();
+    const again = document.querySelector('[data-act="flags"][data-student-id="' + id + '"]');
+    if (again) again.focus();
   });
 
   $("sortFlags").addEventListener("click", () => {

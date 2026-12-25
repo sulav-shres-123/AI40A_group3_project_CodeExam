@@ -4,6 +4,22 @@
 (function () {
   "use strict";
 
+  // An attempt in progress: count the server's figure down for display only. The deadline
+  // itself stays on the server; this never decides anything.
+  var timeLeftFigure = document.getElementById("resumeTimeLeft");
+  if (timeLeftFigure) {
+    var endsAt = Date.now() + Number(timeLeftFigure.dataset.secondsLeft || 0) * 1000;
+    var two = function (n) { return String(n).padStart(2, "0"); };
+    var tick = function () {
+      var left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+      var hours = Math.floor(left / 3600);
+      var minutes = Math.floor((left % 3600) / 60);
+      timeLeftFigure.textContent = (hours ? hours + ":" + two(minutes) : two(minutes)) + ":" + two(left % 60);
+      if (left > 0) setTimeout(tick, 1000);
+    };
+    tick();
+  }
+
   var button = document.getElementById("start-exam");
   var confirmBox = document.getElementById("confirm-start");
   if (!button || !confirmBox) return;   // not open: there is nothing to start

@@ -1,60 +1,7 @@
-/* US-60: student authoring for moderated practice questions. */
-.practice-author-page { max-width: 1120px; margin: 0 auto; padding: 24px 0 48px; }
-.practice-author-head h1 { margin: 0 0 6px; font-size: 1.8rem; }
-.practice-author-kicker { margin: 0 0 4px; color: var(--color-primary); font-size: .78rem;
-                          font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.practice-author-head .muted { margin: 0 0 14px; }
-.practice-author-head .btn { margin: 0 0 22px; text-decoration: none; }
-
-.practice-form-errors { margin: 0 0 18px; padding: 12px 14px; border-radius: var(--radius); }
-.practice-form-errors p { margin: 0 0 6px; font-weight: 700; }
-.practice-form-errors ul { margin: 0; padding-left: 18px; }
-
-.practice-author-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
-                        gap: 18px; align-items: start; }
-.practice-author-card { padding: 18px; background: var(--color-surface);
-                        border: 1px solid var(--color-border); border-radius: var(--radius); }
-.practice-author-card h2 { margin: 0 0 14px; font-size: 1.05rem; }
-.practice-author-card form { display: grid; gap: 12px; }
-.practice-author-card label { font-size: .88rem; }
-.practice-author-card input, .practice-author-card select,
-.practice-author-card textarea { margin-top: 5px; }
-.practice-author-card textarea { width: 100%; font-family: var(--font-code); font-size: .86rem; }
-.practice-author-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
-
-.practice-tests-field { margin: 0; padding: 12px; border: 1px solid var(--color-border);
-                        border-radius: var(--radius); }
-.practice-tests-field legend { padding: 0 4px; font-size: .9rem; font-weight: 700; }
-.practice-tests-field .muted { margin: 0 0 10px; font-size: .82rem; }
-.practice-tests-field .btn { margin: 0 0 10px; }
-
-.practice-test-row { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px;
-                     align-items: end; margin-bottom: 8px; }
-.practice-test-row label { font-size: .78rem; color: var(--color-muted); }
-.practice-test-row textarea { min-height: 58px; }
-.practice-test-hidden { display: flex; align-items: center; gap: 5px; padding-bottom: 10px;
-                        font-size: .8rem; white-space: nowrap; }
-.practice-test-hidden input { width: auto; margin: 0; }
-.practice-test-row .btn { margin: 0 0 8px; }
-
-.practice-authored-list { display: grid; gap: 10px; }
-.practice-authored-card { padding: 12px; background: var(--color-bg);
-                          border-radius: var(--radius); }
-.practice-authored-card h3 { margin: 0 0 4px; font-size: .98rem; }
-.practice-authored-card p { margin: 4px 0 0; font-size: .82rem; color: var(--color-muted); }
-.practice-authored-card .rejection-reason { color: #b42318; }
-
-.moderation-status { display: inline-block; margin-top: 8px; padding: 3px 10px;
-                     border-radius: 999px; font-size: .72rem; font-weight: 700;
-                     letter-spacing: .03em; text-transform: uppercase; }
-.moderation-status.is-pending { background: #fffaeb; color: #b54708; }
-.moderation-status.is-approved { background: #ecfdf3; color: #067647; }
-.moderation-status.is-rejected { background: #fef3f2; color: #b42318; }
-
-.practice-author-card .btn-primary { justify-self: start; }
-
-@media (max-width: 860px) {
-  .practice-author-grid { grid-template-columns: 1fr; }
-  .practice-author-row { grid-template-columns: 1fr; }
-  .practice-test-row { grid-template-columns: 1fr; }
-}
+/* Submit a practice question (/practice/new). Components come from app.css. */
+.author-tests { border: 0; padding: 0; margin: var(--s4) 0 0; }
+.author-tests textarea { min-height: 38px; width: 100%; }
+.author-tests tbody { counter-reset: test-row; }
+.author-tests .test-number::before { counter-increment: test-row; content: counter(test-row); }
+.starter-input { display: block; width: 100%; padding: var(--s3) var(--s4); border: 0; resize: vertical; }
+.panel-note { margin: 0; padding: var(--s5) var(--s6); }

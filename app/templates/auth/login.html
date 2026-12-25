@@ -1,52 +1,60 @@
 {% extends "base.html" %}
 {% block title %}Log in · CodeExam{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+{% endblock %}
 
 {% block body %}
-<main class="login">
-  <div class="lcard">
+<div class="auth">
+  <aside class="auth-side field-host" data-field="bottom">
+    <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam home"></a>
+    <p class="auth-say">Write Python, <span class="key-word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>run</span> it against the samples, <span class="key-word is-primary">submit</span> when you're ready.</p>
+    <ul data-field-clear>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Your exam timer starts only when you press Start.</span></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Hidden tests run when you submit, with partial credit.</span></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Hints in practice and homework, never in exams.</span></li>
+    </ul>
+  </aside>
 
-    <div class="brand">
-      <a href="{{ url_for('main.home') }}" class="logo" aria-label="CodeExam home">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 2l8.5 5v10L12 22 3.5 17V7z" fill="#1e3a8a"/>
-          <path d="M10 9l-3 3 3 3M14 9l3 3-3 3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </a>
-      <h1>CodeExam</h1>
+  <main class="auth-main field-host" data-field="top" id="main">
+    <div class="auth-card" data-field-clear>
+      <h1>Log in</h1>
+      {# One form for every role: the server reads the role from the account. #}
+      <p class="lede">Sign in as a student, teacher or admin.</p>
+
+      {% include "partials/_flash.html" %}
+
+      {# No action attribute: the form posts back to this URL, keeping any ?next= #}
+      <form id="login-form" method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="email">Institutional email</label>
+          <input class="inp" type="email" id="email" name="email" placeholder="you@college.edu"
+                 autocomplete="username" required autofocus value="{{ email or '' }}"
+                 {% if error %}aria-describedby="login-error" aria-invalid="true"{% endif %}>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="pw-field">
+            <input class="inp" type="password" id="password" name="password" placeholder="Enter your password"
+                   autocomplete="current-password" required
+                   {% if error %}aria-describedby="login-error" aria-invalid="true"{% endif %}>
+            <button type="button" class="btn btn-ghost btn-sm" id="toggle-password" aria-pressed="false" aria-controls="password">Show</button>
+          </div>
+        </div>
+
+        <div class="err" id="login-error" role="alert">{% if error %}{{ error }}{% endif %}</div>
+
+        <button type="submit" class="btn btn-primary full">Log in</button>
+      </form>
+      <p class="help" id="login-help">Forgot your password, or don't have an account yet? Ask
+        your CodeExam admin: they create accounts and reset passwords.</p>
     </div>
-
-    {# One form for every role: the server reads the role from the account. #}
-    <p class="sub">Sign in as a student, teacher or admin.</p>
-
-    {% include "partials/_flash.html" %}
-
-    {# No action attribute: the form posts back to this URL, keeping any ?next= #}
-    <form id="login-form" method="post" novalidate>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-      <label for="email">Institutional email</label>
-      <input class="inp" type="email" id="email" name="email" placeholder="you@college.edu"
-             autocomplete="username" required autofocus value="{{ email or '' }}"
-             {% if error %}aria-describedby="login-error" aria-invalid="true"{% endif %}>
-
-      <label for="password">Password</label>
-      <div class="pw">
-        <input class="inp" type="password" id="password" name="password" placeholder="Enter your password"
-               autocomplete="current-password" required
-               {% if error %}aria-describedby="login-error" aria-invalid="true"{% endif %}>
-        <button type="button" id="toggle-password" aria-pressed="false" aria-controls="password">Show</button>
-      </div>
-
-      <div class="err" id="login-error" role="alert">{% if error %}{{ error }}{% endif %}</div>
-
-      <button type="submit" class="btn full">Sign in to portal</button>
-    </form>
-    <p class="help" id="login-help">Forgot your password, or don't have an account yet? Ask
-      your CodeExam admin: they create accounts and reset passwords.</p>
-
-  </div>
-</main>
+  </main>
+</div>
 {% endblock %}
 
 {% block scripts %}<script src="{{ url_for('static', filename='js/login.js') }}"></script>{% endblock %}

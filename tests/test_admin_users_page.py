@@ -53,9 +53,9 @@ def test_only_admins_can_open_it(client, login, person):
     assert client.get("/admin/users").status_code == 403
 
 
-def test_the_admin_lands_on_the_users_page(client, login):
+def test_the_admin_lands_on_the_dashboard(client, login):
     login(ADMIN)
-    assert client.get("/").headers["Location"].endswith("/admin/users")
+    assert client.get("/").headers["Location"].endswith("/admin/dashboard")
 
 
 def test_the_page_script_is_served(client):

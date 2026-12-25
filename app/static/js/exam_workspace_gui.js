@@ -100,7 +100,7 @@
   }
 
   function marksLabel(text) {
-    return String(text || "").replace(/\bpts\b/gi, "marks");
+    return String(text || "").replace(/\bpts\b/gi, "points");
   }
 
   function formatClock(totalSeconds) {
@@ -155,7 +155,7 @@
     const current = questionList && questionList.querySelector(".question-item.is-current");
     if (current && current.dataset.question) return Number(current.dataset.question);
     const label = currentLabel ? currentLabel.textContent : "";
-    const match = label.match(/Q\s*(\d+)/i);
+    const match = label.match(/(?:Question|Q)\s*(\d+)/i);
     return match ? Number(match[1]) : 1;
   }
 
@@ -251,23 +251,35 @@
         if (isDone) done += 1;
         if (isMarked) marked += 1;
 
-        const button = make("button", "qindex-item");
+        const button = make("button", "qbtn qindex-item");
         button.type = "button";
         button.dataset.qIndex = String(number);
         button.textContent = String(number);
         button.classList.add(
-          isDone ? "is-done" : status === "in-progress" ? "is-progress" : "is-open");
-        if (isMarked) button.classList.add("is-marked");
+          isDone ? "done" : status === "in-progress" ? "saved" : "is-open");
+        if (isMarked) {
+          button.classList.add("is-marked");
+          const badge = make("span", "badge");
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "icon");
+          svg.setAttribute("aria-hidden", "true");
+          const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+          use.setAttribute("href", "#i-flag");
+          svg.append(use);
+          badge.append(svg);
+          button.append(badge);
+        }
         if (number === current) {
           button.classList.add("is-current");
           button.setAttribute("aria-current", "true");
         }
         const parts = ["Q" + number];
         if (info.title) parts.push(info.title);
-        parts.push(isDone ? "Completed" : "Incomplete");
+        parts.push(isDone ? (root.dataset.mode === "exam" ? "Submitted" : "Done")
+          : status === "in-progress" ? "Saved, not submitted" : "Not started");
         if (info.points) parts.push(info.points.trim());
         if (isMarked) parts.push("Marked");
-        button.title = parts.join(" · ");
+        button.title = parts.join(", ");
         button.setAttribute("aria-label", parts.join(", "));
         fragment.append(button);
       }
@@ -309,11 +321,15 @@
 
   function syncTimerVisual() {
     if (!timerEl) return;
-    const card = timerEl.closest(".ws-timer");
+    const card = timerEl.closest(".timer");
     if (!card) return;
     const seconds = clockSeconds(timerEl.textContent);
-    card.classList.toggle("is-low", seconds !== null && seconds <= 300);
-    card.classList.toggle("is-critical", seconds !== null && seconds <= 60);
+    const low = seconds !== null && seconds <= 600;
+    const critical = seconds !== null && seconds <= 60;
+    card.classList.toggle("is-low", low);
+    card.classList.toggle("is-critical", critical);
+    card.classList.toggle("warn", low);
+    card.classList.toggle("crit", critical);
   }
 
   function forceConsoleOpen() {
@@ -321,9 +337,11 @@
     if (consoleEl.classList.contains("is-collapsed")) consoleEl.classList.remove("is-collapsed");
     if (consoleEl.hidden) consoleEl.hidden = false;
     if (consoleEl.style.display === "none") consoleEl.style.display = "";
-    const rawHeight = parseFloat(consoleEl.style.getPropertyValue("--console-height"));
+    const grid = consoleEl.closest(".ws-body");
+    if (grid) grid.classList.remove("res-collapsed");
+    const rawHeight = grid ? parseFloat(grid.style.getPropertyValue("--console-height")) : NaN;
     if (Number.isFinite(rawHeight) && rawHeight < 96) {
-      consoleEl.style.setProperty("--console-height", "96px");
+      grid.style.setProperty("--console-height", "96px");
     }
     const body = $("consoleBody");
     if (body) {
@@ -340,36 +358,32 @@
   }
 
   function setConsoleHeight(px) {
-    if (!consoleEl) return;
-    consoleEl.style.setProperty("--console-height", Math.max(96, Math.round(px)) + "px");
+    const grid = consoleEl && consoleEl.closest(".ws-body");
+    if (!grid) return;
+    grid.style.setProperty("--console-height", Math.max(96, Math.round(px)) + "px");
+    grid.classList.add("has-console-height");
   }
 
   function resetConsoleSize() {
     forceConsoleOpen();
-    setConsoleHeight(220);
+    const grid = consoleEl && consoleEl.closest(".ws-body");
+    if (!grid) return;
+    grid.style.removeProperty("--console-height");
+    grid.classList.remove("has-console-height");
+    try { window.localStorage.removeItem("codeexam.consoleHeight"); } catch (err) { /* private mode */ }
   }
 
   function fitConsole() {
     fitQueued = false;
     if (!consoleEl) return;
     forceConsoleOpen();
-    const pane = consoleEl.closest(".ws-editor");
-    const body = $("consoleBody");
-    if (!pane || !body || pane.clientHeight < 40) return;
-    const toolbar = pane.querySelector(".editor-toolbar");
-    const navbar = pane.querySelector(".editor-navbar");
-    const tabs = consoleEl.querySelector(".console-tabs");
-    const status = pane.querySelector(".editor-status");
-    const fixed = (toolbar ? toolbar.offsetHeight : 0)
-      + (navbar ? navbar.offsetHeight : 0)
-      + (tabs ? tabs.offsetHeight : 0)
-      + (status ? status.offsetHeight : 0) + 4;
-    const minBody = 96;
-    const minEditor = 96;
-    const max = Math.max(minBody, Math.floor(pane.clientHeight - fixed - minEditor));
-    const bodyHeight = body.getBoundingClientRect().height;
-    if (!bodyHeight) return;
-    if (bodyHeight > max + 1 || bodyHeight < minBody) setConsoleHeight(max);
+    const grid = consoleEl.closest(".ws-body");
+    if (!grid || grid.clientHeight < 40 || !grid.classList.contains("has-console-height")) return;
+    // The editor row never shrinks below 140px; the results row never below 96px.
+    const max = Math.max(96, Math.floor(grid.clientHeight - 140));
+    const height = consoleEl.getBoundingClientRect().height;
+    if (!height) return;
+    if (height > max + 1 || height < 96) setConsoleHeight(max);
   }
 
   function scheduleConsoleFit() {
@@ -406,7 +420,7 @@
         resetConsoleSize();
       }, true);
     }
-    const pane = consoleEl && consoleEl.closest(".ws-editor");
+    const pane = consoleEl && consoleEl.closest(".ws-body");
     if (pane && typeof ResizeObserver === "function") {
       new ResizeObserver(scheduleConsoleFit).observe(pane);
     }
@@ -423,9 +437,11 @@
 
   function syncMarkButtons() {
     const marked = marks.has(getCurrentNumber());
-    const onTitle = "Marked — click to remove";
-    const offTitle = "Marked — click to mark for review";
+    const onTitle = "Marked for review. Select to remove the mark.";
+    const offTitle = "Mark this question for review";
     applyPressed(topFlag, marked, onTitle, offTitle);
+    const label = topFlag && topFlag.querySelector("span");
+    if (label) label.textContent = marked ? "Marked for review" : "Mark for review";
   }
 
   function syncEditorNav() {
@@ -433,7 +449,7 @@
     const titleNode = $("currentQuestionTitle");
     const navLabel = $("editorNavLabel");
     const navTitle = $("editorNavTitle");
-    if (navLabel && labelNode) {
+    if (navLabel && labelNode && !/^Q\d/.test(navLabel.textContent)) {
       const text = labelNode.textContent.trim();
       if (text && navLabel.textContent !== text) navLabel.textContent = text;
     }
@@ -504,8 +520,8 @@
     }
     lastSubmitted = completed;
     const pct = Math.round((completed / effectiveTotal) * 100);
-    bar.style.width = Math.max(0, Math.min(100, pct)) + "%";
-    text.textContent = completed + " of " + effectiveTotal + " completed";
+    bar.style.setProperty("--v", Math.max(0, Math.min(100, pct)) + "%");
+    text.textContent = completed + " of " + effectiveTotal;
     bar.parentElement.classList.toggle("is-complete", completed >= effectiveTotal);
   }
 
@@ -678,8 +694,35 @@
     else window.setTimeout(syncAll, 0);
   }
 
+  function setPane(pane) {
+    const grid = $("wsBody");
+    if (!grid) return;
+    grid.dataset.pane = pane;
+    document.querySelectorAll("[data-pane-btn]").forEach((button) => {
+      button.setAttribute("aria-selected", String(button.dataset.paneBtn === pane));
+    });
+    if (pane === "h" || pane === "q") setLeft(pane);
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  function setLeft(pane) {
+    const grid = $("wsBody");
+    if (!grid) return;
+    grid.dataset.left = pane;
+    document.querySelectorAll("[data-left-btn]").forEach((button) => {
+      button.setAttribute("aria-selected", String(button.dataset.leftBtn === pane));
+    });
+  }
+
   function wireEvents() {
     if (topFlag) topFlag.addEventListener("click", toggleMark);
+
+    document.addEventListener("click", (event) => {
+      const paneBtn = event.target.closest("[data-pane-btn]");
+      if (paneBtn) { setPane(paneBtn.dataset.paneBtn); return; }
+      const leftBtn = event.target.closest("[data-left-btn]");
+      if (leftBtn) setLeft(leftBtn.dataset.leftBtn);
+    });
 
     document.querySelectorAll(".ws-nav-link[data-ws-view]").forEach((link) => {
       link.addEventListener("click", (event) => {

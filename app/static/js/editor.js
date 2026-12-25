@@ -9,7 +9,7 @@
   // Every option that matters for US-14, in one place. Checked item by item in testing.
   const LOCKED_OPTIONS = {
     language: "python",
-    theme: "vs",                       // light theme, matches the page
+    theme: "codeexam-ink",             // the page's ink code surface, see defineInkTheme()
 
     // ---- kept ON ----
     lineNumbers: "on",
@@ -100,8 +100,66 @@
     });
   }
 
+  // Monaco only takes hex colours, so read each code token from the stylesheet and let the
+  // browser turn it into RGB. The colours stay defined once, in app.css.
+  function tokenHex(name, fallback) {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!value) return fallback;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return fallback;
+    ctx.fillStyle = value;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return "#" + [r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("");
+  }
+
+  function defineInkTheme() {
+    const bg = tokenHex("--code-bg", "#141b26");
+    const bg2 = tokenHex("--code-bg-2", "#1e2533");
+    const text = tokenHex("--code-text", "#e6eaf0");
+    const muted = tokenHex("--code-muted", "#95a0b0");
+    const kw = tokenHex("--code-kw", "#7fb0ff");
+    const str = tokenHex("--code-str", "#bcd3f5");
+    const line = tokenHex("--code-line", "#2a3242");
+    const strip = (hex) => hex.slice(1);
+    monaco.editor.defineTheme("codeexam-ink", {
+      base: "vs-dark",
+      inherit: true,
+      rules: [
+        { token: "", foreground: strip(text) },
+        { token: "keyword", foreground: strip(kw) },
+        { token: "string", foreground: strip(str) },
+        { token: "number", foreground: strip(str) },
+        { token: "comment", foreground: strip(muted), fontStyle: "italic" },
+      ],
+      colors: {
+        "editor.background": bg,
+        "editor.foreground": text,
+        "editor.lineHighlightBackground": bg2,
+        "editor.lineHighlightBorder": bg2,
+        "editorLineNumber.foreground": muted,
+        "editorLineNumber.activeForeground": text,
+        "editorCursor.foreground": kw,
+        "editor.selectionBackground": line,
+        "editorIndentGuide.background1": line,
+        "editorBracketMatch.border": muted,
+        "editorGutter.background": bg,
+        // one colour for every bracket pair: the rainbow default is loud on ink
+        "editorBracketHighlight.foreground1": text,
+        "editorBracketHighlight.foreground2": text,
+        "editorBracketHighlight.foreground3": text,
+        "editorBracketHighlight.foreground4": text,
+        "editorBracketHighlight.foreground5": text,
+        "editorBracketHighlight.foreground6": text,
+      },
+    });
+  }
+
   // ---- Adapter used when Monaco is available ----
   function monacoAdapter(container, mode) {
+    defineInkTheme();
     const editor = monaco.editor.create(container, Object.assign({}, LOCKED_OPTIONS, {
       contextmenu: mode !== "exam",    // no right-click menu (and its Paste) in exams
       model: null,

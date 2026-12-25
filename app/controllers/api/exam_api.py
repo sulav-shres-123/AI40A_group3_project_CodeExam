@@ -117,8 +117,12 @@ class ExamApiController(ExamContentController):
         is_admin = self.is_admin
         items = Exam.list_overview(teacher_id=None if is_admin else self.current_user.id,
                                    status=status)
-        if not is_admin:
-            for item in items:
+        # Read-only figures for the list: students in the exam's classes, started, submitted.
+        from app.services.dashboard_data import exam_session_counts
+        counts = exam_session_counts([item["id"] for item in items])
+        for item in items:
+            item["sessions"] = counts.get(item["id"], {"students": 0, "started": 0, "submitted": 0})
+            if not is_admin:
                 item.pop("teacher_name", None)
         return self.ok(items)
 

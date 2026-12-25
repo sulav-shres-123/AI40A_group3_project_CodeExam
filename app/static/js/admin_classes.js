@@ -34,13 +34,22 @@ async function api(path, options = {}) {
 }
 
 function showError(id, message) {
-  $(id).textContent = message || "";
-  $(id).classList.toggle("hidden", !message);
+  const box = $(id);
+  box.textContent = "";
+  if (message && !box.classList.contains("alert")) {
+    const alert = document.createElement("div");
+    alert.className = "alert alert-err";
+    alert.textContent = message;
+    box.appendChild(alert);
+  } else {
+    box.textContent = message || "";
+  }
+  box.hidden = !message;
 }
 
 function showMessage(message) {
   $("clsMsg").textContent = message || "";
-  $("clsMsg").classList.toggle("hidden", !message);
+  $("clsMsg").hidden = !message;
 }
 
 function findClass(id) {
@@ -54,19 +63,18 @@ function students() {
 /* ---------- rendering ---------- */
 
 function renderClasses() {
-  $("classesTitle").textContent = `All classes (${classes.length})`;
+  $("classesCount").textContent = classes.length;
   $("classRows").innerHTML = classes.length
-    ? classes.map((c) => `<tr>
-        <td>${esc(c.name)}</td>
-        <td>${esc(c.section)}</td>
-        <td>${esc(c.teacher_name || "")}</td>
-        <td>${Number(c.student_count) || 0}</td>
-        <td>
-          <button class="btn" type="button" data-action="students" data-id="${Number(c.id)}">View students</button>
-          <button class="btn" type="button" data-action="delete" data-id="${Number(c.id)}">Delete</button>
+    ? classes.map((c) => `<tr${c.id === selectedClassId ? ' class="is-selected"' : ""}>
+        <td class="first"><span class="title">${esc(c.name)} (${esc(c.section)})</span></td>
+        <td data-label="Teacher">${esc(c.teacher_name || "")}</td>
+        <td class="num" data-label="Students">${Number(c.student_count) || 0}</td>
+        <td class="cell-actions">
+          <button class="btn btn-sm" type="button" data-action="students" data-id="${Number(c.id)}"${c.id === selectedClassId ? ' aria-current="true"' : ""}>Students</button>
+          <button class="btn btn-sm btn-ghost btn-danger" type="button" data-action="delete" data-id="${Number(c.id)}" aria-label="Delete ${esc(c.name)} (${esc(c.section)})">Delete</button>
         </td>
       </tr>`).join("")
-    : '<tr><td colspan="5" class="muted">No classes yet.</td></tr>';
+    : '<tr><td colspan="4" class="muted">No classes yet.</td></tr>';
 }
 
 function renderTeachers() {
@@ -80,7 +88,8 @@ function renderTeachers() {
 function renderStudents(detail) {
   selectedClassId = detail.id;
   $("classDetail").hidden = false;
-  $("detailTitle").textContent = `Students in ${detail.name} · ${detail.section} (${detail.students.length})`;
+  renderClasses();
+  $("detailTitle").textContent = `Students in ${detail.name} (${detail.section}), ${detail.students.length}`;
 
   const inClass = new Set(detail.students.map((s) => s.id));
   const available = students().filter((s) => !inClass.has(s.id) && s.active);
@@ -92,14 +101,14 @@ function renderStudents(detail) {
   $("studentRows").innerHTML = detail.students.length
     ? detail.students.map((s) => {
         const others = classes.filter((c) => c.id !== detail.id)
-          .map((c) => `<option value="${c.id}">${esc(c.name)} · ${esc(c.section)}</option>`).join("");
+          .map((c) => `<option value="${c.id}">${esc(c.name)} (${esc(c.section)})</option>`).join("");
         return `<tr>
-          <td><span class="user-cell"><img class="avatar" src="/avatars/${Number(s.id)}.svg" alt="" width="28" height="28">${esc(s.name)}</span></td>
-          <td>${esc(s.email)}</td>
-          <td>${others ? `<select data-move-select="${Number(s.id)}"><option value="">Choose class…</option>${others}</select>` : '<span class="muted">No other class</span>'}</td>
-          <td>
-            ${others ? `<button class="btn" type="button" data-action="move" data-id="${Number(s.id)}">Move</button>` : ""}
-            <button class="btn" type="button" data-action="remove" data-id="${Number(s.id)}">Remove</button>
+          <td class="first"><span class="title">${esc(s.name)}</span></td>
+          <td data-label="Email">${esc(s.email)}</td>
+          <td data-label="Move to">${others ? `<select class="move-select" data-move-select="${Number(s.id)}" aria-label="Move ${esc(s.name)} to"><option value="">Choose a class</option>${others}</select>` : '<span class="muted">No other class</span>'}</td>
+          <td class="cell-actions">
+            ${others ? `<button class="btn btn-sm" type="button" data-action="move" data-id="${Number(s.id)}" aria-label="Move ${esc(s.name)}">Move</button>` : ""}
+            <button class="btn btn-sm btn-danger" type="button" data-action="remove" data-id="${Number(s.id)}" aria-label="Remove ${esc(s.name)} from this class">Remove</button>
           </td>
         </tr>`;
       }).join("")
@@ -150,11 +159,11 @@ $("classRows").addEventListener("click", async (event) => {
   }
 
   if (button.dataset.action === "delete") {
-    if (!window.confirm(`Delete ${schoolClass.name} · ${schoolClass.section}? Students keep their accounts but are removed from this class.`)) return;
+    if (!window.confirm(`Delete ${schoolClass.name} – ${schoolClass.section}? Students keep their accounts but are removed from this class.`)) return;
     button.disabled = true;
     try {
       await api(`/api/classes/${schoolClass.id}`, { method: "DELETE" });
-      showMessage(`Deleted ${schoolClass.name} · ${schoolClass.section}.`);
+      showMessage(`Deleted ${schoolClass.name} – ${schoolClass.section}.`);
       await reload();
     } catch (err) {
       showError("clsErr", err.message);
@@ -190,13 +199,13 @@ $("studentRows").addEventListener("click", async (event) => {
     const toClassId = picker ? Number(picker.value) : 0;
     if (!toClassId) { showError("detailErr", "Choose a class to move the student to."); return; }
     const target = findClass(toClassId);
-    if (!window.confirm(`Move this student to ${target ? target.name + " · " + target.section : "the chosen class"}?`)) return;
+    if (!window.confirm(`Move this student to ${target ? target.name + " – " + target.section : "the chosen class"}?`)) return;
     button.disabled = true;
     try {
       await api(`/api/classes/${selectedClassId}/students/${studentId}/move`, {
         method: "POST", body: JSON.stringify({ to_class_id: toClassId }),
       });
-      showMessage(`Student moved to ${target ? target.name + " · " + target.section : "the chosen class"}.`);
+      showMessage(`Student moved to ${target ? target.name + " – " + target.section : "the chosen class"}.`);
       await reload();
     } catch (err) {
       showError("detailErr", err.message);
@@ -243,7 +252,7 @@ $("newClass").addEventListener("submit", async (event) => {
     });
     $("ncName").value = "";
     $("ncSection").value = "";
-    showMessage(`Created ${created.name} · ${created.section}.`);
+    showMessage(`Created ${created.name} – ${created.section}.`);
     selectedClassId = created.id;
     await reload();
   } catch (err) {

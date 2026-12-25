@@ -4,12 +4,12 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/discussion.css') }}">
 {% endblock %}
 {% block teacher_content %}
-<div class="subpage-head">
-  <h1>Class discussion</h1>
-  <p class="muted">{{ school_class.name }} – {{ school_class.section }} · {{ school_class.student_count }} student{{ '' if school_class.student_count == 1 else 's' }}</p>
-  <p><a class="btn btn-secondary" href="{{ url_for('teacher.classes') }}">Back to classes</a></p>
-</div>
+{% set count = school_class.student_count %}
+{% with board_title="Class discussion",
+        board_lede=school_class.name ~ " – " ~ school_class.section ~ ", " ~ count ~ " student" ~ ("" if count == 1 else "s"),
+        board_crumb_href=url_for('teacher.classes'), board_crumb_text="Back to classes" %}
 {% include "partials/_discussion_board.html" %}
+{% endwith %}
 {% endblock %}
 {% block teacher_scripts %}
 <script src="{{ url_for('static', filename='js/discussion.js') }}"></script>

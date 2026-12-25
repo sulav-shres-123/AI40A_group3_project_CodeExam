@@ -1,54 +1,52 @@
+{# The class discussion board (US-34), shared by the student and teacher pages.
+   The including page sets board_title, board_lede and optionally board_crumb_href/text. #}
+{% if board_crumb_href %}<a class="crumb" href="{{ board_crumb_href }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>{{ board_crumb_text }}</a>{% endif %}
+<div class="page-head">
+  <div><h1>{{ board_title }}</h1><p class="lede">{{ board_lede }}</p></div>
+  {% if discussion_classes %}
+  <div class="actions"><div class="field board-class-field"><label for="discussionClassSelect">Class</label>
+    <select id="discussionClassSelect" name="class_id">
+      {% for school_class in discussion_classes %}
+      <option value="{{ school_class.id }}">{{ school_class.name }} – {{ school_class.section }}</option>
+      {% endfor %}
+    </select></div></div>
+  {% endif %}
+</div>
 <div class="discussion-page" id="discussionPage">
 {% if discussion_classes %}
-  <div class="discussion-layout" id="discussionBoard" data-poll-seconds="5">
-    <div class="card discussion-toolbar">
-      <label for="discussionClassSelect">Class
-        <select id="discussionClassSelect" name="class_id">
-          {% for school_class in discussion_classes %}
-          <option value="{{ school_class.id }}">{{ school_class.name }} – {{ school_class.section }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <p class="muted discussion-poll" id="discussionPollStatus" aria-live="polite">New posts appear automatically.</p>
-    </div>
-
-    <section class="card discussion-compose" id="discussionCompose" aria-labelledby="discussionComposeHeading">
-      <h2 id="discussionComposeHeading">New post</h2>
-      <form id="discussionForm" novalidate>
-        <label for="discussionBody">Message
-          <textarea id="discussionBody" name="body" rows="4" maxlength="2000" required
-                    placeholder="Ask a question or share a tip…"></textarea>
-        </label>
-        <label for="discussionQuestion">Tag a question (optional)
-          <select id="discussionQuestion" name="question_id">
-            <option value="">No question tag</option>
-          </select>
-        </label>
-        <p class="form-error" id="discussionFormError" role="alert" hidden></p>
-        <p class="form-success" id="discussionFormSuccess" role="status" hidden></p>
-        <button type="submit" class="btn btn-primary" id="discussionSubmit">Post message</button>
-      </form>
-    </section>
-
-    <section class="discussion-feed" aria-labelledby="discussionFeedHeading">
-      <h2 id="discussionFeedHeading">Posts</h2>
-      <p class="muted" id="discussionLoading">Loading posts…</p>
-      <p class="form-error" id="discussionError" role="alert" hidden></p>
-      <div class="card discussion-empty" id="discussionEmpty" hidden>
-        <h3>No posts in this class yet</h3>
-        <p class="muted">Be the first to post. Ask about a practice question, share a tip, or tag a
-          question so classmates know what you mean. Everyone in this class and your teacher can
-          read posts here.</p>
-        <button type="button" class="btn btn-secondary" id="discussionStartPost">Write the first post</button>
+  <div class="grid-2" id="discussionBoard" data-poll-seconds="5">
+    <section class="panel" aria-labelledby="discussionFeedHeading">
+      <div class="panel-head"><h2 id="discussionFeedHeading">Posts</h2><span class="spacer"></span><span class="muted small" id="discussionPollStatus" aria-live="polite">New posts appear automatically.</span></div>
+      <div class="skeleton board-skeleton" id="discussionLoading" aria-label="Loading posts"><span></span><span></span><span></span></div>
+      <div class="alert alert-err" id="discussionError" role="alert" hidden></div>
+      <div class="empty board-empty" id="discussionEmpty" hidden>
+        <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></span>
+        <p class="empty-title">No posts in this class yet</p>
+        <p>Be the first to post. Ask about a practice question, share a tip, or tag a question.</p>
+        <button type="button" class="btn" id="discussionStartPost">Write the first post</button>
       </div>
-      <div class="discussion-posts" id="discussionPosts"></div>
+      <div id="discussionPosts"></div>
+      <div class="alert alert-warn" id="discussionBlocked" role="status" hidden></div>
     </section>
 
-    <section class="card discussion-blocked" id="discussionBlocked" role="status" hidden></section>
+    <form class="panel stack" id="discussionForm" aria-labelledby="discussionComposeHeading" novalidate>
+      <h2 id="discussionComposeHeading">New post</h2>
+      <div class="field"><label for="discussionBody">Message</label>
+        <textarea id="discussionBody" name="body" rows="4" maxlength="2000" required></textarea></div>
+      <div class="field"><label for="discussionQuestion">Tag a question (optional)</label>
+        <select id="discussionQuestion" name="question_id"><option value="">No question tag</option></select></div>
+      <div class="alert alert-err" id="discussionFormError" role="alert" hidden></div>
+      <div class="alert alert-ok" id="discussionFormSuccess" role="status" hidden></div>
+      <div><button type="submit" class="btn btn-primary" id="discussionSubmit">Post message</button></div>
+    </form>
   </div>
 {% else %}
-  <div class="card" id="discussionNoClasses">
-    <p class="muted">You aren't in any class yet. Ask your administrator to add you to a class to join its discussion.</p>
-  </div>
+  <section class="panel" id="discussionNoClasses">
+    <div class="empty">
+      <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span>
+      <p class="empty-title">You aren't in any class yet</p>
+      <p>Ask your administrator to add you to a class to join its discussion.</p>
+    </div>
+  </section>
 {% endif %}
 </div>

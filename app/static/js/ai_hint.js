@@ -41,10 +41,18 @@
     return meta ? meta.content : "";
   }
 
+  // Loading shows a skeleton; every other status is a small alert in the mockup's tones.
+  const STATUS_TONES = { warn: "alert-warn", error: "alert-err", ok: "alert-ok", loading: "alert-info" };
+  const skeleton = $("aiHintSkeleton");
+  const gapLine = $("aiHintGap");   // motion.js draws a python stopped at a gap here while a hint has failed
+
   function setStatus(text, kind) {
     statusLine.textContent = text || "";
     statusLine.hidden = !text;
-    statusLine.className = "ai-hint-status" + (kind ? " is-" + kind : "");
+    statusLine.className = "ai-hint-status" + (kind ? " is-" + kind : "")
+      + (text && STATUS_TONES[kind] ? " alert " + STATUS_TONES[kind] : "");
+    if (skeleton) skeleton.hidden = kind !== "loading";
+    if (gapLine) gapLine.hidden = !(text && kind === "error");
   }
 
   function setHintsLeft(count) {
@@ -91,13 +99,13 @@
     list.textContent = "";
     hints.slice().reverse().forEach((item) => {
       const entry = document.createElement("li");
-      entry.className = "ai-hint-item";
+      entry.className = "ai-hint-item hint-out";
 
       const meta = document.createElement("p");
       meta.className = "ai-hint-meta";
       const label = document.createElement("b");
       label.textContent = "Hint " + item.number;
-      meta.append(label, document.createTextNode(" · " + versionText(item.version)));
+      meta.append(label, document.createTextNode(", " + versionText(item.version)));
 
       const text = document.createElement("p");
       text.className = "ai-hint-text";

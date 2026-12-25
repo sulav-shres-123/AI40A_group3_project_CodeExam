@@ -1,57 +1,39 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" if current_user.role == "admin" else "teacher/_layout.html" %}
 {% block title %}Results · {{ exam.title }} · CodeExam{% endblock %}
-{% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+{% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">
 {% endblock %}
 {% block content %}
 <div class="results-page" id="resultsRoot" data-exam-id="{{ exam.id }}">
-  <header class="results-head">
-    <div>
-      {% if current_user.role == "teacher" %}
-      <a class="results-back" href="{{ url_for('teacher.dashboard') }}">← Back to dashboard</a>
-      {% else %}
-      <a class="results-back" href="{{ url_for('admin.users') }}">← Back to admin</a>
-      {% endif %}
+  {% if current_user.role == "teacher" %}
+  <a class="crumb" href="{{ url_for('teacher.dashboard') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Exams</a>
+  {% else %}
+  <a class="crumb" href="{{ url_for('admin.dashboard') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Dashboard</a>
+  {% endif %}
+  <div class="page-head head-band field-host" data-field="right" data-calm data-motion="tests" data-field-scale="0.3" data-field-cell="s">
+    <div data-field-clear>
       <h1>Results</h1>
-      <p class="results-sub" id="resultsSubtitle">
-        {{ exam.title }} · {{ rows|length }} student{{ "" if rows|length == 1 else "s" }}
-        · {{ questions|length }} question{{ "" if questions|length == 1 else "s" }}
-        · {{ total_points }} points total
-      </p>
+      <p class="lede" id="resultsSubtitle">{{ exam.title }}. Scores include teacher overrides; an asterisk marks an overridden score.</p>
     </div>
-    <div class="results-tools">
-      <a class="results-export" id="exportCsv"
-         href="{{ url_for('teacher.exam_results_export', exam_id=exam.id) }}">Export CSV</a>
+    <div class="actions" data-field-stop>
+      <a class="btn" id="exportCsv" href="{{ url_for('teacher.exam_results_export', exam_id=exam.id) }}"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export CSV</a>
     </div>
-  </header>
+  </div>
 
-  <p class="results-note" id="resultsNote">
-    Scores marked <span class="override-badge">Overridden</span> use a teacher's manual score.
-    The automatic score stays on record. Click a score to open its submission review.
-  </p>
-
-  <section class="results-card" aria-label="Exam results">
-    <div class="results-table-wrap">
-      <table class="results-table" id="resultsTable">
+  <section class="panel panel-flush" aria-label="Exam results">
+    <div class="table-wrap">
+      <table class="grid-table results-table" id="resultsTable">
+        <caption class="sr-only">{{ rows|length }} student{{ "" if rows|length == 1 else "s" }}, {{ questions|length }} question{{ "" if questions|length == 1 else "s" }}, {{ total_points }} points in total. Select a score to open its submission review.</caption>
         <thead>
           <tr>
             <th scope="col" id="nameHeader" aria-sort="ascending">
-              <button type="button" class="sort-btn" data-sort="name" title="Sort by student name">
-                Student <span class="sort-icon" data-sort-icon="name" aria-hidden="true">↑</span>
-              </button>
+              <button type="button" class="btn btn-ghost btn-sm sort-btn" data-sort="name" aria-label="Sort by student name">Student<svg class="icon sort-icon" data-sort-icon="name" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
             </th>
             {% for question in questions %}
-            <th scope="col" class="question-head" title="{{ question.title }}">
-              Q{{ question.position }}
-              <span class="question-title">{{ question.title }}</span>
-              <span class="question-points">{{ '%.2f'|format(question.points|float) }} pts</span>
-            </th>
+            <th scope="col" class="num question-head" title="{{ question.title }}">Q{{ question.position }} /{{ '%g'|format(question.points|float) }}<span class="sr-only">, {{ question.title }}</span></th>
             {% endfor %}
-            <th scope="col" id="totalHeader" aria-sort="none">
-              <button type="button" class="sort-btn" data-sort="total" title="Sort by total score">
-                Total <span class="sort-icon" data-sort-icon="total" aria-hidden="true">↕</span>
-              </button>
+            <th scope="col" class="num" id="totalHeader" aria-sort="none">
+              <button type="button" class="btn btn-ghost btn-sm sort-btn" data-sort="total" aria-label="Sort by total">Total /{{ '%g'|format(total_points|float) }}<svg class="icon sort-icon" data-sort-icon="total" aria-hidden="true"><use href="#i-chev-d"/></svg></button>
             </th>
           </tr>
         </thead>
@@ -59,42 +41,37 @@
           {% for row in rows %}
           <tr class="result-row" data-student-id="{{ row.student_id }}"
               data-name="{{ row.name }}" data-total="{{ '%.2f'|format(row.total) }}">
-            <td class="student-cell">
-              <div class="student-name">{{ row.name }}</div>
-              <div class="student-email">{{ row.email }}</div>
-            </td>
+            <td class="student-cell"><span class="title">{{ row.name }}</span><span class="sub">{{ row.email }}</span></td>
+            {% if row.session_id is none %}
+            <td class="num not-started-cell" colspan="{{ questions|length }}"><span class="muted">Not started</span></td>
+            <td class="num total-cell"><span class="muted">Not started</span></td>
+            {% else %}
             {% for cell in row.cells %}
             <td class="score-cell{{ ' is-overridden' if cell.overridden else '' }}"
-                data-overridden="{{ 'true' if cell.overridden else 'false' }}">
+                data-overridden="{{ 'true' if cell.overridden else 'false' }}"{% if cell.overridden and cell.auto_score is not none %} title="Overridden. Automatic score {{ '%.2f'|format(cell.auto_score) }}"{% endif %}>
               {% if cell.score is not none %}
                 {% if cell.submission_id is not none %}
-                <a class="score-link"
-                   href="{{ url_for('teacher.submission_review', submission_id=cell.submission_id) }}">
-                  {{ '%.2f'|format(cell.score) }}
-                </a>
-                {% else %}
+                <a class="score-link" href="{{ url_for('teacher.submission_review', submission_id=cell.submission_id) }}">{{ '%.2f'|format(cell.score) }}</a>
+                {%- else %}
                 <span class="score-value">{{ '%.2f'|format(cell.score) }}</span>
-                {% endif %}
-                {% if cell.overridden %}
+                {%- endif %}
+                {%- if cell.overridden %}<span class="override-mark" aria-hidden="true">*</span>
                 <span class="override-badge">Overridden</span>
-                {% if cell.auto_score is not none %}
-                <span class="auto-score">auto {{ '%.2f'|format(cell.auto_score) }}</span>
+                {% if cell.auto_score is not none %}<span class="auto-score">auto {{ '%.2f'|format(cell.auto_score) }}</span>{% endif %}
                 {% endif %}
-                {% endif %}
+              {% elif cell.submission_id is not none %}
+                <a class="review-link" href="{{ url_for('teacher.submission_review', submission_id=cell.submission_id) }}">{% if cell.status == "error" %}<span class="tag tag-warn">Grader retrying</span>{% else %}<span class="tag tag-info">Queued</span>{% endif %}<span class="sr-only">, review</span></a>
               {% else %}
-                <span class="muted">—</span>
-                {% if cell.submission_id is not none %}
-                <a class="review-link"
-                   href="{{ url_for('teacher.submission_review', submission_id=cell.submission_id) }}">Review</a>
-                {% endif %}
+                <span class="muted">Not submitted</span>
               {% endif %}
             </td>
             {% endfor %}
-            <td class="total-cell"><strong>{{ '%.2f'|format(row.total) }}</strong></td>
+            <td class="num total-cell">{% if row.session_status == "active" %}<span class="muted">In progress</span>{% else %}<strong>{{ '%.2f'|format(row.total) }}</strong>{% endif %}</td>
+            {% endif %}
           </tr>
           {% else %}
-          <tr><td colspan="{{ questions|length + 2 }}" class="results-empty">
-            No students are assigned to this exam.
+          <tr><td colspan="{{ questions|length + 2 }}">
+            <div class="empty"><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg></span><p class="empty-title">No students are assigned</p><p>Assign a class to this exam to see results here.</p></div>
           </td></tr>
           {% endfor %}
         </tbody>
