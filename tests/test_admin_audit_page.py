@@ -27,6 +27,8 @@ def test_a_change_shows_up_in_plain_words(client, login):
     assert created.status_code == 201
     html = client.get("/admin/audit").get_data(as_text=True)
     assert "Created a user" in html
+    # The target is named, not shown as "User 12".
+    assert '<td data-label="Target">Audit Person</td>' in html
     # The temporary password is never written to the audit log, so it can't appear here.
     assert created.get_json()["temporary_password"] not in html
 

@@ -150,7 +150,7 @@ def test_results_table_and_csv_export_for_30_students_with_overrides(
     tbody = page.split('id="resultsRows"', 1)[1].split("</tbody>", 1)[0]
     assert tbody.count('class="score-cell is-overridden"') == 3
     assert tbody.count('<span class="override-badge">Overridden</span>') == 3
-    assert "auto 5.00" in tbody
+    assert "auto 5" in tbody
     assert 'data-overridden="true"' in tbody
 
     # Table offers sorting by name and by total.
@@ -189,13 +189,15 @@ def test_results_table_and_csv_export_for_30_students_with_overrides(
     assert disposition.endswith('.csv"')
 
     rows = csv_rows(export)
-    assert rows[0] == ["Name", "Email", "Q1", "Q2", "Q3", "Total"]
+    assert rows[0] == ["Name", "Email", "Q1", "Q2", "Q3", "Total", "Status", "Overridden"]
     assert len(rows) == 31
     by_email = {row[1]: row for row in rows[1:]}
-    assert by_email["student01@test.local"][2:] == ["9.00", "5.00", "5.00", "19.00"]
-    assert by_email["student02@test.local"][2:] == ["5.00", "2.50", "5.00", "12.50"]
-    assert by_email["student03@test.local"][2:] == ["5.00", "5.00", "5.00", "15.00"]
-    assert by_email["student30@test.local"][2:] == ["5.00", "5.00", "0.00", "10.00"]
+    assert by_email["student01@test.local"][2:6] == ["9.00", "5.00", "5.00", "19.00"]
+    assert by_email["student02@test.local"][2:6] == ["5.00", "2.50", "5.00", "12.50"]
+    assert by_email["student03@test.local"][2:6] == ["5.00", "5.00", "5.00", "15.00"]
+    assert by_email["student30@test.local"][2:6] == ["5.00", "5.00", "0.00", "10.00"]
+    assert by_email["student30@test.local"][7] == "Q3"   # the override is marked
+    assert by_email["student03@test.local"][7] == ""
 
 
 # ---------- access: exam's teacher and admins only ----------
@@ -292,9 +294,9 @@ def test_teacher_overrides_score_without_changing_auto_score(
     # The results table marks it and CSV uses the override in score and total.
     results = client.get(results_url(exam_id)).get_data(as_text=True)
     assert 'class="score-cell is-overridden"' in results
-    assert "8.50" in results and "auto 5.00" in results
+    assert "8.5" in results and "auto 5" in results
     rows = csv_rows(client.get(export_url(exam_id)))
-    assert rows[1][2:] == ["8.50", "5.00", "5.00", "18.50"]
+    assert rows[1][2:] == ["8.50", "5.00", "5.00", "18.50", "Submitted", "Q1"]
 
     # A second override updates the same row instead of duplicating it.
     client.post(override_url(submission_id),
@@ -303,7 +305,7 @@ def test_teacher_overrides_score_without_changing_auto_score(
         assert GradeOverride.count_where(submission_id=submission_id) == 1
         assert float(GradeOverride.find_for_submission(submission_id).manual_score) == 9.25
     rows = csv_rows(client.get(export_url(exam_id)))
-    assert rows[1][2:] == ["9.25", "5.00", "5.00", "19.25"]
+    assert rows[1][2:] == ["9.25", "5.00", "5.00", "19.25", "Submitted", "Q1"]
 
 
 def test_override_form_rejects_invalid_scores_without_touching_data(
@@ -353,7 +355,7 @@ def test_results_include_not_started_students_and_link_scores_to_the_attempt(
     assert f'href="/teacher/grading/sessions/{session_id}"' in page       # the name
     rows = csv_rows(client.get(export_url(world["exam"])))
     by_email = {row[1]: row for row in rows[1:]}
-    assert by_email["student02@test.local"][2:] == ["", "", "", "0.00"]
+    assert by_email["student02@test.local"][2:] == ["", "", "", "", "Not started", ""]
 
 
 def test_teacher_dashboard_links_to_results(client, login):
@@ -411,3 +413,69 @@ def test_score_text_never_turns_an_ungraded_answer_into_zero():
     assert score_text("graded", Decimal("0"), None, 10) == "0 / 10"
     assert score_text("error", None, Decimal("7.5"), 10) == "7.5 / 10"
     assert score_text("graded", Decimal("5"), Decimal("0"), 10) == "0 / 10"
+
+
+# ---------- the student's own result page for one exam (#1, #51, #60, #61) ----------
+
+def test_the_student_result_page_shows_the_total_tests_and_teacher_comment(
+        app, client, login, user_id):
+    world = seed_exam(app, user_id(TEACHER), [user_id(STUDENT)], question_count=2,
+                      overrides={(0, 0): Decimal("9.00")}, with_test_result=True)
+    first = world["submissions"][(0, 0)]
+    with app.app_context():
+        Submission.find_by_id(first.id).save(code="print('<b>hi</b>')")
+        hidden = CaseRow.create(first.question_id, "secret-in", "secret-out", is_hidden=True)
+        SubmissionResult.create(
+            first.id, hidden, 2,
+            sandbox.TestRunResult(hidden.id, sandbox.WRONG_ANSWER, "secret-stdout", "", 7,
+                                  1000, None))
+
+    login(STUDENT)
+    listing = client.get("/student/submissions").get_data(as_text=True)
+    assert f'href="/student/exams/{world["exam"]}/result"' in listing
+    assert "with feedback from your teacher" in listing
+
+    page = client.get(f"/student/exams/{world['exam']}/result").get_data(as_text=True)
+    assert "14 / 20" in page                               # the whole exam only
+    assert "9 / 10" not in page and "5 / 10" not in page
+    assert "Rechecked by teacher" in page                  # the override comment (#1)
+    assert "2 of 3 tests passed" in page
+    assert "Hidden" in page and "Wrong Answer" in page
+    assert "secret-in" not in page and "secret-out" not in page
+    assert "secret-stdout" not in page                     # hidden data never sent
+    assert "print(&#39;&lt;b&gt;hi&lt;/b&gt;&#39;)" in page    # code is escaped
+    assert "<b>hi</b>" not in page
+
+
+def test_starter_code_is_not_counted_as_an_answer(app, client, login, user_id):
+    # student 0's answer to question 2 is print(1), the starter code
+    world = seed_exam(app, user_id(TEACHER), [user_id(STUDENT)], question_count=2)
+    login(STUDENT)
+    listing = client.get("/student/submissions").get_data(as_text=True)
+    assert "1 answer submitted" in listing
+    page = client.get(f"/student/exams/{world['exam']}/result").get_data(as_text=True)
+    assert "left the starter code unchanged" in page
+
+
+def test_an_auto_submitted_exam_says_time_ran_out(app, client, login, user_id):
+    world = seed_exam(app, user_id(TEACHER), [user_id(STUDENT)], question_count=1)
+    with app.app_context():
+        Submission.find_by_id(world["submissions"][(0, 0)].id).save(auto_submitted=1)
+    login(STUDENT)
+    assert "Time ran out" in client.get("/student/submissions").get_data(as_text=True)
+    page = client.get(f"/student/exams/{world['exam']}/result").get_data(as_text=True)
+    assert "Submitted when time ran out" in page
+    login(TEACHER)
+    assert "Time ran out" in client.get(results_url(world["exam"])).get_data(as_text=True)
+
+
+def test_the_result_page_needs_a_finished_session_of_your_own(app, client, login, user_id):
+    world = seed_exam(app, user_id(TEACHER), [user_id(STUDENT)], question_count=1)
+    other = seed_exam(app, user_id(TEACHER), [], title="Not mine", section="B")
+    login(STUDENT)
+    response = client.get(f"/student/exams/{other['exam']}/result")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith(f"/student/exams/{other['exam']}/instructions")
+    assert client.get("/student/exams/999999/result").status_code == 404
+    login(TEACHER)
+    assert client.get(f"/student/exams/{world['exam']}/result").status_code in (302, 403)

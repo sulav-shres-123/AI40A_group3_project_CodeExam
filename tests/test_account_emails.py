@@ -125,7 +125,7 @@ def test_creating_a_class_tells_its_teacher(client, new_class, outbox):
     new_class()
     [email] = outbox()
     assert email["To"] == TEACHER["email"]
-    assert email["Subject"] == "You are teaching CS200 – A on CodeExam"
+    assert email["Subject"] == "You are teaching CS200 A on CodeExam"
     text = body_of(email)
     assert LOGIN_URL in text
     assert "Temporary password" not in text
@@ -150,10 +150,10 @@ def test_roster_upload_emails_new_and_newly_added_students(client, new_class, ou
     password = next(a["temporary_password"] for a in body["new_accounts"]
                     if a["email"] == "new1@test.local")
     assert f"Temporary password: {password}" in welcome
-    assert "You have been added to: CS200 – A." in welcome
+    assert "You have been added to: CS200 A." in welcome
 
     notice = sent[STUDENT["email"]]
-    assert notice["Subject"] == "You have been added to CS200 – A on CodeExam"
+    assert notice["Subject"] == "You have been added to CS200 A on CodeExam"
     assert "Temporary password" not in body_of(notice)
 
 
@@ -193,7 +193,7 @@ def test_moving_a_student_emails_them_about_the_new_class(client, new_class, out
     assert response.status_code == 200
     assert response.get_json()["email_sent"] is True
     [email] = outbox()[before:]
-    assert email["Subject"] == "You have been added to CS200 – B on CodeExam"
+    assert email["Subject"] == "You have been added to CS200 B on CodeExam"
 
 
 # ---------- when email can't be sent ----------

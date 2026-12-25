@@ -188,3 +188,57 @@ def test_any_existing_question_can_be_tagged(client, login, world, monkeypatch):
     body = response.get_json()
     assert body["question_id"] == world["question"]
     assert body["question_title"] == "Reverse"
+
+
+# ---------- #46: replies, editing and deleting ----------
+
+def test_replies_edits_and_deletes(app, client, login, world, monkeypatch):
+    set_now(monkeypatch, NOW)
+    login(STUDENT)
+    post = client.post(url(world), json={"body": "How do I start Q1?"}).get_json()
+    assert post["parent_id"] is None and post["can_edit"] and post["can_delete"]
+
+    login(TEACHER)
+    reply = client.post(url(world), json={"body": "Read the input first.",
+                                          "parent_id": post["id"]}).get_json()
+    assert reply["parent_id"] == post["id"]
+    # a reply to a reply joins the same thread: one level only
+    nested = client.post(url(world), json={"body": "And then?", "parent_id": reply["id"]})
+    assert nested.get_json()["parent_id"] == post["id"]
+    listed = {item["id"]: item for item in client.get(url(world)).get_json()["posts"]}
+    assert listed[post["id"]]["can_edit"] is False          # not the teacher's post
+    assert listed[post["id"]]["can_delete"] is True         # the class teacher may remove it
+    # nobody but the author edits
+    assert client.patch(f"/api/discussion/posts/{post['id']}",
+                        json={"body": "changed"}).status_code == 403
+
+    login(STUDENT)
+    edited = client.patch(f"/api/discussion/posts/{post['id']}", json={"body": "  Q1 start?  "})
+    assert edited.status_code == 200
+    assert edited.get_json()["body"] == "Q1 start?" and edited.get_json()["edited_at"]
+    assert client.patch(f"/api/discussion/posts/{post['id']}",
+                        json={"body": "  "}).status_code == 400
+    # a student can't delete the teacher's reply
+    assert client.delete(f"/api/discussion/posts/{reply['id']}").status_code == 403
+
+    login(TEACHER)
+    assert client.delete(f"/api/discussion/posts/{post['id']}").status_code == 200
+    assert client.get(url(world)).get_json()["posts"] == []     # replies went with it
+    with app.app_context():
+        row = get_db().fetch_one(
+            "SELECT action, details FROM audit_log WHERE action = 'discussion.post_deleted'")
+        assert row is not None and "How do I" not in str(row["details"])
+
+
+def test_outsiders_cannot_change_posts(app, client, login, world, monkeypatch):
+    set_now(monkeypatch, NOW)
+    login(STUDENT)
+    post = client.post(url(world), json={"body": "Mine"}).get_json()
+    login_extra(client, app, world["other_teacher"])
+    assert client.delete(f"/api/discussion/posts/{post['id']}").status_code == 403
+    assert client.patch(f"/api/discussion/posts/{post['id']}",
+                        json={"body": "x"}).status_code == 403
+    login(STUDENT)
+    assert client.delete("/api/discussion/posts/999999").status_code == 404
+    other_class_reply = client.post(url(world), json={"body": "x", "parent_id": 999999})
+    assert other_class_reply.status_code == 400

@@ -77,6 +77,7 @@ def test_history_lists_own_attempts_and_pass_rate(app, client, login, user_id, m
     assert body["attempts"][2]["question_title"] == "Climbing Stairs"
     assert body["attempts"][2]["topic"] == "DP"
     assert body["attempts"][2]["difficulty"] == "Easy"
+    assert body["attempts"][2]["code"] == "pass"   # #49: rows open to the code that was sent
     assert body["summary"] == {"attempts": 3, "passed": 1, "pass_rate": 33.3}
 
 

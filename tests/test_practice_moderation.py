@@ -281,3 +281,74 @@ def test_moderation_queue_ignores_questions_from_other_classes(app, client, logi
            "password": "other-pass-1"})
     assert "Not for this teacher" in client.get(
         "/teacher/practice/moderation").get_data(as_text=True)
+
+
+# ---------- #54, #64, #65: topic and difficulty, checking the tests, inline reason, history ----------
+
+def test_teacher_sets_topic_and_difficulty_and_sees_the_reviewed_list(app, client, login,
+                                                                      user_id):
+    _enroll(app, user_id(TEACHER), user_id(STUDENT))
+    login(STUDENT)
+    client.post("/practice/new", data=_submission())
+    question_id = _only_pending(app).id
+
+    login(TEACHER)
+    page = client.get("/teacher/practice/moderation").get_data(as_text=True)
+    assert f'id="modTopic{question_id}"' in page and f'id="modLevel{question_id}"' in page
+    assert "Already reviewed" not in page
+
+    client.post(f"/teacher/practice/moderation/{question_id}", data={
+        "action": "approve", "title": "Reverse a string", "topic": "Loops",
+        "difficulty": "Hard", "statement": "Print it reversed.", "starter_code": "",
+        "test_stdin": ["abc\n"], "test_expected": ["cba\n"], "test_is_hidden": ["0"]})
+    with app.app_context():
+        question = Question.find_by_id(question_id)
+        assert (question.topic, question.difficulty) == ("Loops", "Hard")
+    page = client.get("/teacher/practice/moderation").get_data(as_text=True)
+    assert "Already reviewed" in page and "Reverse a string" in page and "Published" in page
+
+
+def test_reject_without_reason_marks_the_reason_box(app, client, login, user_id):
+    _enroll(app, user_id(TEACHER), user_id(STUDENT))
+    login(STUDENT)
+    client.post("/practice/new", data=_submission())
+    question_id = _only_pending(app).id
+    login(TEACHER)
+    response = client.post(f"/teacher/practice/moderation/{question_id}",
+                           data={"action": "reject", "rejection_reason": ""})
+    page = response.get_data(as_text=True)
+    assert response.status_code == 400
+    assert f'id="modReasonErr{question_id}"' in page and 'aria-invalid="true"' in page
+    assert 'id="moderationError"' not in page        # not only a banner at the top
+
+
+def test_teacher_runs_an_answer_against_the_edited_tests(app, client, login, user_id,
+                                                         monkeypatch):
+    from app.services.sandbox import ACCEPTED, WRONG_ANSWER, TestRunResult
+
+    _enroll(app, user_id(TEACHER), user_id(STUDENT))
+    login(STUDENT)
+    client.post("/practice/new", data=_submission())
+    question_id = _only_pending(app).id
+    seen = {}
+
+    def fake_run(code, cases, **kwargs):
+        seen["code"], seen["stdin"] = code, [case.stdin for case in cases]
+        return [TestRunResult(case.id, status, "out", "", 5, 100, None)
+                for case, status in zip(cases, [ACCEPTED, WRONG_ANSWER])]
+
+    monkeypatch.setattr("app.services.sandbox.run_tests", fake_run)
+    login(TEACHER)
+    response = client.post(f"/teacher/practice/moderation/{question_id}", data={
+        "action": "check", "title": "Reverse a string", "statement": "x", "starter_code": "",
+        "reference_code": "print(input()[::-1])",
+        "test_stdin": ["abc\n", "xy\n"], "test_expected": ["cba\n", "yx\n"],
+        "test_is_hidden": ["0", "0", "1"]})
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert seen == {"code": "print(input()[::-1])", "stdin": ["abc\n", "xy\n"]}
+    assert "1 of 2 tests passed." in page and "Wrong Answer" in page
+    with app.app_context():       # nothing saved by a check
+        assert QuestionTestCase.all_for_question(question_id)[0].stdin == "abc\n"
+        assert len(QuestionTestCase.all_for_question(question_id)) == 1
+        assert Question.find_by_id(question_id).moderation_status == "pending"

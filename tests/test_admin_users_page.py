@@ -90,7 +90,7 @@ def test_a_new_student_signs_in_and_sees_their_class(app, client, login, user_id
     assert student.get("/student/dashboard").status_code == 200
     assert student.get("/teacher/dashboard").status_code == 403
     overview = student.get("/api/student/overview").get_json()
-    assert overview["courses"] == [{"code": "CS200 – A", "teacher": TEACHER["name"]}]
+    assert overview["courses"] == [{"code": "CS200 A", "teacher": TEACHER["name"]}]
 
 
 def test_the_temporary_password_stops_working_once_changed(app, client, login):

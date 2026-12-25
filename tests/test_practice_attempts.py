@@ -93,6 +93,7 @@ def test_history_includes_question_details_and_excludes_other_students(app, user
             "tests_total": 1,
             "passed": True,
             "attempted_at": "2026-12-15T09:00:00",
+            "code": "pass",
         }]
 
 

@@ -116,6 +116,7 @@ def test_live_monitor_lists_every_assigned_student_with_progress_and_flags(
     assert me["session_id"] == world["session"]
     assert me["questions_submitted"] == 1
     assert me["questions_total"] == 2
+    assert me["questions_saved"] == 0          # no code_snapshots in this world
     assert me["seconds_left"] == 40 * 60
     assert me["flag_count"] == 4
     assert me["flags_by_type"] == {
@@ -128,6 +129,7 @@ def test_live_monitor_lists_every_assigned_student_with_progress_and_flags(
     assert not_started["started_at"] is None
     assert not_started["deadline_at"] is None
     assert not_started["questions_submitted"] == 0
+    assert not_started["questions_saved"] == 0
     assert not_started["seconds_left"] == 0
     assert not_started["flag_count"] == 0
     assert not_started["flags_by_type"] == {}
@@ -209,7 +211,7 @@ def test_monitor_page_access_and_content(client, login, world, app):
     assert "not evidence of cheating" in page
     assert 'id="monitorRows"' in page
     assert "Session status" in page
-    assert "Questions submitted" in page
+    assert "Answers saved or submitted" in page
     assert "Time remaining" in page
     assert "Flag count" in page
     assert "live_monitor.js" in page
@@ -239,9 +241,9 @@ def test_monitor_exam_switcher_lists_teacher_exams_across_classes(
     assert 'id="examSwitcher"' in page
     assert "Switch exam" in page
     assert "Data Structures Midterm" in page
-    assert "CS200 (A)" in page
+    assert "CS200 A" in page
     assert "Algorithms Final" in page
-    assert "CS300 (B)" in page
+    assert "CS300 B" in page
     assert f"/teacher/exams/{other_exam.id}/monitor" in page
     assert f"/teacher/exams/{world['exam']}/monitor" in page
     assert "Other Teacher Exam" not in page

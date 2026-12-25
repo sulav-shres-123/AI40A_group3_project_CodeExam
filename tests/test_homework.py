@@ -265,3 +265,36 @@ def test_teacher_can_assign_homework_and_validation_is_enforced(app, client, log
     assert body["question_ids"] == [question_id]
     assert body["due_at"] == "2026-12-25T12:00:00"
     assert client.get("/api/teacher/homework").get_json()["homework"][0]["id"] == body["id"]
+
+
+def test_a_question_is_done_once_an_attempt_passes_every_test(app, client, login, user_id,
+                                                              monkeypatch):
+    """#34: the homework API says which questions are done, and only for this homework."""
+    monkeypatch.setattr("app.services.clock.now", lambda: datetime(2026, 12, 18, 10, 0, 0))
+    homework_id, question_id, _ = _homework(app, user_id, datetime(2026, 12, 19, 12, 0, 0))
+    outcome = {"statuses": [ACCEPTED, WRONG_ANSWER]}
+
+    def fake_grade(question, code):
+        tests = Case.all_for_question(question.id)
+        return tests, _results(tests, outcome["statuses"])
+
+    monkeypatch.setattr(homework_api.practice, "grade", fake_grade)
+    login(STUDENT)
+    assert client.get(f"/api/homework/{homework_id}").get_json()["questions"][0]["completed"] is False
+
+    client.post(f"/api/homework/{homework_id}/attempt",
+                json={"question_id": question_id, "code": "print('x')"})
+    assert client.get(f"/api/homework/{homework_id}").get_json()["questions"][0]["completed"] is False
+
+    outcome["statuses"] = [ACCEPTED, ACCEPTED]
+    response = client.post(f"/api/homework/{homework_id}/attempt",
+                           json={"question_id": question_id, "code": "print('cba')"})
+    hidden = response.get_json()["results"][1]
+    assert hidden["time_ms"] == 10 and "stdout" not in hidden     # #50: a time, no output
+    assert client.get(f"/api/homework/{homework_id}").get_json()["questions"][0]["completed"] is True
+    detail = client.get(f"/api/homework/{homework_id}/questions/{question_id}").get_json()
+    assert detail["completed"] is True
+
+    # homework attempts don't mark the same question done in practice (#48)
+    with app.app_context():
+        assert PracticeAttempt.completed_question_ids(user_id(STUDENT), practice_only=True) == set()
