@@ -84,6 +84,11 @@
 
   function workflowCategoryFor(number) {
     const info = questionCache.get(number) || {};
+    // in an exam every answer is submitted together at the end, so a question counts once it
+    // has an answer (saved as the student types); practice and homework count submitted ones
+    if (root && root.dataset.mode === "exam") {
+      return info.status === "in-progress" || info.status === "submitted" ? "completed" : "incomplete";
+    }
     return info.status === "submitted" ? "completed" : "incomplete";
   }
 
@@ -272,7 +277,7 @@
             state.append(svg);
           }
           state.append(document.createTextNode(isMarked ? "Marked"
-            : isDone ? "Submitted" : status === "in-progress" ? "Saved" : "Not started"));
+            : status === "submitted" ? "Submitted" : isDone ? "Answered" : "Not started"));
           button.append(state);
         } else {
           button.textContent = String(number);
@@ -297,7 +302,7 @@
         }
         const parts = ["Q" + number];
         if (info.title) parts.push(info.title);
-        parts.push(isDone ? (root.dataset.mode === "exam" ? "Submitted" : "Done")
+        parts.push(isDone ? (root.dataset.mode === "exam" ? (status === "submitted" ? "Submitted" : "Answered") : "Done")
           : status === "in-progress" ? "Saved, not submitted" : "Not started");
         if (info.points) parts.push(info.points.trim());
         if (isMarked) parts.push("Marked");

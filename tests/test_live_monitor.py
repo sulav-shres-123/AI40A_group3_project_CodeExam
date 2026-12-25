@@ -396,7 +396,9 @@ def test_student_workspace_reports_monitored_integrity_events(client):
 def test_student_workspace_blocks_paste_and_asks_for_fullscreen(client):
     js = client.get("/static/js/exam_workspace.js").get_data(as_text=True)
     for token in ("event.preventDefault()", "stopImmediatePropagation", "requestFullscreen",
-                  "Continue without it"):
+                  "showFullscreenGate", "root.inert = true"):
         assert token in js
+    # Full screen is required: the cover has one action and no way to carry on without it.
+    assert "Continue without it" not in js
     # A browser confirm() box ends full screen, which would be logged against the student.
     assert "window.confirm" not in js

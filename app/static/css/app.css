@@ -672,9 +672,10 @@ table.compare tbody tr:hover td { background: transparent; }
 .timebar.crit span { background: var(--err); }
 .ws-banner { padding: var(--s2) var(--s4) 0; }
 .ws-switch { display: none; }
-.ws-body { display: grid; min-height: 0; gap: 1px; background: var(--line); border-top: 1px solid var(--line); margin-top: var(--s2);
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(190px, 40%); grid-template-areas: "q ed" "q res"; }
-.ws-body.has-hint { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: "q ed h" "q res h"; }
+/* --pane-q-w and --pane-side-w are set when the student drags a pane's edge (exam_workspace.js) */
+.ws-body { position: relative; display: grid; min-height: 0; gap: 1px; background: var(--line); border-top: 1px solid var(--line); margin-top: var(--s2);
+  grid-template-columns: var(--pane-q-w, minmax(300px, 380px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(190px, 40%); grid-template-areas: "q ed" "q res"; }
+.ws-body.has-hint { grid-template-columns: var(--pane-q-w, minmax(300px, 360px)) minmax(0, 1fr) var(--pane-side-w, minmax(260px, 320px)); grid-template-areas: "q ed h" "q res h"; }
 .ws-pane { background: var(--surface); min-height: 0; overflow: auto; }
 .pane-q { grid-area: q; }
 .pane-ed { grid-area: ed; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--code-bg); }
@@ -703,7 +704,7 @@ table.compare tbody tr:hover td { background: transparent; }
 .io { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-bottom: var(--s3); }
 .io span { display: block; font-size: var(--fs-12); color: var(--text-3); margin-bottom: 2px; }
 .io pre { background: var(--surface-2); border-radius: 6px; padding: var(--s2) var(--s3); font-size: var(--fs-12); white-space: pre-wrap; }
-.ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--code-bg-2); border-bottom: 1px solid var(--code-line); color: var(--code-muted); font-size: var(--fs-12); }
+.ed-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--code-bg-2); border-bottom: 1px solid var(--code-line); color: var(--code-muted); font-size: var(--fs-12); }
 .ed-bar .file { font-family: var(--font-code); color: var(--code-text); }
 .ed-bar .btn { background: var(--ink); color: var(--code-text); border-color: var(--code-line); box-shadow: var(--shadow-key-ink); }
 .ed-bar .btn:hover { background: var(--ink-3); color: var(--code-text); box-shadow: var(--shadow-key-ink-hover); }
@@ -766,7 +767,7 @@ dialog[open] { animation: dlg-in var(--dur-long) var(--ease-out); }
 .reveal > * { animation: land var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 140ms); }
 
 @media (max-width: 1279px) {
-  .ws-body.has-hint { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-areas: "q ed" "q res"; }
+  .ws-body.has-hint { grid-template-columns: var(--pane-q-w, minmax(280px, 340px)) minmax(0, 1fr); grid-template-areas: "q ed" "q res"; }
   .ws-body.has-hint .pane-h { grid-area: q; }
   .ws-body.has-hint .pane-tabs { display: flex; }
   .ws-body.has-hint[data-left="q"] .pane-h { display: none; }

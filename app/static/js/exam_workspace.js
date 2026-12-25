@@ -410,7 +410,9 @@
 
   const STATUS_LABELS = {
     not_started: "Not started",
-    in_progress: "In progress",
+    // An exam has no per-question submit: code that has been written is an answer, saved as
+    // the student types and sent with every other answer by Submit exam (US-18).
+    in_progress: UNTIMED_MODE ? "In progress" : "Answered",
     submitted: "Submitted"
   };
 
@@ -511,11 +513,11 @@
   }
 
   function submitButton() {
-    return $(UNTIMED_MODE ? "submitAttempt" : "submitSolution");
+    return UNTIMED_MODE ? $("submitAttempt") : null;     // an exam submits from the header
   }
 
   function submitLabel() {
-    return $(UNTIMED_MODE ? "submitAttemptLabel" : "submitSolutionLabel");
+    return UNTIMED_MODE ? $("submitAttemptLabel") : null;
   }
 
   // US-27/US-17: report monitored signals to the teacher's live monitor. Fire-and-forget:
@@ -574,8 +576,8 @@
     document.addEventListener("fullscreenchange", () => {
       if (document.fullscreenElement || workspaceIsLocked) return;
       recordIntegrityEvent("fullscreen_exit", "Left fullscreen");
-      askForFullscreen("You left full screen, and this was recorded. Your code and timer are "
-        + "not affected.");
+      showFullscreenGate("You left full screen, and this was recorded for your teacher. Go back "
+        + "to full screen to carry on. Your code is saved and the timer is still running.");
     });
 
     function inEditor(target) {
@@ -601,8 +603,9 @@
       showToast("Pasting is turned off during the exam. Please type your code.", "error");
     }
 
-    askForFullscreen("This exam is meant to be taken in full screen. Leaving full screen is "
-      + "recorded for your teacher. Your timer is already running.");
+    wireFullscreenGate();
+    showFullscreenGate("You need to be in full screen to take this exam. Leaving full screen "
+      + "is recorded for your teacher. Your timer is already running.");
   }
 
   // Ask with the page's own dialog. Resolves true for the confirm button, otherwise false.
@@ -641,22 +644,51 @@
     });
   }
 
-  // US-25: browsers only allow full screen after a click, so the page asks. A student who
-  // says no, or whose browser has no full screen, carries on with the exam.
-  async function askForFullscreen(message) {
-    if (workspaceIsLocked || document.fullscreenElement || !document.fullscreenEnabled) return;
-    const accepted = await askInPage({
-      title: "Full-screen exam",
-      message: message,
-      confirmLabel: "Enter full screen",
-      cancelLabel: "Continue without it"
+  // US-25: the exam is taken in full screen. Browsers only allow full screen after a click, so
+  // the page covers the exam with one button until the student is in full screen; there is no
+  // way to carry on without it. Best effort (NFR-06): a browser with no full screen at all
+  // (an iPhone, for one) is not shown the cover, or the student could never take the exam.
+  function showFullscreenGate(message) {
+    const gate = $("fsGate");
+    if (!gate || workspaceIsLocked || document.fullscreenElement || !document.fullscreenEnabled) return;
+    closeExamDialog();
+    $("fsGateText").textContent = message;
+    gate.hidden = false;
+    const root = $("workspaceRoot");
+    if (root) root.inert = true;           // nothing behind the cover can be clicked or typed in
+    $("fsGateEnter").focus();
+  }
+
+  function hideFullscreenGate() {
+    const gate = $("fsGate");
+    if (!gate || gate.hidden) return;
+    gate.hidden = true;
+    const root = $("workspaceRoot");
+    if (root) root.inert = false;
+  }
+
+  function wireFullscreenGate() {
+    const gate = $("fsGate");
+    const enter = $("fsGateEnter");
+    if (!gate || !enter) return;
+    enter.addEventListener("click", async () => {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (error) {
+        showToast("The browser did not open full screen. Select Enter full screen again.", "error");
+      }
     });
-    if (!accepted || workspaceIsLocked) return;
-    try {
-      await document.documentElement.requestFullscreen();
-    } catch (error) {
-      showToast("Full screen is not available. You can continue the exam.", "error");
-    }
+    // The cover has one action: Escape and Tab cannot move past it.
+    gate.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Escape" || event.key === "Tab") {
+        event.preventDefault();
+        enter.focus();
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (document.fullscreenElement) hideFullscreenGate();
+    });
   }
 
   // US-15: every run names the exam session, so the server refuses runs after the deadline
@@ -2140,6 +2172,121 @@
     });
   }
 
+  // The side panes: drag the edge between the question and the editor, or between the editor
+  // and the right pane (the exam rail, or the hint), to make a side wider or narrower. The
+  // editor takes whatever room is left and never gets narrower than EDITOR_MIN_WIDTH.
+  const EDITOR_MIN_WIDTH = 380;
+  const SIDE_LIMITS = { q: [240, 640], side: [220, 460] };
+
+  function setupPaneSizes() {
+    const body = $("wsBody");
+    if (!body) return;
+    const handles = Array.from(body.querySelectorAll("[data-pane-resize]"));
+    if (!handles.length) return;
+    const left = body.querySelector(".pane-q");
+    const right = () => body.querySelector(".pane-s, .pane-h");
+    const KEYS = { q: "codeexam.paneQuestionWidth", side: "codeexam.paneSideWidth" };
+    const VARS = { q: "--pane-q-w", side: "--pane-side-w" };
+
+    function paneFor(which) { return which === "q" ? left : right(); }
+
+    // the handle sits on the pane's inner edge; a pane that is hidden or not beside the
+    // editor at this width hides its handle
+    function place() {
+      const box = body.getBoundingClientRect();
+      const editor = body.querySelector(".pane-ed");
+      const ed = editor ? editor.getBoundingClientRect() : null;
+      handles.forEach((handle) => {
+        const pane = paneFor(handle.dataset.paneResize);
+        const r = pane ? pane.getBoundingClientRect() : null;
+        const beside = r && ed && r.width > 0 && ed.width > 0 && (handle.dataset.paneResize === "q"
+          ? Math.abs(r.right - ed.left) < 4 : Math.abs(r.left - ed.right) < 4);
+        handle.hidden = !beside;
+        if (!beside) return;
+        const x = handle.dataset.paneResize === "q" ? r.right : r.left;
+        handle.style.left = Math.round(x - box.left) + "px";
+        handle.setAttribute("aria-valuenow", String(Math.round(r.width)));
+      });
+    }
+
+    function setWidth(which, px, remember) {
+      const [min, max] = SIDE_LIMITS[which];
+      const other = paneFor(which === "q" ? "side" : "q");
+      const otherWidth = other && other.getBoundingClientRect().width || 0;
+      const room = body.clientWidth - otherWidth - EDITOR_MIN_WIDTH;
+      const width = Math.round(Math.max(min, Math.min(max, room, px)));
+      body.style.setProperty(VARS[which], width + "px");
+      if (remember) writeSetting(KEYS[which], String(width));
+      place();
+      return width;
+    }
+
+    function reset(which) {
+      body.style.removeProperty(VARS[which]);
+      try { window.localStorage.removeItem(KEYS[which]); } catch (err) { /* private mode */ }
+      place();
+    }
+
+    Object.keys(KEYS).forEach((which) => {
+      const saved = Number(readSetting(KEYS[which]));
+      if (saved) body.style.setProperty(VARS[which], saved + "px");
+    });
+
+    handles.forEach((handle) => {
+      const which = handle.dataset.paneResize;
+      // dragging right widens the question pane and narrows the right-hand pane
+      const sign = which === "q" ? 1 : -1;
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const pane = paneFor(which);
+        if (!pane) return;
+        const startX = event.clientX;
+        const startWidth = pane.getBoundingClientRect().width;
+        handle.setPointerCapture(event.pointerId);
+        document.body.classList.add("is-resizing-pane");
+        const move = (e) => setWidth(which, startWidth + sign * (e.clientX - startX), false);
+        const end = () => {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", end);
+          handle.removeEventListener("pointercancel", end);
+          document.body.classList.remove("is-resizing-pane");
+          setWidth(which, pane.getBoundingClientRect().width, true);
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", end);
+        handle.addEventListener("pointercancel", end);
+      });
+      handle.addEventListener("dblclick", () => reset(which));   // back to the default width
+      handle.addEventListener("keydown", (event) => {
+        const pane = paneFor(which);
+        if (!pane) return;
+        const step = event.shiftKey ? 64 : 16;
+        const now = pane.getBoundingClientRect().width;
+        if (event.key === "ArrowRight") setWidth(which, now + sign * step, true);
+        else if (event.key === "ArrowLeft") setWidth(which, now - sign * step, true);
+        else if (event.key === "Home" || event.key === "Enter") reset(which);
+        else return;
+        event.preventDefault();
+      });
+    });
+
+    place();
+    if ("ResizeObserver" in window) new ResizeObserver(place).observe(body);
+    window.addEventListener("resize", () => {
+      // a smaller window: pull a saved width back in so the editor keeps its room
+      Object.keys(VARS).forEach((which) => {
+        const pane = paneFor(which);
+        if (body.style.getPropertyValue(VARS[which]) && pane) setWidth(which, pane.getBoundingClientRect().width, false);
+      });
+      place();
+    });
+    // the hint pane comes and goes with the Question / Hint tabs at medium widths
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(place).observe(body, { attributes: true, attributeFilter: ["data-left", "data-pane", "class"] });
+    }
+  }
+
   // ── Run code on the server (fallback: Judge0, input typed up front) ───────
   async function runOnJudge0(source) {
     const runBtn = $("runCode");
@@ -2528,74 +2675,9 @@
     }
   }
 
-  // ── Event: Submit solution ────────────────────────────────────────────────
-  async function onSubmitSolution() {
-    const source = editor.getValue();
-    if (!source.trim()) {
-      showToast("Write some code before submitting.", "error");
-      return;
-    }
-    const question = currentQuestionData();
-    if (!SESSION_ID || !question.id) {
-      showToast("Open your exam from the dashboard so this answer can be saved.", "error");
-      return;
-    }
-    const submittedNumber = currentQuestion;
-    saveCurrentQuestion();
-
-    const button = $("submitSolution");
-    if (button) button.disabled = true;
-    try {
-      // US-20/US-22: queue the answer for the grading worker; nothing runs in Flask.
-      const response = await fetch("/api/submissions", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken()
-        },
-        body: JSON.stringify({
-          session_id: SESSION_ID,
-          question_id: question.id,
-          code: source
-        })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "That answer could not be submitted.");
-
-      const state = stateFor(submittedNumber);
-      state.attempts += 1;
-      state.status = "submitted";
-      state.submissionId = data.submission_id || state.submissionId;
-      state.gradeStatus = data.status || "queued";
-      state.autoScore = null;
-      state.testsPassed = null;
-      state.testsTotal = null;
-      state.grade = null;
-      renderQuestionSidebar();
-      renderSubmissionFacts();
-      // The worker grades the queued row; poll GET /api/submissions/<id> until it is done.
-      startPolling(submittedNumber, data.submission_id);
-      const remaining = unansweredQuestions();
-      if (remaining.length) {
-        showToast("Q" + submittedNumber + " submitted. " + remaining.length
-          + " still open — opening Q" + remaining[0].number + ".", "success");
-        selectQuestion(remaining[0].number);
-      } else {
-        showToast("Q" + submittedNumber
-          + " submitted. Every question is done — use Submit Exam to finish.", "success");
-      }
-    } catch (error) {
-      showToast(error.message, "error");
-    } finally {
-      if (button) button.disabled = false;
-    }
-  }
-
   // ── Event: Submit exam (US-18) ────────────────────────────────────────────
   function unansweredQuestions() {
-    return QUESTIONS.filter((question) => stateFor(question.number).status !== "submitted");
+    return QUESTIONS.filter((question) => stateFor(question.number).status === "not_started");
   }
 
   let workspaceIsLocked = false;
@@ -2608,10 +2690,11 @@
     const markSubmitted = !options || options.markSubmitted !== false;
     workspaceIsLocked = true;
     closeExamDialog();
+    hideFullscreenGate();
     if (python && python.running) python.stop();   // US-15: a live run ends with the exam
     editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
     stopAllPolling();
-    ["runCode", "runTests", "resetCode", "submitSolution", "submitExam"].forEach((id) => {
+    ["runCode", "runTests", "resetCode", "submitExam"].forEach((id) => {
       const button = $(id);
       if (button) button.disabled = true;
     });
@@ -2644,17 +2727,20 @@
     }
     saveCurrentQuestion();
 
-    // US-18: ending the exam submits every question, including ones not submitted yet
-    // (with the code in the editor). Warn the student which ones those are first.
+    // US-18: Submit exam sends every answer at once, with the code each question has now.
+    // Warn the student about questions they have not started first.
     const pending = unansweredQuestions();
     const listed = pending.slice(0, 3).map((question) => "Q" + question.number).join(", ")
       + (pending.length > 3 ? " and " + (pending.length - 3) + " more" : "");
     const warning = pending.length
-      ? "You haven't submitted " + listed + " yet. Their current code will be submitted as it is.\n\n"
+      ? "You haven't started " + listed + " yet. "
+        + (pending.length === 1 ? "It is" : "They are") + " submitted with the starter code.\n\n"
       : "";
+    const count = QUESTIONS.length;
     const confirmed = await askInPage({
       title: "Submit exam",
-      message: warning + "Submit the exam now? You cannot reopen it after submitting.",
+      message: warning + "Submit all " + count + " answer" + (count === 1 ? "" : "s")
+        + " now? You cannot reopen the exam after submitting.",
       confirmLabel: "Submit exam",
       cancelLabel: "Keep working"
     });
@@ -2753,7 +2839,7 @@
     renderConsole();
     resetResultsPanel(UNTIMED_MODE
       ? "Run the sample tests to see results here. Submitting an answer runs every test."
-      : "Run the sample tests to see results here. Hidden tests run only when you submit an answer.");
+      : "Run the sample tests to see results here. Hidden tests run after you submit the exam.");
     renderQuestionSidebar();
     renderProblem();
     renderSubmissionFacts();
@@ -2812,8 +2898,7 @@
     if (resetBtn) resetBtn.addEventListener("click", onResetCode);
     if (submitBtn) {
       submitBtn.addEventListener("click",
-        HOMEWORK_MODE ? onSubmitHomework
-          : ((PRACTICE_MODE || PRACTICE_SET_MODE) ? onSubmitAttempt : onSubmitSolution));
+        HOMEWORK_MODE ? onSubmitHomework : onSubmitAttempt);
     }
     if (submitExamBtn) submitExamBtn.addEventListener("click", onSubmitExam);
 
@@ -2831,6 +2916,17 @@
     if (clearInputBtn) clearInputBtn.addEventListener("click", onClearInput);
 
     setupConsoleSize();
+    setupPaneSizes();
+    // "Session resumed" is read out once (role=status) and then gets out of the way, so it
+    // does not take a row of the screen for the rest of the exam
+    const resumeNotice = $("resumeNotice");
+    if (resumeNotice) {
+      const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => {
+        resumeNotice.classList.add("is-leaving");
+        setTimeout(() => { resumeNotice.hidden = true; }, still ? 0 : 400);
+      }, 6000);
+    }
     setupLiveConsole();
 
     editor.onChange((text) => {

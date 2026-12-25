@@ -190,7 +190,7 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
 }
 
 /* ---------- exam: the right-hand rail (progress, every question and its state, this question's facts) ---------- */
-.ws-body.has-status { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr) minmax(240px, 280px); grid-template-areas: "q ed s" "q res s"; }
+.ws-body.has-status { grid-template-columns: var(--pane-q-w, minmax(300px, 400px)) minmax(0, 1fr) var(--pane-side-w, minmax(240px, 280px)); grid-template-areas: "q ed s" "q res s"; }
 .pane-s { grid-area: s; background: var(--surface-2); }
 .problem.problem-lead { margin-top: 0; padding-top: 0; border-top: 0; }
 .problem-of { font-size: var(--fs-14); color: var(--text-3); margin: var(--s1) 0 var(--s4); }
@@ -227,7 +227,7 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
 
 /* a laptop under 1100px: the rail folds into a strip of question numbers above the question */
 @media (max-width: 1100px) {
-  .ws-body.has-status { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(190px, 40%); grid-template-areas: "s ed" "q ed" "q res"; }
+  .ws-body.has-status { grid-template-columns: var(--pane-q-w, minmax(280px, 340px)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(190px, 40%); grid-template-areas: "s ed" "q ed" "q res"; }
   .ws-body.has-status.has-console-height { grid-template-rows: auto minmax(0, 1fr) var(--console-height); }
   .ws-body.has-status.res-collapsed { grid-template-rows: auto minmax(0, 1fr) auto; }
   .pane-s { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); overflow: visible; }
@@ -249,3 +249,36 @@ body.is-resizing-console .monaco-host { pointer-events: none; }
   .ws-body.has-status:not([data-pane="q"]) .pane-s { display: none; }
   .ws-body.has-status[data-pane="q"] .pane-s { display: flex; }
 }
+
+/* ---------- side panes: drag the edge beside the editor (exam_workspace.js) ---------- */
+.pane-resizer { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; z-index: 6; cursor: col-resize; touch-action: none; }
+.pane-resizer::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 48px; margin: -24px 0 0 -2px;
+  border-radius: 2px; background: var(--line-strong); opacity: 0;
+  transition: opacity var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+}
+.pane-resizer:hover::after, .pane-resizer:focus-visible::after, body.is-resizing-pane .pane-resizer::after { opacity: 1; background: var(--accent); }
+.pane-resizer:focus-visible { outline: 0; }
+body.is-resizing-pane { cursor: col-resize; user-select: none; }
+body.is-resizing-pane .monaco-host, body.is-resizing-pane iframe { pointer-events: none; }
+@media (max-width: 760px) { .pane-resizer { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pane-resizer::after { transition: none; } }
+
+/* ---------- the editor bar stays on one line: it sheds words as the editor gets narrower ---------- */
+.pane-ed { container: editor / inline-size; }
+.ed-bar { min-width: 0; overflow: hidden; }
+.ed-bar > * { flex: 0 0 auto; }
+.ed-bar .file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; }
+.ed-bar .lbl-short { display: none; }
+@container editor (max-width: 820px) { .ed-bar kbd { display: none; } }
+@container editor (max-width: 700px) { .ed-bar .ed-lang { display: none; } }
+@container editor (max-width: 600px) { .ed-bar .label-long { display: none; } }
+@container editor (max-width: 520px) { .ed-bar .lbl-full { display: none; } .ed-bar .lbl-short { display: inline; } }
+
+/* the full-screen gate hides the exam behind it: nothing can be read or used outside full screen */
+.fs-gate .ws-modal-backdrop { background: var(--ink); }
+
+/* the "Session resumed" notice fades out after a few seconds (exam_workspace.js) */
+#resumeNotice { transition: opacity 400ms var(--ease-out); }
+#resumeNotice.is-leaving { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #resumeNotice { transition: none; } }

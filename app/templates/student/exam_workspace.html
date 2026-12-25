@@ -138,7 +138,7 @@
           </details>
 
           {% if is_exam %}
-          <p class="muted small">Only the last answer you submit before the deadline is graded.</p>
+          <p class="muted small">Your answers save as you type. Submit exam sends them all at once; at the deadline your saved answers are submitted for you.</p>
           {% elif is_homework %}
           <p class="muted small" id="homeworkNoTimer">No timer and no exam rules. Your saved work restores when you return to this homework.</p>
           {% else %}
@@ -150,7 +150,7 @@
 
     <section class="ws-pane pane-ed" aria-label="Code editor">
       <div class="ed-bar">
-        <span class="file">solution.py</span><span>Python 3</span>
+        <span class="file">solution.py</span><span class="ed-lang">Python 3</span>
         {% if has_many %}
         <span class="ed-nav">
           <button type="button" class="btn btn-sm btn-ghost btn-icon" data-question-nav="prev" aria-label="Previous question">{{ icon("chev-l") }}</button>
@@ -162,11 +162,10 @@
         <span class="spacer"></span>
         <button type="button" class="btn btn-sm btn-ghost" id="resetCode" title="Reset to the starter code">{{ icon("reset") }}<span class="label-long">Reset</span></button>
         <button type="button" class="btn btn-sm" id="runCode">{{ icon("play") }}Run</button>
-        <button type="button" class="btn btn-sm" id="runTests">Run sample tests <kbd>Ctrl+Enter</kbd></button>
+        <button type="button" class="btn btn-sm" id="runTests" title="Run sample tests (Ctrl+Enter)"><span class="lbl-full">Run sample tests</span><span class="lbl-short" aria-hidden="true">Tests</span> <kbd>Ctrl+Enter</kbd></button>
+        {# An exam has no per-question submit: Submit exam in the header sends every answer (US-18) #}
         {% if is_untimed %}
         <button type="button" class="btn btn-sm btn-primary" id="submitAttempt"><span id="submitAttemptLabel">Submit answer</span></button>
-        {% else %}
-        <button type="button" class="btn btn-sm btn-primary" id="submitSolution"><span id="submitSolutionLabel">Submit answer</span></button>
         {% endif %}
         <button type="button" class="btn btn-sm btn-ghost btn-icon" id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
       </div>
@@ -194,7 +193,7 @@
       </div>
       <div class="res-scroll" id="consoleBody">
         <div class="res-body" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab" aria-live="polite">
-          <div class="res-summary"><span class="strip lg" role="img" aria-label="Sample tests not run yet"><i class="h"></i><i class="h"></i></span><span class="muted">Run the sample tests to see results here. Hidden tests run only when you submit an answer.</span></div>
+          <div class="res-summary"><span class="strip lg" role="img" aria-label="Sample tests not run yet"><i class="h"></i><i class="h"></i></span><span class="muted">Run the sample tests to see results here. {{ 'Submitting an answer runs every test.' if is_untimed else 'Hidden tests run after you submit the exam.' }}</span></div>
         </div>
         <div class="res-body" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
           <pre class="console" id="consoleOutput" aria-live="polite">Console is empty. Press Run to run your code, or Run sample tests.</pre>
@@ -213,8 +212,8 @@
     <aside class="ws-pane pane-s" aria-label="Exam progress">
       <section class="rail-sec" aria-labelledby="railProgress">
         <h2 class="rail-h" id="railProgress">Progress</h2>
-        <p class="rail-count"><strong id="questionProgressText">0 of 0</strong> submitted</p>
-        <span class="meter ok" id="questionMeter" role="img" aria-label="Questions submitted"><span id="questionProgressBar" style="--v:0%"></span></span>
+        <p class="rail-count"><strong id="questionProgressText">0 of 0</strong> answered</p>
+        <span class="meter ok" id="questionMeter" role="img" aria-label="Questions answered"><span id="questionProgressBar" style="--v:0%"></span></span>
       </section>
       <section class="rail-sec" aria-labelledby="railQuestions">
         <h2 class="rail-h" id="railQuestions">Questions</h2>
@@ -225,8 +224,6 @@
             <input type="search" id="questionFilter" placeholder="Number or title" autocomplete="off" aria-label="Filter questions">
             <div class="question-filter-status row" role="group" aria-label="Filter questions by status">
               <button type="button" class="btn btn-sm qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
-              <button type="button" class="btn btn-sm qfilter" data-status-filter="open" aria-pressed="false">Not submitted</button>
-              <button type="button" class="btn btn-sm qfilter" data-status-filter="done" aria-pressed="false">Submitted</button>
               <button type="button" class="btn btn-sm qfilter" data-gui-filter="marked" aria-pressed="false">Marked</button>
             </div>
           </div>
@@ -239,9 +236,7 @@
         <dl class="rail-facts" aria-label="Your answer to this question">
           <div><dt>Points</dt><dd id="currentQuestionPoints">–</dd></div>
           <div><dt>Tests</dt><dd id="hiddenTestsNote">–</dd></div>
-          <div><dt>Attempts</dt><dd id="attemptCount">0</dd></div>
-          <div><dt>Status</dt><dd id="lastStatus">–</dd></div>
-          <div><dt>Score</dt><dd id="lastScore">–</dd></div>
+          <div><dt>Your answer</dt><dd id="lastStatus">–</dd></div>
         </dl>
         <button type="button" class="btn btn-sm btn-block" id="topFlag" aria-pressed="false">{{ icon("flag") }}<span>Mark for review</span></button>
       </section>
@@ -250,6 +245,13 @@
 
     {# US-35: hints only in practice and homework, never in an exam. #}
     {% if is_untimed %}{% include "student/_ai_hint_panel.html" %}{% endif %}
+
+    {# Drag handles for the side panes; the script places each on its pane's edge and hides it
+       when that pane is not beside the editor (narrow windows, phones) #}
+    <div class="pane-resizer" data-pane-resize="q" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-label="Resize the question pane (drag, or use the arrow keys)" title="Drag to resize. Double-click to reset." hidden></div>
+    <div class="pane-resizer" data-pane-resize="side" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-label="Resize the {{ 'exam progress' if is_exam else 'hint' }} pane (drag, or use the arrow keys)" title="Drag to resize. Double-click to reset." hidden></div>
   </div>
 </div>
 
@@ -284,6 +286,24 @@
     <div class="dlg-actions">
       <button type="button" class="btn" id="examDialogCancel"></button>
       <button type="button" class="btn btn-primary" id="examDialogConfirm"></button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if is_exam %}
+{# US-25: the exam is taken in full screen. Until the student is in full screen this covers the
+   page and the exam behind it cannot be used. The timer keeps running on the server. #}
+<div class="ws-modal fs-gate" id="fsGate" hidden>
+  <div class="ws-modal-backdrop"></div>
+  <div class="ws-modal-card" role="alertdialog" aria-modal="true"
+       aria-labelledby="fsGateTitle" aria-describedby="fsGateText">
+    <div class="dlg-body">
+      <h2 id="fsGateTitle">Full screen is required</h2>
+      <p id="fsGateText">You need to be in full screen to take this exam.</p>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-primary" id="fsGateEnter">Enter full screen</button>
     </div>
   </div>
 </div>
