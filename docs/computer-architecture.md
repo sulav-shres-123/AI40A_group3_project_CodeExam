@@ -152,19 +152,19 @@ opposite case: a small change in the right place made one query about 160 times 
 
 ## 7. Threats and defences
 
-| Threat | Defence |
-|---|---|
-| Student code attacks the server | Judge0 in a virtual machine: no network, limits on CPU, memory, processes and files |
-| Student code runs for ever, or starts endless processes | 2 s of CPU, 5 s in total, 30 processes |
-| A student asks the API for hidden tests | The server never puts them in a student's reply, only how many there are |
-| A student changes the clock or calls the API directly | The deadline is in the database and every call is checked against the server's clock |
-| Someone on the Wi-Fi reads the traffic | HTTPS with TLS 1.3, and the cookie is sent only over HTTPS |
-| Password guessing | 5 failures per account and address, and 50 per address, in 5 minutes |
-| Stolen database | Passwords are stored as salted hashes |
-| A script hidden in a question or answer | Jinja escapes it, and the Content-Security-Policy blocks scripts that aren't ours |
-| Another site submits a form as the user | CSRF token, and a `SameSite=Lax` cookie |
-| A name like `=HYPERLINK(...)` in an exported CSV | Cells that look like formulas are saved as text |
-| Someone connects straight to MySQL or Judge0 | Both listen on `127.0.0.1` only |
+| Threat | Defence | Where | Proved by |
+|---|---|---|---|
+| Student code attacks the server | Judge0 in a virtual machine: no network, limits on CPU, memory, processes and files | `services/sandbox.py`, `judge0/` | [test_sandbox_judge0.py](../tests/test_sandbox_judge0.py) |
+| Student code runs for ever, or starts endless processes | 2 s of CPU, 5 s in total, 30 processes | `config.py` | [test_sandbox_judge0.py](../tests/test_sandbox_judge0.py) |
+| A student asks the API for hidden tests | The server never puts them in a student's reply, only how many there are | `models/test_case.py` | [test_hidden_tests.py](../tests/test_hidden_tests.py) |
+| A student changes the clock or calls the API directly | The deadline is in the database and every call is checked against the server's clock | `services/sessions.py` | [test_session_questions.py](../tests/test_session_questions.py) |
+| Someone on the Wi-Fi reads the traffic | HTTPS with TLS 1.3, and the cookie is sent only over HTTPS | `deploy/Caddyfile`, `config.py` | Checked by hand |
+| Password guessing | 5 failures per account and address, and 50 per address, in 5 minutes | `services/rate_limit.py` | [test_security.py](../tests/test_security.py) |
+| Stolen database | Passwords are stored as salted hashes | `models/user.py` | [test_auth.py](../tests/test_auth.py) |
+| A script hidden in a question or answer | Jinja escapes it, and the Content-Security-Policy blocks scripts that aren't ours | `services/security_headers.py` | [test_security.py](../tests/test_security.py) |
+| Another site submits a form as the user | CSRF token, and a `SameSite=Lax` cookie | `app/__init__.py` | [test_long_exam_session.py](../tests/test_long_exam_session.py) |
+| A name like `=HYPERLINK(...)` in an exported CSV | Cells that look like formulas are saved as text | `teacher_controller.py` | [test_security.py](../tests/test_security.py) |
+| Someone connects straight to MySQL or Judge0 | Both listen on `127.0.0.1` only | `my.ini`, `judge0/docker-compose.yml` | Checked by hand |
 
 **An example of that last row.** While preparing the deployment we found that MySQL was listening on every
 network address and an old firewall rule allowed anyone to connect. Only the password protected it. We set

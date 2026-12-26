@@ -43,7 +43,7 @@ We followed the module's MVC structure and added `services/` for rules that more
 flowchart TD
     R["routes/<br/>which URL, which roles"] --> C["controllers/<br/>read the request, choose the reply"]
     C --> S["services/<br/>exam rules: deadlines, scoring, similarity"]
-    C --> M["models/<br/>one class per table, all the SQL"]
+    C --> M["models/<br/>one class per table, its SQL"]
     S --> M
     M --> D["database.py<br/>connection and transactions"]
     C --> T["templates/<br/>HTML for pages"]
@@ -293,6 +293,12 @@ page. The threats we considered are in
 
 ## 9. Known limits
 
+- **The layers aren't perfectly separate.** Most SQL is in `models/`, and services hold the queries that
+  join several tables, but 7 report queries are still in controllers (5 of them in
+  `teacher_controller.py`). The next refactor would move them into services.
+- **Two files are too large:** `exam_workspace.js` (about 3,000 lines) and `teacher_controller.py` (about
+  970). Each grew one story at a time. We chose not to split them just before the deadline, because
+  the exam screen is the riskiest part to break.
 - **Python is the only language switched on**, as our proposal set for the first version. Judge0 already has
   others installed and each exam stores its language, but the worker always sends Python. Adding one
   needs a language choice for teachers, the matching Judge0 id in the worker, editor support, and Run
