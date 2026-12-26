@@ -5,24 +5,25 @@
 {% endblock %}
 
 {% block teacher_content %}
-<section class="homework-page">
-  <header class="homework-head">
+<div class="homework-page">
+  <a class="crumb" href="{{ url_for('teacher.homework_list') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Homework</a>
+  <div class="page-head">
     <div>
-      <p class="homework-kicker">Teacher homework</p>
       <h1>{{ homework.title }}</h1>
-      <p class="muted">
+      <p class="lede">
         {{ school_class.name if school_class else "Unknown class" }}{% if school_class and school_class.section %} · Section {{ school_class.section }}{% endif %}
       </p>
     </div>
-    <a class="btn" id="backToHomework" href="{{ url_for('teacher.homework_list') }}">Back to homework</a>
-  </header>
+    <div class="actions">
+      <a class="btn" id="backToHomework" href="{{ url_for('teacher.homework_list') }}">Back to homework</a>
+    </div>
+  </div>
 
-  <section class="homework-detail-card">
-    <div class="homework-detail-top">
+  <section class="panel homework-detail-card">
+    <div class="panel-head">
       <div>
-        <p class="homework-kicker">Attempt overview</p>
         <h2>Student attempts</h2>
-        <p class="muted">Each cell shows whether the student has attempted that question for this homework.</p>
+        <p>Each cell shows whether the student has attempted that question for this homework.</p>
       </div>
     </div>
 
@@ -31,7 +32,7 @@
         <dt>Due</dt>
         <dd>
           {% if homework.due_at %}
-            <time datetime="{{ homework.due_at.isoformat() }}Z">{{ homework.due_at.strftime('%d %b %Y, %H:%M') }} UTC</time>
+            {{ homework.due_at|local_time }}
           {% else %}
             No due date
           {% endif %}
@@ -48,7 +49,7 @@
     </dl>
 
     {% if matrix.students and matrix.questions %}
-      <div class="homework-table-wrap">
+      <div class="table-wrap">
         <table class="homework-table" id="homeworkAttemptMatrix" aria-label="Attempts by student and question">
           <thead>
             <tr>
@@ -94,5 +95,5 @@
   </section>
 
   <a class="back homework-back-link" href="{{ url_for('teacher.homework_list') }}">← All homework</a>
-</section>
+</div>
 {% endblock %}
