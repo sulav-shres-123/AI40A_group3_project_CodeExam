@@ -20,6 +20,14 @@ def test_landing_page_links_to_privacy_notice(client):
     assert b'href="/privacy"' in page.data
 
 
+@pytest.mark.parametrize("role", (STUDENT, TEACHER, ADMIN))
+def test_signed_in_roles_can_read_privacy_notice(client, login, role):
+    login(role)
+    page = client.get("/privacy")
+    assert page.status_code == 200
+    assert b'href="/privacy"' in page.data
+
+
 def test_login_form_posts_real_fields(client):
     page = client.get("/login").data
     assert b'method="post"' in page
