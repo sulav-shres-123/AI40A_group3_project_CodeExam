@@ -26,7 +26,7 @@ def test_teacher_dashboard_sidebar_lists_teacher_sections(client, login):
     login(TEACHER)
     page = client.get("/teacher/dashboard").data
     for label in (b"Dashboard", b"Question Bank", b"Live Monitor",
-                  b"Grading &amp; Overrides", b"Classes &amp; Roster"):
+                  b"Grading &amp; Overrides", b"Classes &amp; Roster", b"Homework"):
         assert label in page
     assert b"My Exams" not in page
     assert b'id="navExams"' not in page
@@ -56,7 +56,7 @@ def test_teacher_sidebar_links_to_the_teacher_pages(client, login):
     page = client.get("/teacher/dashboard").data
     for href in (b'href="/teacher/dashboard"',
                  b'href="/teacher/question-bank"', b'href="/teacher/grading"',
-                 b'href="/teacher/classes"'):
+                 b'href="/teacher/classes"', b'href="/teacher/homework"'):
         assert href in page
     assert b'href="/teacher/dashboard#exams"' not in page
     assert b'href="#"' not in page
@@ -318,6 +318,7 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/css/practice_bank.css",
     "/static/css/practice_history.css",
     "/static/css/teacher_practice.css",
+    "/static/css/homework.css",
     "/static/css/exam_instructions.css",
     "/static/css/discussion.css",
     "/static/css/roster.css",
@@ -336,6 +337,7 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/js/practice_bank.js",
     "/static/js/practice_history.js",
     "/static/js/teacher_practice.js",
+    "/static/js/homework_form.js",
     "/static/js/exam_instructions.js",
     "/static/js/discussion.js",
     "/static/js/admin_roster.js",

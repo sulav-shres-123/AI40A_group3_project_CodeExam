@@ -154,3 +154,16 @@ def test_teacher_edits_own_homework_and_other_teachers_cannot(
 def test_students_cannot_open_the_teacher_homework_page(client, login):
     login(STUDENT)
     assert client.get("/homework/new").status_code == 403
+
+
+def test_homework_form_links_to_list_and_attempts(app, client, login, user_id):
+    class_id, question_id = _class_and_question(app, user_id)
+    login(TEACHER)
+    assert client.post("/homework/new", data=_form(class_id, [question_id])).status_code == 302
+    with app.app_context():
+        homework_id = HomeworkAssignment.list_for_teacher(user_id(TEACHER))[0].id
+
+    page = client.get("/homework/new").get_data(as_text=True)
+    assert 'href="/teacher/homework"' in page
+    assert f'href="/teacher/homework/{homework_id}"' in page
+    assert "Attempts" in page

@@ -1,0 +1,60 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Homework · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/homework.css') }}">
+{% endblock %}
+
+{% block teacher_content %}
+<div class="homework-page">
+  <div class="page-head">
+    <div>
+      <h1>Homework</h1>
+      <p class="lede">Assign practice questions to a class and see who has attempted them.</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary" id="assignHomeworkLink" href="{{ url_for('teacher.assign_homework') }}">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Assign homework
+      </a>
+    </div>
+  </div>
+
+  {% if homeworks %}
+    <div class="homework-list" id="homeworkList">
+      {% for item in homeworks %}
+        <article class="homework-card" data-homework-id="{{ item.id }}">
+          <div class="homework-card-main">
+            <div class="homework-card-top">
+              <span class="homework-class">{{ item.class_name }}{% if item.class_section %} · Section {{ item.class_section }}{% endif %}</span>
+              <h2>{{ item.title }}</h2>
+            </div>
+            <dl class="homework-meta">
+              <div>
+                <dt>Due</dt>
+                <dd>
+                  {% if item.due_at %}
+                    {{ item.due_at|local_time }}
+                  {% else %}
+                    No due date
+                  {% endif %}
+                </dd>
+              </div>
+              <div>
+                <dt>Questions</dt>
+                <dd>{{ item.question_count }} question{% if item.question_count != 1 %}s{% endif %}</dd>
+              </div>
+            </dl>
+          </div>
+          <a class="btn homework-view-link" href="{{ url_for('teacher.homework_detail', homework_id=item.id) }}">View attempts</a>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="panel empty" id="homeworkEmpty">
+      <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-cal"/></svg></span>
+      <p class="empty-title">No homework assigned yet</p>
+      <p>Create a homework assignment for one of your classes. Students will see it on their dashboard until the due date.</p>
+      <a class="btn btn-primary" href="{{ url_for('teacher.assign_homework') }}">Assign your first homework</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
