@@ -14,14 +14,16 @@ STATUSES = ("draft", "published", "closed", "archived")
 class Exam(BaseModel):
     TABLE = "exams"
     COLUMNS = ("id", "title", "teacher_id", "duration_minutes", "opens_at", "closes_at",
-               "language", "status", "instructions", "tab_warning_after")
+               "language", "status", "instructions", "tab_warning_after",
+               "similarity_enabled")
     EDITABLE = ("title", "duration_minutes", "opens_at", "closes_at", "instructions",
                 "tab_warning_after")
     OWNER_COLUMN = "teacher_id"               # is_owned_by(): the teacher, or any admin
     STATUSES = STATUSES
 
     def __init__(self, id, title, teacher_id, duration_minutes, opens_at, closes_at,
-                 language, status, instructions=None, tab_warning_after=3):
+                 language, status, instructions=None, tab_warning_after=3,
+                 similarity_enabled=0):
         self.id = id
         self.title = title
         self.teacher_id = teacher_id
@@ -32,6 +34,7 @@ class Exam(BaseModel):
         self.status = status
         self.instructions = instructions
         self.tab_warning_after = 3 if tab_warning_after is None else tab_warning_after
+        self.similarity_enabled = bool(similarity_enabled)
 
     # from_row, find_by_id, delete (questions and tests go too, ON DELETE CASCADE),
     # is_owned_by: inherited from BaseModel
@@ -176,6 +179,10 @@ class Exam(BaseModel):
             raise ValueError(f"Unknown exam status: {status}")
         return self.save(status=status)
 
+    def set_similarity_enabled(self, enabled):
+        """Turn local token similarity on/off for this exam (master switch)."""
+        return self.save(similarity_enabled=int(bool(enabled)))
+
     def has_started(self):
         """True once any student has started this exam. After that, only archiving is allowed."""
         # US-18: also check submissions
@@ -225,6 +232,7 @@ class Exam(BaseModel):
             "status": self.status,
             "instructions": self.instructions or "",
             "tab_warning_after": self.tab_warning_after,
+            "similarity_enabled": bool(self.similarity_enabled),
         }
 
     def publish_problems(self):

@@ -36,6 +36,7 @@ from app.models.grade_override import GradeOverride
 from app.models.homework_assignment import HomeworkAssignment
 from app.models.question import Question
 from app.models.school_class import SchoolClass
+from app.models.similarity_pair import SimilarityPair
 from app.models.user import User
 from app.routes.admin_routes import AdminRoutes
 from app.routes.api.admin_api_routes import AdminApiRoutes
@@ -60,7 +61,7 @@ CaseModel = test_case_model.TestCase      # names not starting with "Test", so p
 CaseApiController = test_case_api_module.TestCaseApiController
 CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
 ALL_MODELS = [AuditLog, DiscussionPost, Exam, ExamSession, GradeOverride, Question,
-              SchoolClass, CaseModel, User]
+              SchoolClass, SimilarityPair, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -401,6 +402,16 @@ EXPECTED_URLS = {
     "teacher.submission_review": ("/teacher/submissions/<int:submission_id>", {"GET"}),
     "teacher.override_submission_score": (
         "/teacher/submissions/<int:submission_id>/override", {"POST"}),
+    "teacher.exam_similarity": ("/teacher/exams/<int:exam_id>/similarity", {"GET"}),
+    "teacher.toggle_exam_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/toggle", {"POST"}),
+    "teacher.refresh_exam_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/refresh", {"POST"}),
+    "teacher.toggle_question_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/questions/<int:question_id>", {"POST"}),
+    "teacher.similarity_pair": ("/teacher/similarity-pairs/<int:pair_id>", {"GET"}),
+    "teacher.review_similarity_pair": (
+        "/teacher/similarity-pairs/<int:pair_id>/review", {"POST"}),
     "student.dashboard": ("/student/dashboard", {"GET"}),
     "student.exams": ("/student/exams", {"GET"}),
     "student.practice_bank": ("/practice", {"GET"}),

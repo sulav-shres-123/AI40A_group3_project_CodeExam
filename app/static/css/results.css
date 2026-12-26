@@ -132,3 +132,15 @@
   .student-tests .test-item summary, .student-tests .test-row { grid-template-columns: minmax(0, 1fr) auto 16px; }
   .student-tests .test-row .test-kind { display: none; }
 }
+
+/* ---------- token similarity (US-26) ---------- */
+.similarity-page > .panel, .similarity-page > .alert, .similarity-code { margin-bottom: var(--s6); }
+.similarity-head { align-items: center; padding-bottom: var(--s4); margin-bottom: 0; }
+.similarity-note { padding: 0 var(--s6) var(--s6); }
+.similarity-code { align-items: start; }
+.similarity-code .code-lines { max-height: 60vh; overflow: auto; }
+.similarity-features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.similarity-features code { display: block; padding: var(--s2) var(--s3); background: var(--surface-2); border-radius: var(--r-control); font-size: var(--fs-12); white-space: pre-wrap; overflow-wrap: anywhere; }
+.similarity-decision { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin: 0; padding: 0; border: 0; }
+.similarity-decision legend { margin-bottom: var(--s2); padding: 0; }
+.similarity-decision label { display: inline-flex; align-items: center; gap: var(--s2); }

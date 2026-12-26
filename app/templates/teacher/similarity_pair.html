@@ -1,0 +1,72 @@
+{% extends "admin/_layout.html" if current_user.role == "admin" else "teacher/_layout.html" %}
+{% block title %}Similarity pair · {{ exam.title }} · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">
+{% endblock %}
+{% from "teacher/_review_parts.html" import code_lines %}
+{% block content %}
+<div class="similarity-page">
+  <a class="crumb" href="{{ url_for('teacher.exam_similarity', exam_id=exam.id) }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Token similarity detection</a>
+  <div class="page-head">
+    <div>
+      <h1>Potential similarity pair</h1>
+      <p class="lede">{{ student_a }} and {{ student_b }}, Q{{ question.position if question else "?" }} {{ question.title if question else "Question" }}, {{ exam.title }}</p>
+    </div>
+  </div>
+
+  <div class="alert alert-info" id="similarityDisclaimer"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div><strong>Potential similarity only, not proof of misconduct.</strong> Read the code and the shared parts yourself. This analysis never changes grades or student access.</div></div>
+
+  <div class="grid-2 similarity-code" id="similarityCode">
+    <section class="panel stack-s" aria-labelledby="codeAH">
+      <h2 id="codeAH">{{ student_a }}</h2>
+      {% if submission_a %}{{ code_lines(submission_a.code) }}{% else %}<p class="muted">Code unavailable</p>{% endif %}
+    </section>
+    <section class="panel stack-s" aria-labelledby="codeBH">
+      <h2 id="codeBH">{{ student_b }}</h2>
+      {% if submission_b %}{{ code_lines(submission_b.code) }}{% else %}<p class="muted">Code unavailable</p>{% endif %}
+    </section>
+  </div>
+
+  <div class="grid-2 review-grid">
+    <section class="panel stack" id="similarityScores" aria-labelledby="scoreH">
+      <h2 id="scoreH">Score and shared parts</h2>
+      <dl class="facts big">
+        <div><dt>Similarity score</dt><dd>{{ '%.4f'|format(pair.local_score|float) }}<small>of 1</small></dd></div>
+      </dl>
+      <p class="muted small">Analysed {{ pair.created_at|local_time }}</p>
+      {% if shared_features %}
+      <ul class="similarity-features">
+        {% for feature in shared_features %}
+        <li><code>{{ feature }}</code></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No shared parts were recorded for this pair.</p>
+      {% endif %}
+    </section>
+
+    <form class="panel stack" id="similarityReview" method="post" aria-labelledby="simRevH"
+          action="{{ url_for('teacher.review_similarity_pair', pair_id=pair.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="simRevH">Your review</h2>
+      {% if pair.review_decision %}
+      <p class="small">Saved decision: <strong>{{ "Dismissed" if pair.review_decision == "dismissed" else "Follow up" }}</strong>{% if pair.reviewed_at %}, {{ pair.reviewed_at|local_time }}{% endif %}</p>
+      {% if pair.review_note %}<p class="small">Note: {{ pair.review_note }}</p>{% endif %}
+      {% endif %}
+      {% if error %}
+      <div class="alert alert-err" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ error }}</div></div>
+      {% endif %}
+      <fieldset class="similarity-decision">
+        <legend class="label">Decision</legend>
+        <label><input type="radio" name="decision" value="dismissed" {% if pair.review_decision == "dismissed" %}checked{% endif %}> Dismiss</label>
+        <label><input type="radio" name="decision" value="follow_up" {% if pair.review_decision == "follow_up" %}checked{% endif %}> Follow up</label>
+      </fieldset>
+      <div class="field">
+        <label for="reviewNote">Note (optional)</label>
+        <textarea id="reviewNote" name="note" rows="4" maxlength="{{ max_comment }}">{{ note_value }}</textarea>
+      </div>
+      <button class="btn btn-primary" type="submit">Save review</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
