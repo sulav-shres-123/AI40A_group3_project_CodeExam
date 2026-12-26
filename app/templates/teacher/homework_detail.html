@@ -15,6 +15,7 @@
       </p>
     </div>
     <div class="actions">
+      <a class="btn" href="{{ url_for('teacher.homework_edit', homework_id=homework.id) }}">Edit homework</a>
       <a class="btn" id="backToHomework" href="{{ url_for('teacher.homework_list') }}">Back to homework</a>
     </div>
   </div>
