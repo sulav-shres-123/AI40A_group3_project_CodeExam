@@ -60,6 +60,44 @@
 .results-export:hover,
 .override-save:hover { background: #164a96; }
 
+/* US-26: token similarity entry point on the results page */
+.results-similarity-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.results-similarity-link:hover { background: var(--color-bg); }
+
+.results-similarity-link .similarity-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: var(--color-muted);
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.results-similarity-link .similarity-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.results-similarity-link .similarity-state.is-on {
+  background: #e3f6ea;
+  color: #15803d;
+}
+
 .results-note {
   margin: 0;
   padding: 10px 14px;
