@@ -4,6 +4,7 @@ The monitor lists every assigned student (including not started), polls every fe
 breaks flags down by event type, sorts by flag count, and is limited to the exam's teacher
 and admins. Integrity events are posted by students on their own active session.
 """
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -377,6 +378,41 @@ def test_teacher_dashboard_links_to_the_live_monitor(client, login):
     js = client.get("/static/js/teacher_dashboard.js").get_data(as_text=True)
     assert "/teacher/exams/" in js
     assert "/monitor" in js
+
+
+def monitor_link(client):
+    """Where the sidebar's Live Monitor link goes, as the teacher sees it on the dashboard."""
+    page = client.get("/teacher/dashboard").get_data(as_text=True)
+    return re.search(r'id="navMonitor" href="([^"]*)"', page).group(1)
+
+
+def test_sidebar_opens_the_live_exam(client, login, world):
+    login(TEACHER)
+    assert monitor_link(client) == monitor_page_url(world)
+
+
+def test_sidebar_opens_the_latest_exam_when_none_is_live(client, login, world, monkeypatch):
+    # The link used to go back to the dashboard here, so clicking it did nothing.
+    set_now(monkeypatch, CLOSES + timedelta(days=1))
+    login(TEACHER)
+    assert monitor_link(client) == monitor_page_url(world)
+    assert client.get(monitor_link(client)).status_code == 200
+
+
+def test_sidebar_prefers_the_exam_that_ran_over_one_not_open_yet(
+        app, client, login, world, user_id, monkeypatch):
+    with app.app_context():
+        Exam.create(user_id(TEACHER), "Next week", 60, opens_at=CLOSES + timedelta(days=7),
+                    closes_at=CLOSES + timedelta(days=8), status="published")
+    set_now(monkeypatch, CLOSES + timedelta(days=1))
+    login(TEACHER)
+    assert monitor_link(client) == monitor_page_url(world)
+
+
+def test_sidebar_never_opens_another_teachers_exam(app, client, world, monkeypatch):
+    set_now(monkeypatch, CLOSES + timedelta(days=1))
+    login_other_teacher(client, app, world)
+    assert monitor_link(client) == "/teacher/dashboard"
 
 
 def test_student_workspace_reports_monitored_integrity_events(client):

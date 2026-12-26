@@ -3,7 +3,7 @@
 {% set n = nav_counts() %}
 {% set on_discussion = school_class is defined and school_class %}
 {% if active_page == 'monitor' and exam %}{% set monitor_url = url_for('teacher.exam_monitor', exam_id=exam.id) %}
-{% elif n.live_exam_id %}{% set monitor_url = url_for('teacher.exam_monitor', exam_id=n.live_exam_id) %}
+{% elif n.monitor_exam_id %}{% set monitor_url = url_for('teacher.exam_monitor', exam_id=n.monitor_exam_id) %}
 {% else %}{% set monitor_url = url_for('teacher.dashboard') %}{% endif %}
 <ul>
   <li><a class="nav-link" id="navDashboard" href="{{ url_for('teacher.dashboard') if extension_page or active_page != 'dashboard' else '#dashboard' }}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg><span class="nav-label">Dashboard</span></a></li>
