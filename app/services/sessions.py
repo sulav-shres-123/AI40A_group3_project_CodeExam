@@ -140,6 +140,18 @@ def require_active_session(session_id, student_id):
     return session
 
 
+def lock_active_session(db, session_id):
+    """Inside a transaction, just before saving an answer: hold the session row, and refuse if
+    it has ended since require_active_session() looked (SessionRefused, 409).
+
+    Two requests, or a request and the deadline sweep, may reach this point together. The row
+    lock lets one through at a time, so the second sees that the session is already closed.
+    """
+    row = db.fetch_one("SELECT status FROM exam_sessions WHERE id = %s FOR UPDATE", (session_id,))
+    if row is None or row["status"] != "active":
+        raise SessionRefused(SESSION_ENDED)
+
+
 def question_status(session, question):
     """Where the student is with this question, for the exam sidebar (US-13).
 

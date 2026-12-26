@@ -388,6 +388,8 @@ EXPECTED_URLS = {
     "auth.change_password": ("/account/password", {"GET", "POST"}),
     "auth.profile_photo": ("/account/photo", {"GET", "POST"}),
     "main.home": ("/", {"GET"}),
+    "main.privacy": ("/privacy", {"GET"}),
+    "main.accessibility": ("/accessibility", {"GET"}),
     "main.avatar": ("/avatars/<int:user_id>.svg", {"GET"}),
     "teacher.dashboard": ("/teacher/dashboard", {"GET"}),
     "teacher.dashboard_extension": ("/teacher/dashboard/extension", {"GET"}),

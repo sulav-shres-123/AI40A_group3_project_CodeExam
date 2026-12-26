@@ -32,6 +32,12 @@ def claim_one(db=None):
         return row["id"]
 
 
+def has_work():
+    """True if anything is waiting. Reads only the queue index, never the submissions."""
+    return get_db().fetch_one(
+        "SELECT 1 AS found FROM submissions WHERE status = 'queued' LIMIT 1") is not None
+
+
 def requeue(submission_id):
     """Put a claimed row back in the queue after a retryable failure.
     attempts is kept, so a row that keeps failing still reaches the limit."""

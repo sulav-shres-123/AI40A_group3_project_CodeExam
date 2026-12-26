@@ -1,16 +1,19 @@
 {% extends "base.html" %}
-{% block title }}CodeExam – Privacy notice{% endblock %}
+{% block title %}CodeExam – Privacy notice{% endblock %}
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/privacy.css') }}">
 {% endblock %}
 {% block content %}
+{% include "partials/_legal_links.html" %}
 <article class="privacy">
   <header class="privacy-head">
     <h1>Privacy notice</h1>
-    <p class="muted">CodeExam is operated by Softwarica College of IT &amp; E-Commerce
-    ("the College", "we", "us"). This notice explains what personal data we collect when
-    you use CodeExam, why we collect it, how long we keep it, and your rights over it.</p>
+    <p class="muted">This notice explains what personal data CodeExam collects, why, who can
+    see it, how long it is kept, and your rights over it. "The College" and "we" mean
+    Softwarica College of IT &amp; E-Commerce.</p>
+    <p class="muted">CodeExam is a student project. The College must approve this notice before
+    the site is used with real student data.</p>
   </header>
 
   <section>
@@ -30,42 +33,47 @@
       </thead>
       <tbody>
         <tr>
-          <td scope="row">Account identity</td>
+          <th scope="row">Account identity</th>
           <td>Name, email address, role (student / teacher / administrator)</td>
           <td>To create and manage your account and control what you can see and do.</td>
         </tr>
         <tr>
-          <td scope="row">Authentication</td>
+          <th scope="row">Authentication</th>
           <td>Password hash (never the password itself)</td>
           <td>To verify your identity when you sign in.</td>
         </tr>
         <tr>
-          <td scope="row">Profile</td>
+          <th scope="row">Profile</th>
           <td>Optional profile photo</td>
-          <td>So teachers and classmates can recognise you in discussions and results.</td>
+          <td>To personalise your own account menu. Only you are shown it.</td>
         </tr>
         <tr>
-          <td scope="row">Course work</td>
-          <td>Code you write and submit, autosave snapshots, test results, scores, teacher overrides, feedback comments</td>
+          <th scope="row">Course work</th>
+          <td>Code you write and submit, autosave snapshots, test results, scores, extra time, teacher overrides, feedback comments</td>
           <td>To run, grade and record your exam, practice and homework submissions.</td>
         </tr>
         <tr>
-          <td scope="row">Integrity events</td>
+          <th scope="row">Integrity events</th>
           <td>Tab switches, leaving full screen, paste attempts, reconnects — each with the server's timestamp</td>
           <td>To help teachers judge whether an exam attempt was conducted under the stated conditions. No camera or microphone is ever used.</td>
         </tr>
         <tr>
-          <td scope="row">Similarity records</td>
+          <th scope="row">Similarity records</th>
           <td>Similarity scores between submissions, flagged pairs, teacher review decisions</td>
           <td>To surface possible copying for a teacher to review. Scores are advisory only; they never change a grade automatically.</td>
         </tr>
         <tr>
-          <td scope="row">Audit log</td>
-          <td>Administrator actions such as account creation, password resets, extra-time grants</td>
+          <th scope="row">AI hints</th>
+          <td>The hints you received and when. Your code isn't stored with them</td>
+          <td>To show your earlier hints and limit how many can be asked for.</td>
+        </tr>
+        <tr>
+          <th scope="row">Audit log</th>
+          <td>Changes made by staff, such as account creation, password resets, score overrides and extra time</td>
           <td>To keep a record of who changed what in the system.</td>
         </tr>
         <tr>
-          <td scope="row">Discussion posts</td>
+          <th scope="row">Discussion posts</th>
           <td>Messages you post to a class discussion, with your name and timestamp</td>
           <td>To let students and teachers ask questions and share tips for a class.</td>
         </tr>
@@ -77,13 +85,15 @@
     <h2>3. Lawful basis</h2>
     <p>The College processes your data to perform its educational contract with you and to
     meet its obligations as an education provider (article 6(1)(b) and (e) of the UK GDPR
-    / applicable data-protection law). Similarity flags and integrity events are processed
+    / applicable data-protection law, including Nepal's Individual Privacy Act 2075). Similarity flags and integrity events are processed
     on the basis of the College's legitimate interest in maintaining academic integrity,
     always with a human teacher making the final decision.</p>
   </section>
 
   <section>
     <h2>4. How long we keep your data</h2>
+    <p>These are the periods we propose. Deletion is done by an administrator; it isn't
+    automatic.</p>
     <ul>
       <li>Account and course-work records are kept for as long as your enrolment at the
         College requires them, and for the retention period the College sets for student
@@ -99,17 +109,20 @@
   <section>
     <h2>5. Who receives your data</h2>
     <ul>
-      <li>Your teachers and classmates see the course work, scores and discussion posts
-        you share within a class.</li>
-      <li>College administrators see accounts, classes and the audit log.</li>
-      <li>CodeExam sends temporary passwords and account email through the College's SMTP
-        mail provider. The mail provider only handles message delivery.</li>
-      <li>The landing page loads fonts from Google Fonts and the Monaco editor from the
-        jsDelivr content delivery network. Those third parties may see technical data such
-        as your IP address when those resources load; they do not receive your personal
-        data from CodeExam.</li>
-      <li>A hosted large-language-model provider may be used for optional practice hints
-        in future. No code or personal data is sent to any LLM provider today.</li>
+      <li>Your teachers see your exam code, results and integrity events, and which homework
+        questions you have tried. They can't open your practice or homework code. Your
+        classmates see only your discussion posts and your name on them.</li>
+      <li>College administrators see accounts, classes and the audit log, and can open exam
+        results and code.</li>
+      <li>If email is set up, your name, email address and temporary password are sent to you
+        through an email provider.</li>
+      <li>The code editor and the Python console load from jsDelivr, a content delivery
+        network. It can see technical data such as your IP address. CodeExam doesn't send it
+        your name, email or code.</li>
+      <li>When you press <strong>Get a hint</strong> in practice or homework, the question, your
+        code, its latest output and any message you type are sent to OpenRouter, an outside AI
+        service. Your name and email aren't sent. Hints are optional and are never available in
+        an exam.</li>
       <li>We do not sell your data, and we do not share it with advertisers.</li>
     </ul>
   </section>
@@ -120,8 +133,8 @@
       <li>A session cookie identifies you while you are signed in. It is
         <code>HttpOnly</code> (JavaScript cannot read it), <code>SameSite=Lax</code>, and
         <code>Secure</code> in production (HTTPS only).</li>
-      <li>Your draft code is saved to your browser's local storage so you do not lose it
-        if the page reloads. It never leaves your device unless you submit it.</li>
+      <li>Your browser's local storage keeps display choices, such as the width of a panel and
+        which questions you marked for review. Your code is saved on our server.</li>
       <li>We do not use analytics or advertising cookies.</li>
     </ul>
   </section>
@@ -156,8 +169,8 @@
   <section>
     <h2>9. Security</h2>
     <p>Passwords are hashed, the session cookie is protected, all database queries are
-    parameterised, and code is executed in a network-free sandbox. The full threat model
-    is summarised in the project documentation. No system is risk-free; if you believe
+    parameterised, and code is executed in a network-free sandbox. The threats we considered
+    are listed in the project documentation. No system is risk-free; if you believe
     your data has been compromised, contact the College's IT administrator immediately.</p>
   </section>
 
@@ -170,9 +183,8 @@
 
   <section>
     <h2>11. Project data inventory</h2>
-    <p>For administrators, the full data inventory is maintained in
-    <code>DATA_INVENTORY.md</code>. This notice is the user-facing summary; the inventory
-    adds implementation details such as third-party recipients and export/deletion process.</p>
+    <p>The full data inventory is in <code>docs/legal/data-inventory.md</code> in the project's
+    repository. It lists each type of data, where it is stored and who can see it.</p>
   </section>
 </article>
 {% endblock %}

@@ -129,6 +129,21 @@ class Exam(BaseModel):
         return overview
 
     @classmethod
+    def list_with_attempts(cls, teacher_id):
+        """Rows for the grading page: this teacher's exams that someone has started, with how
+        many started and finished. Exams with finished attempts come first."""
+        return cls.db().fetch_all(
+            """SELECT e.id, e.title, e.status, e.closes_at,
+                      COUNT(s.id) AS started,
+                      SUM(CASE WHEN s.status <> 'active' THEN 1 ELSE 0 END) AS finished
+               FROM exams e
+               JOIN exam_sessions s ON s.exam_id = e.id
+               WHERE e.teacher_id = %s
+               GROUP BY e.id, e.title, e.status, e.closes_at
+               ORDER BY finished > 0 DESC, e.closes_at DESC, e.id DESC""",
+            (teacher_id,))
+
+    @classmethod
     def list_published_for_student(cls, student_id):
         """Published exams assigned to any class the student is in (US-12), soonest first."""
         return cls.from_rows(cls.db().fetch_all(

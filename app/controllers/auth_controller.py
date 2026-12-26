@@ -7,16 +7,20 @@ import os
 import secrets
 
 from flask import current_app, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.controllers.base_controller import BaseController
 from app.models.school_class import SchoolClass
 from app.models.user import User
 from app.services.profile_photo import PhotoError, prepare_profile_photo
+from app.services.rate_limit import limiter_for
 
 GENERIC_LOGIN_ERROR = "Wrong email or password."
 DEACTIVATED_ERROR = ("This account has been deactivated. Ask your administrator if you"
                      " need it back.")
 MIN_PASSWORD_LENGTH = 8
+# Checked when the email is unknown, so that answer takes as long as a wrong password does.
+NOBODYS_HASH = generate_password_hash(secrets.token_urlsafe(16))
 
 
 def _photo_path(filename):
@@ -60,10 +64,21 @@ class AuthController(BaseController):
 
         email = self.form_value("email")
         password = self.form_value("password")
+        limits = self._login_limits(email)
+        wait = max(limiter.wait(key) for limiter, key in limits)
+        if wait:
+            return self._too_many_logins(email, wait)
+
         user = User.find_by_email(email) if email else None
+        if user is None:
+            check_password_hash(NOBODYS_HASH, password)
         if user is None or not user.check_password(password):
+            for limiter, key in limits:
+                limiter.hit(key)
             # Same message for every failure, so nobody can tell which emails exist (US-01)
             return self.render("auth/login.html", error=GENERIC_LOGIN_ERROR, email=email), 401
+        limiter, key = limits[0]
+        limiter.forget(key)
         if not user.active:
             # Only someone who knows the password learns the account is switched off.
             return self.render("auth/login.html", error=DEACTIVATED_ERROR, email=email), 403
@@ -75,6 +90,27 @@ class AuthController(BaseController):
         if not next_url.startswith("/") or next_url.startswith("//"):   # only our own pages
             return self.redirect_to("main.home")
         return redirect(next_url)
+
+    @staticmethod
+    def _login_limits(email):
+        """(limiter, key) pairs that count this visitor's failed logins."""
+        config = current_app.config
+        window = config["LOGIN_FAIL_WINDOW_SECONDS"]
+        address = request.remote_addr or ""
+        return [
+            (limiter_for(current_app, "login", config["LOGIN_FAIL_LIMIT"], window),
+             (address, email.strip().lower())),
+            (limiter_for(current_app, "login_address",
+                         config["LOGIN_FAIL_LIMIT_PER_ADDRESS"], window), address),
+        ]
+
+    def _too_many_logins(self, email, wait):
+        """429. It counts the typed email whether or not it exists, so it reveals nothing."""
+        minutes = max(1, -(-wait // 60))
+        message = (f"Too many failed attempts. Wait {minutes} "
+                   f"minute{'' if minutes == 1 else 's'} and try again.")
+        return self.render("auth/login.html", error=message, email=email), 429, {
+            "Retry-After": str(wait)}
 
     def logout(self):                         # POST only, so another site can't log people out
         session.clear()

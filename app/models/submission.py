@@ -125,6 +125,21 @@ class Submission(BaseModel):
             (session_id, question_id)))
 
     @classmethod
+    def student_names(cls, submission_ids):
+        """{submission id: the name of the student who sent it}"""
+        ids = sorted({int(item) for item in submission_ids if item is not None})
+        if not ids:
+            return {}
+        marks = ", ".join(["%s"] * len(ids))
+        rows = cls.db().fetch_all(
+            f"""SELECT s.id, u.name
+                FROM submissions s
+                JOIN exam_sessions es ON es.id = s.session_id
+                JOIN users u ON u.id = es.student_id
+                WHERE s.id IN ({marks})""", tuple(ids))
+        return {row["id"]: row["name"] for row in rows}
+
+    @classmethod
     def list_final_for_exam(cls, exam_id):
         """Every final submission for an exam, oldest id first (latest id wins)."""
         rows = cls.db().fetch_all(

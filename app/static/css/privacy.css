@@ -60,3 +60,16 @@
     margin-bottom: var(--s4);
   }
 }
+
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.legal-links [aria-current] {
+  font-weight: 600;
+  text-decoration: none;
+}

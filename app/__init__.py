@@ -38,6 +38,11 @@ def create_app(test_config=None):
     _register_routes(app)
     _register_error_pages(app)
 
+    # Flask runs after_request functions last-registered first, and the security headers look
+    # at the isolation header, so they are registered before it.
+    from app.services.security_headers import register_security_headers
+    register_security_headers(app)
+
     from app.services.isolation import register_isolation
     register_isolation(app)                 # US-15: headers for the live console worker
     return app

@@ -7,6 +7,7 @@ status or the submission time.
 from app.models.question import Question
 from app.models.submission import Submission
 from app.services import clock
+from app.services.sessions import SessionRefused, lock_active_session
 
 MAX_CODE_LENGTH = 200_000
 
@@ -42,13 +43,23 @@ def _parse_answers(answers, question_ids):
     return parsed
 
 
+def _lock(db, session):
+    try:
+        lock_active_session(db, session.id)
+    except SessionRefused as refused:
+        raise SubmissionError(refused.message, status=refused.status) from refused
+
+
 def submit_answers(session, answers):
     """Save the latest code for each question in this session. Returns the new rows."""
     question_ids = {question.id for question in Question.list_for_exam(session.exam_id)}
     parsed = _parse_answers(answers, question_ids)
     now = clock.now()
-    return [Submission.create(session.id, question_id, code, now)
-            for question_id, code in parsed.items()]
+    db = session.db()
+    with db.transaction():
+        _lock(db, session)
+        return [Submission.create(session.id, question_id, code, now)
+                for question_id, code in parsed.items()]
 
 
 def submit_exam(session, answers):
@@ -67,6 +78,7 @@ def submit_exam(session, answers):
     now = clock.now()
     db = session.db()
     with db.transaction():
+        _lock(db, session)
         saved = [Submission.create(session.id, question_id, code, now)
                  for question_id, code in parsed.items()]
         queue_latest_snapshots(db, session.id, session.exam_id, now)
