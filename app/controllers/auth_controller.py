@@ -14,6 +14,7 @@ from app.models.school_class import SchoolClass
 from app.models.user import User
 from app.services.profile_photo import PhotoError, prepare_profile_photo
 from app.services.rate_limit import limiter_for
+from app.auth import PRIVACY_NOTICE_VERSION
 
 GENERIC_LOGIN_ERROR = "Wrong email or password."
 DEACTIVATED_ERROR = ("This account has been deactivated. Ask your administrator if you"
@@ -145,6 +146,25 @@ class AuthController(BaseController):
             user.set_password(new)
             self.audit("user.password_changed", "user", user.id)
         self.flash_message("Your new password is saved.")
+        return self.redirect_to("main.home")
+
+    def privacy_acknowledgement(self):
+        """Require explicit acknowledgement of the current public privacy notice."""
+        user = self.current_user
+        if request.method == "GET":
+            return self.render("auth/privacy_acknowledgement.html",
+                               privacy_notice_version=PRIVACY_NOTICE_VERSION)
+
+        if self.form_value("acknowledge_privacy") != "yes":
+            return self.render("auth/privacy_acknowledgement.html",
+                               privacy_notice_version=PRIVACY_NOTICE_VERSION,
+                               error="Tick the acknowledgement to continue."), 400
+
+        with self.transaction():
+            user.acknowledge_privacy(PRIVACY_NOTICE_VERSION)
+            self.audit("user.privacy_acknowledged", "user", user.id,
+                       details={"privacy_notice_version": PRIVACY_NOTICE_VERSION})
+        self.flash_message("Privacy notice acknowledged.")
         return self.redirect_to("main.home")
 
     def profile_photo(self):

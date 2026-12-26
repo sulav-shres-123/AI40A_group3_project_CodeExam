@@ -13,6 +13,9 @@ CREATE TABLE users (
     must_change_password TINYINT(1) NOT NULL DEFAULT 0,
     -- Uploaded profile photo filename inside AVATAR_UPLOAD_DIR; NULL = generated initials avatar
     profile_photo VARCHAR(255) NULL,
+    -- Set when the account holder acknowledges the current privacy notice.
+    privacy_acknowledged_at DATETIME NULL,
+    privacy_notice_version VARCHAR(20) NULL,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -106,6 +106,8 @@ def _ensure_columns(db, changes):
         ("exams", "tab_warning_after", "INT NOT NULL DEFAULT 3 AFTER instructions"),
         ("users", "must_change_password", "TINYINT(1) NOT NULL DEFAULT 0 AFTER active"),
         ("users", "profile_photo", "VARCHAR(255) NULL AFTER must_change_password"),
+        ("users", "privacy_acknowledged_at", "DATETIME NULL AFTER profile_photo"),
+        ("users", "privacy_notice_version", "VARCHAR(20) NULL AFTER privacy_acknowledged_at"),
         ("exams", "similarity_enabled", "TINYINT(1) NOT NULL DEFAULT 0 AFTER status"),
         ("questions", "topic", "VARCHAR(120) NOT NULL DEFAULT 'General' AFTER title"),
         ("questions", "difficulty", "VARCHAR(10) NOT NULL DEFAULT 'Medium' AFTER topic"),

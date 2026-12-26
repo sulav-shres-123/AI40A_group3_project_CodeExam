@@ -22,7 +22,10 @@ def _wants_json():
 # What a user with a temporary password may still open (US-11): the page to set their own
 # password, logout, login (so someone else can sign in on this browser) and static files.
 PASSWORD_CHANGE_ALLOWED = {"auth.change_password", "auth.logout", "auth.login", "main.avatar",
+                           "main.privacy", "main.accessibility", "auth.privacy_acknowledgement",
                            "static"}
+
+PRIVACY_NOTICE_VERSION = "2026-12-26"
 
 
 def require_password_change():
@@ -40,6 +43,22 @@ def require_password_change():
         return jsonify(error="password_change_required",
                        message="Set your own password before continuing."), 403
     return redirect(url_for("auth.change_password"))
+
+
+def require_privacy_acknowledgement():
+    """Require signed-in users to acknowledge the current privacy notice once per version."""
+    user = g.get("user")
+    if user is None:
+        return None
+    if request.endpoint in {"auth.privacy_acknowledgement", "auth.logout", "auth.login",
+                            "main.privacy", "main.accessibility", "static"}:
+        return None
+    if user.privacy_notice_version == PRIVACY_NOTICE_VERSION:
+        return None
+    if _wants_json():
+        return jsonify(error="privacy_acknowledgement_required",
+                       message="Acknowledge the privacy notice before continuing."), 403
+    return redirect(url_for("auth.privacy_acknowledgement"))
 
 
 def login_required(view):
