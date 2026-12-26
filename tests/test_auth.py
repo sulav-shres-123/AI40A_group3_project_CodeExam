@@ -12,7 +12,7 @@ def test_login_page_loads(client):
 def test_home_shows_landing_page_to_visitors(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert b"Sandboxed Code" in response.data
+    assert b"Coding exams that grade fairly" in response.data
     assert b'href="/login"' in response.data
 
 
