@@ -327,7 +327,14 @@ def test_roster_page_needs_login(client):
     assert "/login" in response.headers["Location"]
 
 
-def test_avatar_route_returns_initials_svg(client, user_id):
+def test_avatar_needs_sign_in(client, user_id):
+    response = client.get(f"/avatars/{user_id(TEACHER)}.svg")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_avatar_route_returns_initials_svg(client, login, user_id):
+    login(STUDENT)
     response = client.get(f"/avatars/{user_id(TEACHER)}.svg")
     assert response.status_code == 200
     assert response.mimetype == "image/svg+xml"
@@ -335,7 +342,8 @@ def test_avatar_route_returns_initials_svg(client, user_id):
     assert b">TT</text>" in response.data
 
 
-def test_avatar_route_unknown_user_is_404(client):
+def test_avatar_route_unknown_user_is_404(client, login):
+    login(STUDENT)
     assert client.get("/avatars/999999.svg").status_code == 404
 
 
