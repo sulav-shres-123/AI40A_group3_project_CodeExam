@@ -767,6 +767,25 @@ The original draft suggested random webcam snapshots. We are removing it, and th
 
 Cutting a feature for a stated ethical reason, and writing the reason down, demonstrates better engineering judgement than building it.
 
+### Legal, ethical and accessibility evidence
+
+The project now has dedicated artefacts for the legal/ethical/social/professional criterion:
+
+- `LICENSE` — MIT licence for CodeExam's own code.
+- `THIRD_PARTY_NOTICES.md` — attribution and licence notes for Python dependencies,
+  Monaco Editor, Google Fonts and self-hosted Judge0.
+- `ACCESSIBILITY.md` — WCAG 2.2 AA target, implemented features, testing method,
+  known limitations and accommodation process.
+- `PROFESSIONAL_CONDUCT.md` — ACM/BCS code of conduct mapped to concrete team behaviour.
+- `IMPACT_ASSESSMENT.md` — structured impact assessment with harm, affected people,
+  likelihood, severity, mitigation and owner.
+- `REFERENCES.md` — 20 high-quality sources in Coventry University Harvard/APA style.
+- `/privacy` — public privacy notice for data collected, lawful basis, retention,
+  recipients, cookie practice, subject rights and human-review of AI flags.
+
+These documents are living artefacts: update them whenever the system adds a new
+third-party service, data category or automated decision.
+
 ---
 
 ## 16. Infrastructure and cost
