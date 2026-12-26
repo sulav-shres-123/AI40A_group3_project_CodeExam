@@ -122,3 +122,18 @@ can't see a phone under the desk.
 
 AI hints are available only in practice and homework. The exam page doesn't contain the assistant, and
 the server refuses hint requests from a student who has an exam in progress.
+
+## Privacy, law and ethics
+
+The site has its own [privacy notice](app/templates/privacy.html) at `/privacy` and accessibility statement
+at `/accessibility`.
+
+| Document | What it covers |
+|---|---|
+| [DATA_INVENTORY.md](DATA_INVENTORY.md) | What data we keep, why, and for how long |
+| [DATA_SUBJECT_REQUESTS.md](DATA_SUBJECT_REQUESTS.md) | How someone sees, corrects or deletes their data |
+| [IMPACT_ASSESSMENT.md](IMPACT_ASSESSMENT.md) | Who could be harmed, how likely it is, and what we do about it |
+| [ACCESSIBILITY.md](ACCESSIBILITY.md) | Our WCAG 2.2 AA target, how we test, and known gaps |
+| [PROFESSIONAL_CONDUCT.md](PROFESSIONAL_CONDUCT.md) | How the ACM and BCS codes apply to our work |
+| [REFERENCES.md](REFERENCES.md) | Our sources |
+| [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Our licence, and those of the software we use |

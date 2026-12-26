@@ -12,6 +12,9 @@
       <h1>{{ 'Edit homework' if homework else 'Homework' }}</h1>
       <p class="lede">Give one of your classes a set of practice questions with a soft due date. Late attempts are accepted and marked late.</p>
     </div>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('teacher.homework_list') }}">All homework</a>
+    </div>
   </div>
 
   <div class="grid-2 homework-grid">
@@ -25,6 +28,7 @@
             <strong>{{ item.title }}</strong>
             <span>{{ item.class_label }}, {{ item.question_count }} question{{ '' if item.question_count == 1 else 's' }}, due {{ item.due_at|local_time if item.due_at else 'any time' }}</span>
           </div>
+          <a class="btn btn-sm btn-ghost" href="{{ url_for('teacher.homework_detail', homework_id=item.id) }}" aria-label="View attempts for {{ item.title }}">Attempts</a>
           <a class="btn btn-sm btn-ghost" href="{{ url_for('teacher.homework_edit', homework_id=item.id) }}" aria-label="Edit {{ item.title }}">Edit</a>
         </li>
         {% endfor %}

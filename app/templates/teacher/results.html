@@ -16,7 +16,11 @@
       <p class="lede" id="resultsSubtitle">{{ exam.title }}. Scores include teacher overrides; an asterisk marks an overridden score.</p>
     </div>
     <div class="actions" data-field-stop>
-      <a class="btn" id="similarityLink" href="{{ url_for('teacher.exam_similarity', exam_id=exam.id) }}">Token similarity detection: {{ "On" if exam.similarity_enabled else "Off" }}</a>
+      <a class="btn results-similarity-link" id="similarityLink"
+         href="{{ url_for('teacher.exam_similarity', exam_id=exam.id) }}">
+        <svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Token similarity detection
+        <span class="similarity-state {{ 'is-on' if exam.similarity_enabled else 'is-off' }}">{{ "On" if exam.similarity_enabled else "Off" }}</span>
+      </a>
       <a class="btn" id="exportCsv" href="{{ url_for('teacher.exam_results_export', exam_id=exam.id) }}"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export CSV</a>
     </div>
   </div>
