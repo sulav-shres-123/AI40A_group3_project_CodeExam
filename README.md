@@ -786,6 +786,14 @@ The project now has dedicated artefacts for the legal/ethical/social/professiona
 These documents are living artefacts: update them whenever the system adds a new
 third-party service, data category or automated decision.
 
+The detailed support documents are:
+
+- `DATA_INVENTORY.md` — data categories, purposes, lawful basis, recipients and retention.
+- `DATA_SUBJECT_REQUESTS.md` — process for access, correction, export and deletion requests.
+
+No webcam or microphone feature is implemented; the platform records only in-tab
+integrity events and treats similarity as advisory evidence for human review.
+
 ---
 
 ## 16. Infrastructure and cost
