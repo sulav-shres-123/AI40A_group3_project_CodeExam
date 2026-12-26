@@ -44,6 +44,10 @@ class MainController(BaseController):
         it is kept, and how a user can ask for a copy or deletion."""
         return self.render("privacy.html")
 
+    def accessibility(self):
+        """Public accessibility statement and WCAG 2.2 AA target."""
+        return self.render("accessibility.html")
+
     def avatar(self, user_id):
         """The user's uploaded photo, or a generated initials avatar when none is uploaded."""
         user = User.find_by_id(user_id)

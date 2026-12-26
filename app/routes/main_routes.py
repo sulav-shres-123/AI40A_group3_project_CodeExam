@@ -10,5 +10,6 @@ class MainRoutes(BaseRoutes):
     def register(self):
         self.add("/", "home", self.controller.home)
         self.add("/privacy", "privacy", self.controller.privacy)
+        self.add("/accessibility", "accessibility", self.controller.accessibility)
         self.add("/avatars/<int:user_id>.svg", "avatar", self.controller.avatar)
         return self.bp

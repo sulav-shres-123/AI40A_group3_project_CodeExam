@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}CodeExam – Accessibility statement{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/privacy.css') }}">
+{% endblock %}
+{% block content %}
+<article class="privacy">
+  <header class="privacy-head">
+    <h1>Accessibility statement</h1>
+    <p class="muted">CodeExam targets WCAG 2.2 Level AA. This statement explains
+    what is implemented, how it was checked and how to report a barrier.</p>
+  </header>
+
+  <section>
+    <h2>Implemented features</h2>
+    <ul>
+      <li>Semantic HTML, page landmarks, headings, labels and table headers.</li>
+      <li>Visible keyboard focus (<code>:focus-visible</code>) and logical tab order.</li>
+      <li><code>lang="en"</code>, ARIA labels/live regions and descriptive link text.</li>
+      <li>Reduced-motion support with <code>prefers-reduced-motion</code>.</li>
+      <li>Text resize and high-contrast focus states; no colour-only meaning.</li>
+      <li>Server-side extra time for timed assessment accommodations.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Testing</h2>
+    <p>The application has been checked manually for keyboard navigation, visible
+    focus, form labels and semantic structure. A screen-reader smoke check was
+    performed on the landing page, login and exam workspace. Automated accessibility
+    checks are planned, and this statement is not an independent certification.</p>
+  </section>
+
+  <section>
+    <h2>Known limitations</h2>
+    <ul>
+      <li>The Monaco editor is third-party and has not been exhaustively audited.</li>
+      <li>The live monitor may be verbose for screen-reader users.</li>
+      <li>A full external WCAG 2.2 AA audit has not been commissioned.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Feedback and accommodations</h2>
+    <p>If you find a barrier or need extra time or another adjustment, contact the
+    College IT administrator using the details given at enrolment. Reports are
+    answered within one month and tracked to resolution.</p>
+  </section>
+
+  <section>
+    <h2>Detailed document</h2>
+    <p>The project-maintainer copy is <code>ACCESSIBILITY.md</code> in the repository.
+    It includes the testing table, known limitations and review plan.</p>
+  </section>
+</article>
+{% endblock %}

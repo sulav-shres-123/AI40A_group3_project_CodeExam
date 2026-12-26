@@ -6,6 +6,7 @@
   </div>
   <nav class="nav-links" aria-label="Account">
     <a class="nav-link" href="{{ url_for('main.privacy') }}">Privacy</a>
+    <a class="nav-link" href="{{ url_for('main.accessibility') }}">Accessibility</a>
     {% if current_user %}
       <a class="nav-user" href="{{ url_for('auth.profile_photo') }}" title="Change profile photo"><img class="avatar" src="{{ url_for('main.avatar', user_id=current_user.id, v=current_user.profile_photo or 'default') }}" alt="" width="28" height="28"> {{ current_user.name }} ({{ current_user.role }})</a>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
