@@ -1,9 +1,9 @@
-{% extends "teacher/_layout.html" %}
+{% extends "admin/_layout.html" if current_user.role == "admin" else "teacher/_layout.html" %}
 {% block title %}Token similarity detection · {{ exam.title }} · CodeExam{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/similarity.css') }}">
 {% endblock %}
-{% block teacher_content %}
+{% block content %}
 <div class="similarity-page" id="similarityRoot" data-enabled="{{ 'true' if enabled else 'false' }}">
   <header class="similarity-head">
     <div class="similarity-head-main">

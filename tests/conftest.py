@@ -1,4 +1,4 @@
-"""Shared test setup: a fresh codeexam_test database for every test."""
+"""Shared test setup: an empty codeexam_test database for every test."""
 from pathlib import Path
 
 import pymysql
@@ -6,6 +6,7 @@ import pytest
 
 import config
 from app import create_app
+from app.database import close_pool
 from app.models.user import User
 
 TEST_DB = "codeexam_test"
@@ -15,6 +16,8 @@ TEACHER = {"name": "Test Teacher", "email": "teacher@test.local", "password": "t
 STUDENT = {"name": "Test Student", "email": "student@test.local", "password": "student-pass-1"}
 ADMIN = {"name": "Test Admin", "email": "admin@test.local", "password": "admin-pass-1"}
 
+_schema_is_ready = False    # True once this run has built the tables from schema.sql
+
 
 def _sql_statements(text):
     """Split schema.sql into single statements (drops -- comment lines)."""
@@ -23,6 +26,8 @@ def _sql_statements(text):
 
 
 def _reset_test_database():
+    """Build the tables once, then only empty the ones a test used, which is much faster."""
+    global _schema_is_ready
     assert TEST_DB.endswith("_test"), "Refusing to wipe a database that isn't a test database"
     connection = pymysql.connect(host=config.MYSQL_HOST, port=config.MYSQL_PORT,
                                  user=config.MYSQL_USER, password=config.MYSQL_PASSWORD,
@@ -30,17 +35,27 @@ def _reset_test_database():
     try:
         with connection.cursor() as cur:
             # TEST_DB is a constant, never user input, so formatting it in is safe here
+            if _schema_is_ready:
+                cur.execute(f"USE `{TEST_DB}`")
+                cur.execute("SET FOREIGN_KEY_CHECKS = 0")       # for this connection only
+                cur.execute("SHOW TABLES")
+                for (table,) in cur.fetchall():
+                    if cur.execute(f"SELECT 1 FROM `{table}` LIMIT 1"):
+                        cur.execute(f"TRUNCATE TABLE `{table}`")
+                return
             cur.execute(f"DROP DATABASE IF EXISTS `{TEST_DB}`")
             cur.execute(f"CREATE DATABASE `{TEST_DB}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
             cur.execute(f"USE `{TEST_DB}`")
             for statement in _sql_statements(SCHEMA_FILE.read_text(encoding="utf-8")):
                 cur.execute(statement)
+            _schema_is_ready = True
     finally:
         connection.close()
 
 
 @pytest.fixture
-def app(tmp_path):
+def app(tmp_path, request):
+    global _schema_is_ready
     _reset_test_database()
     app = create_app({
         "TESTING": True,
@@ -57,6 +72,9 @@ def app(tmp_path):
         User.create(STUDENT["name"], STUDENT["email"], STUDENT["password"], "student")
         User.create(ADMIN["name"], ADMIN["email"], ADMIN["password"], "admin")
     yield app
+    close_pool(app)                     # no connection may hold a table while it is emptied
+    if request.node.get_closest_marker("changes_schema"):
+        _schema_is_ready = False        # this test altered the tables, so build them again
 
 
 @pytest.fixture

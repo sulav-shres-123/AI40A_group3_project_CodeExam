@@ -49,6 +49,19 @@ class SchoolClass(BaseModel):
             _SELECT + " WHERE c.name = %s AND c.section = %s", (name, section)))
 
     @classmethod
+    def names_by_user(cls):
+        """{user id: ["SE A", ...]}: every class a student is in or a teacher teaches."""
+        names = {}
+        for row in cls.db().fetch_all(
+                """SELECT cs.student_id AS user_id, c.name, c.section
+                   FROM class_students cs JOIN classes c ON c.id = cs.class_id
+                   UNION ALL
+                   SELECT c.teacher_id, c.name, c.section FROM classes c
+                   ORDER BY name, section"""):
+            names.setdefault(row["user_id"], []).append(f"{row['name']} {row['section']}")
+        return names
+
+    @classmethod
     def list_for_teacher(cls, teacher_id):
         return cls.from_rows(cls.db().fetch_all(
             _SELECT + " WHERE c.teacher_id = %s ORDER BY c.name, c.section, c.id", (teacher_id,)))

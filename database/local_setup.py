@@ -198,11 +198,46 @@ def _ensure_indexes(db, changes):
         ("practice_attempts", "idx_practice_attempts_homework",
          "`homework_id`, `student_id`, `question_id`"),
         ("discussion_posts", "idx_dp_parent", "`parent_id`"),
+        ("exam_sessions", "idx_es_sweep", "`status`, `deadline_at`"),
+        ("ai_hints", "idx_ah_homework", "`homework_id`"),
     ]
     for table, name, columns in indexes:
         if not _index_exists(db, table, name):
             db.execute(f"ALTER TABLE `{table}` ADD INDEX `{name}` ({columns})")
             changes.append(f"index {name}")
+
+
+def _foreign_key_exists(db, table, name):
+    return db.fetch_one(
+        "SELECT 1 AS found FROM information_schema.TABLE_CONSTRAINTS "
+        "WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = %s "
+        "AND CONSTRAINT_NAME = %s AND CONSTRAINT_TYPE = 'FOREIGN KEY'",
+        (table, name)) is not None
+
+
+def _ensure_foreign_keys(db, changes):
+    """Add foreign keys an older database lacks.
+
+    MySQL refuses the key while a row points at something that no longer exists, so each
+    entry first clears those rows the same way the key itself would have (CASCADE / SET NULL).
+    """
+    keys = [
+        ("discussion_posts", "fk_dp_parent",
+         "DELETE reply FROM discussion_posts reply "
+         "LEFT JOIN discussion_posts post ON post.id = reply.parent_id "
+         "WHERE reply.parent_id IS NOT NULL AND post.id IS NULL",
+         "FOREIGN KEY (parent_id) REFERENCES discussion_posts (id) ON DELETE CASCADE"),
+        ("ai_hints", "fk_ah_homework",
+         "UPDATE ai_hints hint LEFT JOIN homework_assignments hw ON hw.id = hint.homework_id "
+         "SET hint.homework_id = NULL "
+         "WHERE hint.homework_id IS NOT NULL AND hw.id IS NULL",
+         "FOREIGN KEY (homework_id) REFERENCES homework_assignments (id) ON DELETE SET NULL"),
+    ]
+    for table, name, clean_up, definition in keys:
+        if not _foreign_key_exists(db, table, name):
+            db.execute(clean_up)
+            db.execute(f"ALTER TABLE `{table}` ADD CONSTRAINT `{name}` {definition}")
+            changes.append(f"foreign key {name}")
 
 
 def ensure_local_schema():
@@ -218,6 +253,7 @@ def ensure_local_schema():
     _ensure_question_difficulty_check(db, changes)
     _ensure_question_moderation_check(db, changes)
     _ensure_indexes(db, changes)
+    _ensure_foreign_keys(db, changes)
     return changes
 
 

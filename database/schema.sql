@@ -1,7 +1,6 @@
 -- CodeExam schema. Every table is created here.
--- Load into an EMPTY database (see SKELETON_SETUP.md). Later changes go in database/patches/.
--- The rest of the tables are added by the stories that need them, once the team has
--- chosen between the README section 10 schema and the proposal's ERD.
+-- Load into an EMPTY database. Later changes also go in database/patches/, for databases that
+-- already exist. What each table is for: docs/database.md
 
 CREATE TABLE users (
     id            INT AUTO_INCREMENT PRIMARY KEY,
@@ -127,6 +126,8 @@ CREATE TABLE exam_sessions (
     extra_minutes   INT NOT NULL DEFAULT 0,
     status          VARCHAR(20) NOT NULL DEFAULT 'active',
     submitted_at    DATETIME NULL,
+    -- The worker looks for active sessions past their deadline every few seconds.
+    KEY idx_es_sweep (status, deadline_at),
     CONSTRAINT uq_session_per_student UNIQUE (exam_id, student_id),
     CONSTRAINT fk_es_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE RESTRICT,
     CONSTRAINT fk_es_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE RESTRICT,
@@ -353,7 +354,10 @@ CREATE TABLE discussion_posts (
     CONSTRAINT fk_dp_author FOREIGN KEY (author_id)
         REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_dp_question FOREIGN KEY (question_id)
-        REFERENCES questions (id) ON DELETE SET NULL
+        REFERENCES questions (id) ON DELETE SET NULL,
+    -- Deleting a post deletes its replies.
+    CONSTRAINT fk_dp_parent FOREIGN KEY (parent_id)
+        REFERENCES discussion_posts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- US-35: every AI hint a student received, in practice or homework (never in an exam).
@@ -369,10 +373,14 @@ CREATE TABLE ai_hints (
     hint        TEXT NOT NULL,
     created_at  DATETIME NOT NULL,
     KEY idx_ah_student_created (student_id, created_at),
+    KEY idx_ah_homework (homework_id),
     CONSTRAINT fk_ah_student FOREIGN KEY (student_id)
         REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_ah_question FOREIGN KEY (question_id)
-        REFERENCES questions (id) ON DELETE CASCADE
+        REFERENCES questions (id) ON DELETE CASCADE,
+    -- The hint record (and the hint limit) outlives a deleted homework.
+    CONSTRAINT fk_ah_homework FOREIGN KEY (homework_id)
+        REFERENCES homework_assignments (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Local token-based code similarity (advisory teacher review only). A fresh snapshot

@@ -19,6 +19,7 @@ from flask import request
 from app.controllers.api.helpers import parse_number
 from app.controllers.base_controller import BaseController
 from app.models.audit_log import AuditLog
+from app.models.school_class import SchoolClass
 from app.models.user import User
 from app.services import mailer
 
@@ -62,15 +63,7 @@ class AdminApiController(BaseController):
     def list_users(self):
         """Everyone, with their classes (taught or enrolled in) and whether they still have
         to replace a temporary password. Three queries in total, never one per user."""
-        db = User.db()
-        classes = {}
-        for row in db.fetch_all(
-                """SELECT cs.student_id AS user_id, c.name, c.section
-                   FROM class_students cs JOIN classes c ON c.id = cs.class_id
-                   UNION ALL
-                   SELECT c.teacher_id, c.name, c.section FROM classes c
-                   ORDER BY name, section"""):
-            classes.setdefault(row["user_id"], []).append(f"{row['name']} {row['section']}")
+        classes = SchoolClass.names_by_user()
         items = []
         for user in User.list_all():
             item = user.to_dict()

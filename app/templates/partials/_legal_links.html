@@ -1,0 +1,6 @@
+{# Way back, and between the privacy and accessibility pages #}
+<nav class="legal-links" aria-label="Site">
+  <a href="{{ url_for('main.home') }}">CodeExam home</a>
+  <a href="{{ url_for('main.privacy') }}"{% if request.endpoint == 'main.privacy' %} aria-current="page"{% endif %}>Privacy notice</a>
+  <a href="{{ url_for('main.accessibility') }}"{% if request.endpoint == 'main.accessibility' %} aria-current="page"{% endif %}>Accessibility</a>
+</nav>

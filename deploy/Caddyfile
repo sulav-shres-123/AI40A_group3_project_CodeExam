@@ -1,0 +1,16 @@
+# HTTPS in front of CodeExam. Setup steps: docs/deployment.md
+# Needs a Caddy build that includes the caddy-dns/duckdns module, and the DUCKDNS_TOKEN
+# environment variable. Never write the token in this file.
+
+codeexam.duckdns.org {
+	# Uncomment to accept connections from this computer only:
+	# bind 127.0.0.1
+
+	# Let's Encrypt can't visit a private address, so ownership is proved through DNS.
+	tls {
+		dns duckdns {env.DUCKDNS_TOKEN}
+		resolvers 1.1.1.1 8.8.8.8
+	}
+
+	reverse_proxy 127.0.0.1:8000
+}

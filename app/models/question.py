@@ -21,8 +21,7 @@ class Question(BaseModel):
 
     def __init__(self, id, exam_id, position, title, topic, difficulty, statement,
                  starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at,
-                 moderation_status=None, rejection_reason=None,
-                 similarity_enabled=0):
+                 moderation_status=None, rejection_reason=None, similarity_enabled=0):
         self.id = id
         self.exam_id = exam_id
         self.position = position
@@ -213,6 +212,14 @@ class Question(BaseModel):
                           author_id=author_id, source=source, approved_at=None,
                           moderation_status=moderation_status,
                           rejection_reason=rejection_reason)
+
+    def is_used_outside_exams(self):
+        """True once a student has practised it, or it is in a homework."""
+        used = self.db().fetch_one(
+            """SELECT (SELECT COUNT(*) FROM practice_attempts WHERE question_id = %s)
+                    + (SELECT COUNT(*) FROM homework_questions WHERE question_id = %s) AS n""",
+            (self.id, self.id))
+        return bool(used and int(used["n"]))
 
     def set_similarity_enabled(self, enabled):
         """Opt this question in/out of local similarity (the exam master switch still applies)."""

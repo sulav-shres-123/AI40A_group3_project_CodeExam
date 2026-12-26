@@ -41,6 +41,14 @@ def test_signed_in_roles_can_read_privacy_notice(client, login, role):
     assert b'href="/privacy"' in page.data
 
 
+@pytest.mark.parametrize("role", (STUDENT, TEACHER, ADMIN))
+def test_account_menu_links_to_privacy_and_accessibility(client, login, role):
+    login(role)
+    page = client.get("/", follow_redirects=True).data
+    assert b'href="/privacy"' in page
+    assert b'href="/accessibility"' in page
+
+
 def test_login_form_posts_real_fields(client):
     page = client.get("/login").data
     assert b'method="post"' in page
@@ -327,7 +335,14 @@ def test_roster_page_needs_login(client):
     assert "/login" in response.headers["Location"]
 
 
-def test_avatar_route_returns_initials_svg(client, user_id):
+def test_avatar_needs_sign_in(client, user_id):
+    response = client.get(f"/avatars/{user_id(TEACHER)}.svg")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_avatar_route_returns_initials_svg(client, login, user_id):
+    login(STUDENT)
     response = client.get(f"/avatars/{user_id(TEACHER)}.svg")
     assert response.status_code == 200
     assert response.mimetype == "image/svg+xml"
@@ -335,7 +350,8 @@ def test_avatar_route_returns_initials_svg(client, user_id):
     assert b">TT</text>" in response.data
 
 
-def test_avatar_route_unknown_user_is_404(client):
+def test_avatar_route_unknown_user_is_404(client, login):
+    login(STUDENT)
     assert client.get("/avatars/999999.svg").status_code == 404
 
 
@@ -385,3 +401,11 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
 ])
 def test_static_files_exist(client, path):
     assert client.get(path).status_code == 200
+
+
+def test_landing_page_is_not_python_only_but_says_what_works_today(client):
+    page = client.get("/").get_data(as_text=True)
+    assert "<h1>Coding exams that grade fairly</h1>" in page
+    available = page.split("<dt>Available now</dt>")[1].split("</div>")[0]
+    assert "Python 3" in available
+    assert "Java" not in available      # installed in Judge0, but CodeExam can't grade it yet

@@ -15,6 +15,8 @@ MYSQL_PORT = int(os.getenv("MYSQL_PORT", "3306"))
 MYSQL_USER = os.getenv("MYSQL_USER", "codeexam")
 MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "codeexam_dev")
+# Free connections kept open for reuse. One per web thread is enough (WEB_THREADS in serve.py).
+DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "8"))
 
 # Judge0 sandbox (US-21). Limits are per test case; the safe defaults match judge0/judge0.conf.example.
 JUDGE0_URL = os.getenv("JUDGE0_URL", "http://localhost:2358")
@@ -105,6 +107,14 @@ AVATAR_UPLOAD_DIR = os.getenv("AVATAR_UPLOAD_DIR",
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = APP_ENV == "production"   # HTTPS only on the real server
+
+# Password guessing: failed logins allowed in the window before the login page says to wait.
+# The first limit is for one email from one address, so nobody can lock a student out of an
+# exam from another computer. The second covers one address trying many emails; it is higher
+# because a whole class can share one address.
+LOGIN_FAIL_LIMIT = int(os.getenv("LOGIN_FAIL_LIMIT", "5"))
+LOGIN_FAIL_LIMIT_PER_ADDRESS = int(os.getenv("LOGIN_FAIL_LIMIT_PER_ADDRESS", "50"))
+LOGIN_FAIL_WINDOW_SECONDS = float(os.getenv("LOGIN_FAIL_WINDOW_SECONDS", "300"))
 
 # CSRF protection (Flask-WTF). Tests switch it off.
 WTF_CSRF_ENABLED = True

@@ -1,0 +1,134 @@
+[
+  {
+    "pool_size": 0,
+    "pages": {
+      "Student: my exams": {
+        "median_ms": 38.9,
+        "p95_ms": 53.8
+      },
+      "Student: dashboard": {
+        "median_ms": 35.1,
+        "p95_ms": 46.5
+      },
+      "Teacher: dashboard": {
+        "median_ms": 35.3,
+        "p95_ms": 46.6
+      },
+      "Teacher: results of 30 students": {
+        "median_ms": 39.9,
+        "p95_ms": 51.1
+      },
+      "Teacher: live monitor (polled)": {
+        "median_ms": 37.9,
+        "p95_ms": 49.0
+      },
+      "Teacher: question bank": {
+        "median_ms": 38.4,
+        "p95_ms": 49.1
+      }
+    },
+    "server_memory_mb": {
+      "before": 63,
+      "after": 65
+    }
+  },
+  {
+    "pool_size": 8,
+    "pages": {
+      "Student: my exams": {
+        "median_ms": 15.0,
+        "p95_ms": 16.7
+      },
+      "Student: dashboard": {
+        "median_ms": 15.2,
+        "p95_ms": 16.9
+      },
+      "Teacher: dashboard": {
+        "median_ms": 15.8,
+        "p95_ms": 17.2
+      },
+      "Teacher: results of 30 students": {
+        "median_ms": 19.1,
+        "p95_ms": 20.6
+      },
+      "Teacher: live monitor (polled)": {
+        "median_ms": 16.9,
+        "p95_ms": 18.0
+      },
+      "Teacher: question bank": {
+        "median_ms": 16.8,
+        "p95_ms": 18.1
+      }
+    },
+    "server_memory_mb": {
+      "before": 63,
+      "after": 66
+    }
+  },
+  {
+    "pool_size": 0,
+    "pages": {
+      "Student: my exams": {
+        "median_ms": 34.5,
+        "p95_ms": 46.1
+      },
+      "Student: dashboard": {
+        "median_ms": 35.4,
+        "p95_ms": 45.8
+      },
+      "Teacher: dashboard": {
+        "median_ms": 37.4,
+        "p95_ms": 53.5
+      },
+      "Teacher: results of 30 students": {
+        "median_ms": 41.1,
+        "p95_ms": 52.9
+      },
+      "Teacher: live monitor (polled)": {
+        "median_ms": 36.1,
+        "p95_ms": 47.7
+      },
+      "Teacher: question bank": {
+        "median_ms": 38.2,
+        "p95_ms": 48.7
+      }
+    },
+    "server_memory_mb": {
+      "before": 63,
+      "after": 65
+    }
+  },
+  {
+    "pool_size": 8,
+    "pages": {
+      "Student: my exams": {
+        "median_ms": 14.4,
+        "p95_ms": 16.1
+      },
+      "Student: dashboard": {
+        "median_ms": 13.9,
+        "p95_ms": 16.6
+      },
+      "Teacher: dashboard": {
+        "median_ms": 12.8,
+        "p95_ms": 17.6
+      },
+      "Teacher: results of 30 students": {
+        "median_ms": 19.0,
+        "p95_ms": 26.2
+      },
+      "Teacher: live monitor (polled)": {
+        "median_ms": 16.6,
+        "p95_ms": 23.2
+      },
+      "Teacher: question bank": {
+        "median_ms": 16.1,
+        "p95_ms": 20.5
+      }
+    },
+    "server_memory_mb": {
+      "before": 63,
+      "after": 65
+    }
+  }
+]
