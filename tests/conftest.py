@@ -6,6 +6,7 @@ import pytest
 
 import config
 from app import create_app
+from app.database import close_pool
 from app.models.user import User
 
 TEST_DB = "codeexam_test"
@@ -57,6 +58,7 @@ def app(tmp_path):
         User.create(STUDENT["name"], STUDENT["email"], STUDENT["password"], "student")
         User.create(ADMIN["name"], ADMIN["email"], ADMIN["password"], "admin")
     yield app
+    close_pool(app)                     # the next test rebuilds the database
 
 
 @pytest.fixture

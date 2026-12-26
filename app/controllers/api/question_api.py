@@ -323,12 +323,7 @@ class QuestionApiController(ExamContentController):
             return failure
         if question.exam_id is not None or question.source == "student":
             return self.error("Only your own practice questions can be deleted here.", status=403)
-        from app.database import get_db
-        used = get_db().fetch_one(
-            """SELECT (SELECT COUNT(*) FROM practice_attempts WHERE question_id = %s)
-                    + (SELECT COUNT(*) FROM homework_questions WHERE question_id = %s) AS n""",
-            (question.id, question.id))
-        if used and int(used["n"]):
+        if question.is_used_outside_exams():
             message = ("Students have worked on this question or it is in a homework, so it "
                        "can't be deleted. You can still edit it.")
             return self.error(message, status=409, fields={"question": message})

@@ -213,6 +213,14 @@ class Question(BaseModel):
                           moderation_status=moderation_status,
                           rejection_reason=rejection_reason)
 
+    def is_used_outside_exams(self):
+        """True once a student has practised it, or it is in a homework."""
+        used = self.db().fetch_one(
+            """SELECT (SELECT COUNT(*) FROM practice_attempts WHERE question_id = %s)
+                    + (SELECT COUNT(*) FROM homework_questions WHERE question_id = %s) AS n""",
+            (self.id, self.id))
+        return bool(used and int(used["n"]))
+
     def set_similarity_enabled(self, enabled):
         """Opt this question in/out of local similarity (the exam master switch still applies)."""
         return self.save(similarity_enabled=int(bool(enabled)))

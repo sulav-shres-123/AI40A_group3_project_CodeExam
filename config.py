@@ -15,6 +15,8 @@ MYSQL_PORT = int(os.getenv("MYSQL_PORT", "3306"))
 MYSQL_USER = os.getenv("MYSQL_USER", "codeexam")
 MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "codeexam_dev")
+# Free connections kept open for reuse. One per web thread is enough (WEB_THREADS in serve.py).
+DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "8"))
 
 # Judge0 sandbox (US-21). Limits are per test case; the safe defaults match judge0/judge0.conf.example.
 JUDGE0_URL = os.getenv("JUDGE0_URL", "http://localhost:2358")

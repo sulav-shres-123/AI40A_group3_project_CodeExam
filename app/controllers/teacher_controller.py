@@ -7,7 +7,6 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import Response, abort, current_app, request
 
 from app.controllers.base_controller import BaseController
-from app.database import get_db
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
@@ -21,6 +20,7 @@ from app.models.test_case import TestCase
 from app.models.user import User
 from app.services import clock
 from app.services.results import attempt_label, build_results, score_text, status_label
+from app.services.question_bank import question_bank_for
 from app.services.similarity import (
     analyse_question, list_eligible_submissions, snapshot_hash)
 
@@ -623,7 +623,7 @@ class TeacherController(BaseController):
     def _flagged_pair_rows(self, pairs):
         ids = sorted({pair.submission_a_id for pair in pairs}
                      | {pair.submission_b_id for pair in pairs})
-        names = self._submission_student_names(ids)
+        names = Submission.student_names(ids)
         return [{
             "id": pair.id,
             "student_a": names.get(pair.submission_a_id,
@@ -638,7 +638,7 @@ class TeacherController(BaseController):
         question = Question.find_by_id(pair.question_id)
         submission_a = Submission.find_by_id(pair.submission_a_id)
         submission_b = Submission.find_by_id(pair.submission_b_id)
-        names = self._submission_student_names(
+        names = Submission.student_names(
             [pair.submission_a_id, pair.submission_b_id])
         if note_value is None:
             note_value = pair.review_note or ""
@@ -655,19 +655,6 @@ class TeacherController(BaseController):
             "error": error,
             "max_comment": MAX_REVIEW_NOTE_CHARS,
         }
-
-    def _submission_student_names(self, submission_ids):
-        ids = sorted({int(item) for item in submission_ids if item is not None})
-        if not ids:
-            return {}
-        marks = ", ".join(["%s"] * len(ids))
-        rows = get_db().fetch_all(
-            f"""SELECT s.id, u.name
-                FROM submissions s
-                JOIN exam_sessions es ON es.id = s.session_id
-                JOIN users u ON u.id = es.student_id
-                WHERE s.id IN ({marks})""", tuple(ids))
-        return {row["id"]: row["name"] for row in rows}
 
     @staticmethod
     def _parse_toggle(field_name="enabled"):
@@ -783,67 +770,14 @@ class TeacherController(BaseController):
         """Every question the teacher wrote: those in their exams and their practice
         questions (#25), each with a preview (statement and sample tests) and the exams
         it can be copied into (the teacher's exams nobody has started yet)."""
-        db = get_db()
-        rows = db.fetch_all(
-            """SELECT q.id, q.title, q.points, q.position, q.source, q.statement,
-                      e.id AS exam_id, e.title AS exam_title,
-                      (SELECT COUNT(*) FROM test_cases t WHERE t.question_id = q.id) AS test_count,
-                      (SELECT COUNT(*) FROM test_cases t
-                        WHERE t.question_id = q.id AND t.is_hidden = 1) AS hidden_count
-               FROM questions q
-               LEFT JOIN exams e ON e.id = q.exam_id
-               WHERE e.teacher_id = %s
-                  OR (q.exam_id IS NULL AND q.author_id = %s AND q.source = 'teacher')
-               ORDER BY e.id IS NULL, e.title, e.id, q.position, q.title, q.id""",
-            (self.current_user.id, self.current_user.id))
-        samples = {}
-        ids = [row["id"] for row in rows]
-        if ids:
-            marks = ", ".join(["%s"] * len(ids))
-            for test in db.fetch_all(
-                    f"""SELECT question_id, stdin, expected_stdout FROM test_cases
-                        WHERE is_hidden = 0 AND question_id IN ({marks})
-                        ORDER BY question_id, position, id""", tuple(ids)):
-                samples.setdefault(test["question_id"], []).append(test)
-        targets = db.fetch_all(
-            """SELECT e.id, e.title FROM exams e
-               WHERE e.teacher_id = %s AND e.status IN ('draft', 'published')
-                 AND NOT EXISTS (SELECT 1 FROM exam_sessions s WHERE s.exam_id = e.id)
-               ORDER BY e.title, e.id""",
-            (self.current_user.id,))
-        questions = []
-        for row in rows:
-            points = float(row["points"]) if row["points"] is not None else None
-            questions.append({
-                "id": row["id"],
-                "title": row["title"],
-                "statement": row["statement"] or "",
-                "samples": samples.get(row["id"], [])[:3],
-                "points_text": f"{points:g}" if points is not None else "—",
-                "position": row["position"],
-                "source": row["source"],
-                "exam_id": row["exam_id"],
-                "exam_title": row["exam_title"],
-                "test_count": row["test_count"],
-                "hidden_count": int(row["hidden_count"] or 0),
-                "sample_count": int(row["test_count"] or 0) - int(row["hidden_count"] or 0),
-            })
+        questions, targets = question_bank_for(self.current_user.id)
         return self.render("teacher/question_bank.html", active_page="question_bank",
                            questions=questions, targets=targets)
 
     def grading(self):
         """Grading by exam (US-23/24): pick one of your exams, then check each student who
         took it, one whole attempt at a time."""
-        exams = get_db().fetch_all(
-            """SELECT e.id, e.title, e.status, e.closes_at,
-                      COUNT(s.id) AS started,
-                      SUM(CASE WHEN s.status <> 'active' THEN 1 ELSE 0 END) AS finished
-               FROM exams e
-               JOIN exam_sessions s ON s.exam_id = e.id
-               WHERE e.teacher_id = %s
-               GROUP BY e.id, e.title, e.status, e.closes_at
-               ORDER BY finished > 0 DESC, e.closes_at DESC, e.id DESC""",
-            (self.current_user.id,))
+        exams = Exam.list_with_attempts(self.current_user.id)
         exam_options = [{"id": row["id"], "title": row["title"], "status": row["status"],
                          "started": int(row["started"] or 0),
                          "finished": int(row["finished"] or 0)} for row in exams]
