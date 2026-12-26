@@ -53,9 +53,9 @@ def test_only_admins_can_open_it(client, login, person):
     assert client.get("/admin/users").status_code == 403
 
 
-def test_the_admin_lands_on_the_users_page(client, login):
+def test_the_admin_lands_on_the_dashboard(client, login):
     login(ADMIN)
-    assert client.get("/").headers["Location"].endswith("/admin/users")
+    assert client.get("/").headers["Location"].endswith("/admin/dashboard")
 
 
 def test_the_page_script_is_served(client):
@@ -90,7 +90,7 @@ def test_a_new_student_signs_in_and_sees_their_class(app, client, login, user_id
     assert student.get("/student/dashboard").status_code == 200
     assert student.get("/teacher/dashboard").status_code == 403
     overview = student.get("/api/student/overview").get_json()
-    assert overview["courses"] == [{"code": "CS200 – A", "teacher": TEACHER["name"]}]
+    assert overview["courses"] == [{"code": "CS200 A", "teacher": TEACHER["name"]}]
 
 
 def test_the_temporary_password_stops_working_once_changed(app, client, login):

@@ -1,5 +1,5 @@
 {% extends "student/_layout.html" %}
-{# US-12: my exams. student_exams.js draws every card with textContent, so no server
+{# US-12: my exams. student_exams.js draws every row with textContent, so no server
    text is ever inserted as HTML. Opening this page never starts a timer. #}
 {% block title %}My exams · CodeExam{% endblock %}
 
@@ -8,18 +8,30 @@
 {% endblock %}
 
 {% block student_content %}
-<div class="exams-page">
-  <header class="exams-head">
+<div class="page-head">
+  <div>
     <h1>My exams</h1>
-    <p class="sub">Only exams assigned to your classes are listed. Your timer starts only
-      when you press Start.</p>
-  </header>
-
-  <p class="muted" id="examsLoading">Loading your exams…</p>
-  <p class="muted" id="examsEmpty" hidden>No exams are assigned to your classes yet.</p>
-  <p class="form-error" id="examsError" hidden></p>
-  <div class="exam-groups" id="examList"></div>
+    <p class="lede">Only exams assigned to your classes are listed. Your timer starts only when you press Start on the instructions page.</p>
+  </div>
 </div>
+
+<section class="panel panel-flush" aria-label="Your exams">
+  <div class="tabs tray" role="tablist" aria-label="Filter exams" id="examTabs" hidden>
+    <button class="tab" type="button" role="tab" id="tab-open" data-group="open" aria-selected="true" aria-controls="examList">Open <span class="count">0</span></button>
+    <button class="tab" type="button" role="tab" id="tab-upcoming" data-group="upcoming" aria-selected="false" aria-controls="examList" tabindex="-1">Upcoming <span class="count">0</span></button>
+    <button class="tab" type="button" role="tab" id="tab-finished" data-group="finished" aria-selected="false" aria-controls="examList" tabindex="-1">Finished <span class="count">0</span></button>
+  </div>
+  <div class="skeleton" id="examsLoading" aria-label="Loading your exams"><span></span><span></span><span></span></div>
+  <div class="alert alert-err exams-alert" id="examsError" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>Could not load your exams. Refresh the page to try again.</div></div>
+  <div class="empty" id="examsEmpty" hidden>
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg></span>
+    <p class="empty-title">No exams are assigned to your classes yet</p>
+    <p>Your teacher publishes exams to a class. If you think you're missing one, check My Classes or ask your teacher.</p>
+    <a class="btn" href="{{ url_for('student.classes') }}">My Classes</a>
+  </div>
+  <p class="muted exams-note" id="groupEmpty" hidden></p>
+  <div class="table-wrap" id="examList" role="tabpanel" aria-labelledby="tab-open"></div>
+</section>
 {% endblock %}
 
 {% block scripts %}{{ super() }}

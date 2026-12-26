@@ -144,7 +144,7 @@ def test_a_student_added_to_the_class_later_sees_it_at_once(app, school, exam, c
 def test_the_dashboard_names_the_students_class_and_teacher(app, school, exam):
     alice = student(app, school, "alice")
     courses = alice.get("/api/student/overview").get_json()["courses"]
-    assert courses == [{"code": "CS200 – A", "teacher": TEACHER["name"]}]
+    assert courses == [{"code": "CS200 A", "teacher": TEACHER["name"]}]
 
     dave = student(app, school, "dave")
     assert dave.get("/api/student/overview").get_json()["courses"] == []

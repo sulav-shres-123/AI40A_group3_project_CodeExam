@@ -165,7 +165,8 @@ def test_owner_teacher_sees_class_with_students(client, login, new_class, user_i
     body = response.get_json()
     assert body["student_count"] == 1
     assert body["students"] == [
-        {"id": user_id(STUDENT), "name": STUDENT["name"], "email": STUDENT["email"]}]
+        {"id": user_id(STUDENT), "name": STUDENT["name"], "email": STUDENT["email"],
+         "active": True}]
     assert b"password" not in response.data
 
 

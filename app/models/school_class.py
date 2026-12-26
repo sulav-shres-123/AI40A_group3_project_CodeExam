@@ -97,14 +97,17 @@ class SchoolClass(BaseModel):
             (self.id, student_id)) is not None
 
     def students(self):
-        """The students in this class as {id, name, email} dicts (never password_hash)."""
-        return self.db().fetch_all(
+        """The students in this class as {id, name, email, active} dicts (never password_hash)."""
+        rows = self.db().fetch_all(
             """
-            SELECT u.id, u.name, u.email
+            SELECT u.id, u.name, u.email, u.active
             FROM class_students cs JOIN users u ON u.id = cs.student_id
             WHERE cs.class_id = %s
             ORDER BY u.name, u.id
             """, (self.id,))
+        for row in rows:
+            row["active"] = bool(row["active"])
+        return rows
 
     def has_exams(self):
         """True if any exam is assigned to this class (then it can't be deleted)."""
@@ -126,4 +129,6 @@ class SchoolClass(BaseModel):
             "teacher_id": self.teacher_id,
             "teacher_name": self.teacher_name,
             "student_count": self.student_count,
+            # A class with exams can't be deleted; the admin page disables Delete for it.
+            "has_exams": self.has_exams(),
         }

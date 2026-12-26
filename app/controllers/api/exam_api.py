@@ -13,6 +13,7 @@ from app.controllers.api.helpers import parse_datetime, parse_number
 from app.models.exam import Exam
 from app.models.question import Question
 from app.models.school_class import SchoolClass
+from app.services import clock
 
 MAX_TITLE = 255
 MAX_LANGUAGE = 50
@@ -117,8 +118,12 @@ class ExamApiController(ExamContentController):
         is_admin = self.is_admin
         items = Exam.list_overview(teacher_id=None if is_admin else self.current_user.id,
                                    status=status)
-        if not is_admin:
-            for item in items:
+        # Read-only figures for the list: students in the exam's classes, started, submitted.
+        from app.services.dashboard_data import exam_session_counts
+        counts = exam_session_counts([item["id"] for item in items])
+        for item in items:
+            item["sessions"] = counts.get(item["id"], {"students": 0, "started": 0, "submitted": 0})
+            if not is_admin:
                 item.pop("teacher_name", None)
         return self.ok(items)
 
@@ -199,14 +204,31 @@ class ExamApiController(ExamContentController):
         exam, failure = self.owned_exam(exam_id)
         if failure:
             return failure
-        return self.ok(exam.set_status("archived").to_dict())
+        previous = exam.status
+        with self.transaction():
+            exam = exam.set_status("archived")
+            self.audit("exam.archived", "exam", exam.id,
+                       {"status": "archived", "previous_status": previous})
+        return self.ok(exam.to_dict())
 
     def unarchive(self, exam_id):
+        """Bring an archived exam back. Once students have started it goes back to published
+        while its window is still open, so an archive by mistake doesn't end it for those who
+        haven't started; after the window it is closed. Untouched exams go back to drafts."""
         exam, failure = self.owned_exam(exam_id)
         if failure:
             return failure
-        status = "closed" if exam.has_started() else "draft"
-        return self.ok(exam.set_status(status).to_dict())
+        if exam.status != "archived":
+            return self.error("Only an archived exam can be unarchived.", status=409)
+        if exam.has_started():
+            window_open = exam.closes_at is None or clock.now() < exam.closes_at
+            status = "published" if window_open else "closed"
+        else:
+            status = "draft"
+        with self.transaction():
+            exam = exam.set_status(status)
+            self.audit("exam.unarchived", "exam", exam.id, {"status": status})
+        return self.ok(exam.to_dict())
 
     def set_classes(self, exam_id):
         """Replace the classes this exam is assigned to (US-08)."""
@@ -266,7 +288,7 @@ class ExamApiController(ExamContentController):
         if problems:
             message = "This exam can't be published yet."
             return self.ok({
-                "error": "validation",
+                "error": "conflict",
                 "message": message,
                 "fields": {"publish": message},
                 "problems": problems,

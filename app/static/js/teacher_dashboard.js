@@ -2,6 +2,10 @@ const $ = (id) => document.getElementById(id);
 const form = $("examForm");
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); }
+const icon = (name, cls) => `<svg class="${cls || "icon"}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const pad2 = (n) => String(n).padStart(2, "0");
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /* ---------- server helpers (US-02 exams, US-04 questions) ---------- */
 function csrfToken() {
@@ -108,12 +112,12 @@ async function syncTests(q) {
 let teacherClasses = null;           // null until GET /api/classes has answered
 const selectedClassIds = new Set();  // class ids ticked in the exam form
 async function loadClasses() {
-  $("classList").innerHTML = `<p class="hint">Loading your classes…</p>`;
+  $("classList").innerHTML = `<p class="muted small">Loading your classes…</p>`;
   try {
     teacherClasses = await api("/api/classes");
   } catch (err) {
     teacherClasses = null;
-    $("classList").innerHTML = `<p class="error">${esc(err.message || "Could not load your classes.")}</p>`;
+    $("classList").innerHTML = `<p class="error-text">${esc(err.message || "Could not load your classes.")}</p>`;
     renderSummary();
     return;
   }
@@ -124,10 +128,12 @@ function renderClassList() {
   $("classList").innerHTML = teacherClasses.length
     ? teacherClasses.map((c) => {
         const n = Number(c.student_count) || 0;
-        return `<label class="class-option"><input type="checkbox" name="class_ids" value="${Number(c.id)}" ${selectedClassIds.has(c.id) ? "checked" : ""}>
-          <span>${esc(c.name)} – ${esc(c.section)} (${n} ${n === 1 ? "student" : "students"})</span></label>`;
+        return `<label class="check class-option"><input type="checkbox" name="class_ids" value="${Number(c.id)}" ${selectedClassIds.has(c.id) ? "checked" : ""}>
+          ${esc(c.name)} ${esc(c.section)} <span class="muted small">${n} ${n === 1 ? "student" : "students"}</span></label>`;
       }).join("")
-    : `<p class="hint">You have no classes yet. Ask an admin to create one.</p>`;
+    : `<p class="muted small">You have no classes yet. Ask an admin to create one.</p>`;
+  if (typeof examLocked === "function" && examLocked())
+    $("classList").querySelectorAll("input").forEach((box) => { box.disabled = true; });
   renderSummary();
 }
 function pickedClasses() {
@@ -179,49 +185,64 @@ function problems(q) {
   else if (!goodTests(q).length) p.push("Add at least one test case.");
   return p;
 }
-function metaHTML(q) {
-  const t = goodTests(q), vis = t.filter((x) => !x.hidden).length, hid = t.length - vis;
-  const tests = t.length ? `<span class="auto">Auto-graded (${vis} visible, ${hid} hidden tests)</span>` : `<span class="warn">No test cases yet</span>`;
-  return `Points: ${q.points || 0} · ${tests} · ${LANGS[q.lang].label}${q.starter.trim() ? " · Starter ready" : ""}`;
-}
 // tiny Markdown preview: **bold**, `code`, line breaks (everything else is escaped)
 const md = (text) => esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\n/g, "<br>") || '<span class="muted">Nothing to preview yet.</span>';
 
 /* ================= PAGE 1: exam + question list ================= */
+function testsCell(q) {
+  const t = goodTests(q), vis = t.filter((x) => !x.hidden).length, hid = t.length - vis;
+  if (!t.length) return `<span class="tag tag-warn">No test cases yet</span>`;
+  if (!hid) return `<span class="tag tag-warn">No hidden test</span>`;
+  const cells = t.map((x) => `<i class="${x.hidden ? "h" : "p"}"></i>`).join("");
+  const label = `${vis} sample, ${hid} hidden`;
+  return `<span class="strip-row"><span class="strip" role="img" aria-label="${label}">${cells}</span><span class="small">${label}</span></span>`;
+}
 function renderRows() {
-  $("qRows").innerHTML = questions.length ? questions.map((q, i) => `
-    <div class="qrow" data-id="${q.id}">
-      <span class="qnum">Q${i + 1}</span>
-      <div><div class="qtitle">${esc(q.title)}</div>
-        ${q.topic ? `<div class="qmeta">${esc(q.topic)}</div>` : ""}
-        <div class="qmeta">${metaHTML(q)}</div></div>
-      <span class="status" title="Ready">✔</span>
-      <div class="qactions">
-        <button type="button" class="btn small" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
-        <button type="button" class="btn small" data-act="down" ${i === questions.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
-        <button type="button" class="btn small" data-act="edit">Edit</button>
-        <button type="button" class="btn small danger" data-act="del">Delete</button>
-      </div>
-    </div>`).join("")
-    : `<div class="empty"><p>No questions yet.</p><button type="button" class="btn primary" data-act="add">+ Add your first question</button></div>`;
+  $("qRows").innerHTML = questions.length ? `<div class="table-wrap"><table class="stack-table">
+    <thead><tr><th>Question</th><th class="num">Points</th><th>Tests</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>${questions.map((q, i) => `
+    <tr class="qrow" data-id="${q.id}">
+      <td class="first"><span class="title">${esc(q.title)}</span><span class="sub">Question ${i + 1}${q.topic ? ", " + esc(q.topic) : ""}</span></td>
+      <td class="num" data-label="Points">${Number(q.points) || 0}</td>
+      <td data-label="Tests">${testsCell(q)}</td>
+      <td class="cell-actions">${examLocked()
+        ? `<button type="button" class="btn btn-sm btn-ghost" data-act="edit">Edit text</button>`
+        : `<button type="button" class="btn btn-sm btn-ghost btn-icon q-up" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(q.title)} up">${icon("chev-d")}</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="down" ${i === questions.length - 1 ? "disabled" : ""} aria-label="Move ${esc(q.title)} down">${icon("chev-d")}</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-act="edit">Edit</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="del" aria-label="Remove ${esc(q.title)}">${icon("trash")}</button>`}
+      </td>
+    </tr>`).join("")}</tbody></table></div>`
+    : `<div class="empty"><span class="empty-icon">${icon("code")}</span><p class="empty-title">No questions yet</p><p>Add a question with sample and hidden tests. Students only ever see the samples.</p><button type="button" class="btn btn-primary" data-act="add">Add question</button></div>`;
   renderSummary();
 }
-const fmt = (d) => d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// "Tue 22 Dec, 09:00" in the teacher's own time zone, as everywhere else in CodeExam.
+const fmt = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 function renderSummary() {
   const dur = Number(form.duration.value) || 0;
   const picked = pickedClasses();
   $("sClasses").textContent = picked.length
-    ? picked.map((c) => `${c.name} – ${c.section}`).join(", ")
+    ? picked.map((c) => `${c.name} ${c.section}`).join(", ")
     : "None yet";
   $("sStudents").textContent = picked.reduce((s, c) => s + (Number(c.student_count) || 0), 0);
-  $("sDur").textContent = dur + " min";
+  $("sDur").textContent = dur;
   $("sCount").textContent = questions.length;
   $("sPoints").textContent = questions.reduce((s, q) => s + (Number(q.points) || 0), 0);
   const start = form.start.value ? new Date(form.start.value) : null;
   const closes = form.closes.value ? new Date(form.closes.value) : null;
   $("sStart").textContent = start ? fmt(start) : "Not set";
-  $("sEnd").textContent = closes ? fmt(closes) : "—";
+  $("sEnd").textContent = closes ? fmt(closes) : "Not set";
   $("sPicked").innerHTML = questions.map((q) => `<li>${esc(q.title)} (${q.points})</li>`).join("");
+  // What publishing needs, ticked off as the form fills in. The server's publish-check decides.
+  const checks = [
+    ["A class is assigned", selectedClassIds.size > 0],
+    ["A question has a hidden test", questions.some((q) => goodTests(q).some((t) => t.hidden))]
+  ];
+  // The window only shows up here when something is wrong with it.
+  if (!form.start.value || !form.closes.value) checks.push(["Opens and Closes are set", false]);
+  else if (closeTimeProblem()) checks.push(["Closes is after Opens", false]);
+  $("sChecklist").innerHTML = checks.map(([text, ok]) =>
+    `<li>${icon(ok ? "check" : "x", "icon " + (ok ? "ok" : "no"))}<span>${text}</span></li>`).join("");
 }
 
 /* ---------- close time (US-08): defaults to start + duration until edited by hand ---------- */
@@ -249,18 +270,20 @@ function openEditor(q) {
   editingId = q ? q.id : null;
   draft = q ? JSON.parse(JSON.stringify(q)) : newQuestion();
   draft.lang = "Python";   // questions are Python only for now
-  $("qPageTitle").textContent = q ? "Edit Question" : "Add Question";
+  $("qPageTitle").textContent = q ? "Edit question" : "Add question";
+  $("backLabel").textContent = form.title.value.trim() || "Back to exam";
   renderEditor();
   location.hash = "question";
 }
 $("addQ").addEventListener("click", () => openEditor(null));
-$("importBtn").addEventListener("click", () => toast("Question bank import will be connected later"));
 $("qRows").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "add") return openEditor(null);
-  const i = questions.findIndex((q) => q.id === Number(b.closest(".qrow").dataset.id));
+  const row = b.closest(".qrow");
+  if (!row) return;
+  const i = questions.findIndex((q) => q.id === Number(row.dataset.id));
   if (b.dataset.act === "edit") return openEditor(questions[i]);
-  if (b.dataset.act === "del" && confirm("Delete this question?")) {
+  if (b.dataset.act === "del" && await confirmAction({ title: "Delete this question?", body: "Its test cases are deleted with it.", confirm: "Delete question", danger: true })) {
     const q = questions[i];
     if (editingExamId && q.server) {
       b.disabled = true;
@@ -280,70 +303,59 @@ $("qRows").addEventListener("click", async (e) => {
 });
 
 /* ================= PAGE 2: question editor ================= */
-function testRow(t, i) {
-  return `<div class="test" data-t="${i}">
-    <textarea rows="2" data-tf="input" placeholder="2 3" aria-label="Test input">${esc(t.input)}</textarea>
-    <textarea rows="2" data-tf="output" placeholder="5" aria-label="Expected output">${esc(t.output)}</textarea>
-    <select data-tf="hidden" aria-label="Visibility"><option value="0" ${t.hidden ? "" : "selected"}>Visible</option><option value="1" ${t.hidden ? "selected" : ""}>Hidden</option></select>
-    <button type="button" class="btn small danger" data-act="delTest" aria-label="Remove test case">✕</button>
-  </div>`;
+function testRow(t, i, locked) {
+  const n = i + 1;
+  const ro = locked ? " readonly" : "";
+  return `<tr class="test" data-t="${i}">
+    <td class="num">${n}</td>
+    <td><textarea class="mono" rows="1" data-tf="input" placeholder="2 3" aria-label="Input for test ${n}"${ro}>${esc(t.input)}</textarea></td>
+    <td><textarea class="mono" rows="1" data-tf="output" placeholder="5" aria-label="Expected output for test ${n}"${ro}>${esc(t.output)}</textarea></td>
+    <td><input type="checkbox" data-tf="hidden" ${t.hidden ? "checked" : ""} aria-label="Test ${n} hidden"${locked ? " disabled" : ""}></td>
+    <td>${locked ? "" : `<button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="delTest" aria-label="Remove test ${n}">${icon("trash")}</button>`}</td>
+  </tr>`;
 }
 function renderEditor() {
-  const q = draft, L = LANGS[q.lang];
+  const q = draft;
+  const testsLocked = examLocked() && Boolean(editingId);
   $("qForm").innerHTML = `
-    <div class="qtop">
-      <div>
-        <input class="titlein" data-f="title" value="${esc(q.title)}" placeholder="Question title" aria-label="Question title" maxlength="100">
-        <input class="topicin" data-f="topic" value="${esc(q.topic)}" placeholder="Topic, e.g. Data Structures &amp; Space-Time Tradeoffs" aria-label="Topic">
-        <select class="topicin" data-f="difficulty" aria-label="Difficulty">
-          ${["Easy", "Medium", "Hard"].map((level) => `<option value="${level}" ${q.difficulty === level ? "selected" : ""}>${level}</option>`).join("")}
-        </select>
+    <div class="alert alert-err editor-error" id="editorErr" role="alert"></div>
+    <div class="form-grid">
+      <div class="field full"><label for="qTitle">Title</label><input id="qTitle" type="text" data-f="title" value="${esc(q.title)}" maxlength="100" autocomplete="off"></div>
+      <div class="field"><label for="qTopic">Topic</label><input id="qTopic" type="text" data-f="topic" value="${esc(q.topic)}" placeholder="e.g. Strings"></div>
+      <div class="field"><label for="qDifficulty">Difficulty</label><select id="qDifficulty" data-f="difficulty">
+        ${["Easy", "Medium", "Hard"].map((level) => `<option value="${level}" ${q.difficulty === level ? "selected" : ""}>${level}</option>`).join("")}
+      </select></div>
+      <div class="field"><label for="qPoints">Points</label><input id="qPoints" type="number" data-f="points" min="1" max="100" value="${q.points}"${examLocked() && editingId ? " disabled" : ""}></div>
+      <div class="field"><label for="qLang">Language</label><input id="qLang" type="text" value="Python 3" readonly></div>
+      <div class="field full"><label for="qStatement">Problem statement</label>
+        <textarea id="qStatement" data-f="body" rows="7" placeholder="Describe the task, the input and output format, and any constraints." aria-describedby="qStatementHint">${esc(q.body)}</textarea>
+        <span class="hint" id="qStatementHint">You can use **bold** and \`code\`.</span>
+        <details class="statement-preview"${q.split ? " open" : ""}><summary>Preview</summary><div class="preview" id="preview">${md(q.body)}</div></details>
       </div>
-      <label class="pointsbox">Points: <input type="number" data-f="points" min="1" max="100" value="${q.points}"></label>
-    </div>
-
-    <div>
-      <div class="block-head"><span>Problem statement <span class="hint">(Markdown: **bold**, \`code\`)</span></span>
-        <span class="toggle"><button type="button" class="btn small ${q.split ? "" : "on"}" data-act="edit">Edit</button><button type="button" class="btn small ${q.split ? "on" : ""}" data-act="split">Split preview</button></span>
-      </div>
-      <div class="stmt ${q.split ? "split" : ""}">
-        <textarea data-f="body" rows="7" placeholder="Describe the task, the input and output format, and any constraints." aria-label="Problem statement">${esc(q.body)}</textarea>
-        <div class="preview" id="preview">${md(q.body)}</div>
-      </div>
-    </div>
-
-    <div class="limits">
-      <div class="limit"><span>⏱ CPU time limit</span><span class="num"><input type="number" data-f="cpu" min="100" max="20000" step="100" value="${q.cpu}" aria-label="CPU time limit in ms"><span class="unit">ms</span></span></div>
-      <div class="limit"><span>▤ Memory allocation</span><span class="num"><input type="number" data-f="mem" min="16" max="2048" step="16" value="${q.mem}" aria-label="Memory in MB"><span class="unit">MB</span></span></div>
-    </div>
-
-    <div>
-      <div class="block-head"><span>&lt;/&gt; Starter code boilerplate</span>
-        <select data-f="lang" aria-label="Language"><option value="Python" selected>${LANGS.Python.label}</option></select>
-      </div>
-      <div class="code">
-        <div class="bar"><span>${L.file}</span><span>Pre-populated in candidate terminal</span></div>
-        <textarea data-f="starter" rows="10" spellcheck="false" aria-label="Starter code">${esc(q.starter)}</textarea>
+      <div class="field full"><span class="label section-label" id="qStarterLabel">Starter code</span>
+        <div class="starter"><textarea class="code starter-input" data-f="starter" rows="8" spellcheck="false" aria-labelledby="qStarterLabel" aria-describedby="qStarterHint">${esc(q.starter)}</textarea></div>
+        <span class="hint" id="qStarterHint">Students see this code in their editor when they open the question.</span>
       </div>
     </div>
-
-    <div>
-      <div class="block-head"><span>Test cases <span class="hint">(visible ones are shown to students; hidden ones are only for grading)</span></span></div>
-      <button type="button" class="btn small" data-act="addTest" style="margin-top:8px">+ Add test case</button>
-      <div class="tests">${q.tests.map(testRow).join("")}</div>
-    </div>
-
-    <p class="error" id="editorErr" role="alert"></p>
-    <div class="editor-foot">
-      <button type="button" class="btn" data-act="cancel">Cancel</button>
-      <button type="submit" class="btn primary">${editingId ? "Save changes" : "Save question"}</button>
+    <fieldset class="stack-s test-fieldset">
+      <legend class="label section-label">Test cases</legend>
+      <div class="table-wrap"><table class="author-tests"><thead><tr><th>#</th><th>Input</th><th>Expected output</th><th>Hidden</th><th><span class="sr-only">Remove</span></th></tr></thead>
+        <tbody>${q.tests.map((t, i) => testRow(t, i, testsLocked)).join("")}</tbody></table></div>
+      <p class="muted small">${testsLocked
+        ? "Students have started this exam, so points and test cases are fixed. You can still correct the title, statement and starter code."
+        : "Trailing spaces and blank lines at the end are ignored when outputs are compared."}</p>
+      ${testsLocked ? "" : `<div><button type="button" class="btn btn-sm" data-act="addTest">${icon("plus")}Add test case</button></div>`}
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">${editingId ? "Save changes" : "Save question"}</button>
+      <button type="button" class="btn btn-ghost" data-act="cancel">Cancel</button>
     </div>`;
 }
 $("qForm").addEventListener("input", (e) => {
   const f = e.target.dataset.f, tf = e.target.dataset.tf;
   if (tf) {
     const t = draft.tests[Number(e.target.closest(".test").dataset.t)];
-    if (tf === "hidden") t.hidden = e.target.value === "1"; else t[tf] = e.target.value;
+    if (tf === "hidden") t.hidden = e.target.checked; else t[tf] = e.target.value;
   } else if (f === "lang") {
     const wasDefault = !draft.starter.trim() || draft.starter === LANGS[draft.lang].tpl;
     draft.lang = e.target.value;
@@ -357,18 +369,19 @@ $("qForm").addEventListener("input", (e) => {
 });
 // Tab key inserts spaces in the starter code editor
 $("qForm").addEventListener("keydown", (e) => {
-  if (e.key === "Tab" && e.target.dataset.f === "starter") {
+  if (e.key === "Tab" && !e.shiftKey && e.target.dataset.f === "starter") {
     e.preventDefault();
     e.target.setRangeText("    ", e.target.selectionStart, e.target.selectionEnd, "end");
     e.target.dispatchEvent(new Event("input", { bubbles: true }));
   }
 });
+$("qForm").addEventListener("toggle", (e) => {
+  if (draft && e.target.classList && e.target.classList.contains("statement-preview")) draft.split = e.target.open;
+}, true);
 $("qForm").addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
   if (act === "cancel") return leaveEditor();
-  if (act === "edit") draft.split = false;
-  if (act === "split") draft.split = true;
   if (act === "addTest") draft.tests.push(blankTest());
   if (act === "delTest") {
     const index = Number(b.closest(".test").dataset.t);
@@ -432,8 +445,8 @@ $("qForm").addEventListener("submit", async (e) => {
   $("qErr").textContent = "";
   leaveEditor();
 });
-$("backBtn").addEventListener("click", () => {
-  if (!draft || confirm("Leave without saving this question?")) leaveEditor();
+$("backBtn").addEventListener("click", async () => {
+  if (!draft || await confirmAction({ title: "Leave without saving?", body: "What you typed for this question will be lost.", confirm: "Leave", danger: true })) leaveEditor();
 });
 function leaveEditor() { draft = null; editingId = null; location.hash = "create"; }
 
@@ -444,6 +457,23 @@ let examFilter = "";     // "" = All; otherwise draft, published or closed
 let showArchived = false; // the table shows archived exams only
 let editingExamId = null;
 let loadedExam = null;   // the exam as the server returned it while editing
+// #55: once students have started, the server refuses class, question and test changes,
+// so the editor doesn't offer them
+const examLocked = () => Boolean(loadedExam && loadedExam.can_delete === false);
+function applyExamLock() {
+  const locked = examLocked();
+  $("importBtn").hidden = locked;
+  $("addQ").hidden = locked;
+  $("cancelBtn").hidden = locked;
+  const schedule = form.querySelector('[data-status="Scheduled"]');
+  const draftBtn = form.querySelector('[data-status="Draft"]');
+  if (schedule) schedule.hidden = locked;
+  if (draftBtn) draftBtn.textContent = locked ? "Save changes" : "Save draft";
+  if (draftBtn) draftBtn.classList.toggle("btn-primary", locked);
+  const checklist = $("sChecklist");
+  if (checklist && checklist.parentElement) checklist.parentElement.hidden = locked;
+  $("classList").querySelectorAll("input").forEach((box) => { box.disabled = locked; });
+}
 const fromServer = (s) => (s ? new Date(s + "Z") : null);
 function toLocalInput(date) {
   if (!date) return "";
@@ -454,90 +484,136 @@ function toLocalInput(date) {
 function examStatus(e) {
   if (e.status === "draft") return "Draft";
   if (e.status === "archived") return "Archived";
-  if (e.status === "closed") return "Completed";
+  if (e.status === "closed") return "Closed";
   // published: the browser clock only picks the label, the server owns the window.
   const opens = fromServer(e.opens_at), closes = fromServer(e.closes_at), now = Date.now();
   if (opens && now < opens.getTime()) return "Scheduled";
-  if (closes && now >= closes.getTime()) return "Completed";
+  if (closes && now >= closes.getTime()) return "Closed";
   return "Live";
 }
 function classLabel(c) {
-  return c.name + (c.section ? " (" + c.section + ")" : "");
+  return c.name + (c.section ? " " + c.section : "");
+}
+const STATUS_TAGS = { Live: "tag tag-ok", Scheduled: "tag tag-info", Draft: "tag", Closed: "tag", Archived: "tag" };
+function studentsCell(e, s) {
+  const n = e.sessions || { students: 0, started: 0, submitted: 0 };
+  if (s === "Draft" || s === "Archived") return `<span class="muted">${s === "Draft" ? "Not published" : "Archived"}</span>`;
+  if (s === "Closed") return `<span class="num">${n.submitted} / ${n.students}</span><span class="sub">submitted</span>`;
+  return `<span class="num">${n.started} / ${n.students}</span>${s === "Live" ? `<span class="sub">started</span>` : ""}`;
 }
 function examTable(list) {
-  return `<div class="table-wrap"><table>
-    <thead><tr><th>Exam</th><th>Classes</th><th>Starts</th><th>Duration</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${list.map((e) => { const s = examStatus(e); const start = fromServer(e.opens_at);
+  return `<div class="table-wrap"><table class="stack-table exam-table">
+    <thead><tr><th>Exam</th><th>Window</th><th>Students</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>${list.map((e) => { const s = examStatus(e); const start = fromServer(e.opens_at); const end = fromServer(e.closes_at);
       const classes = (e.classes || []).map(classLabel).join(", ") || "No class";
-      return `<tr data-id="${e.id}">
-      <td><strong>${esc(e.title)}</strong></td><td>${esc(classes)}</td>
-      <td>${start ? fmt(start) : "Not set"}</td><td>${e.duration_minutes} min</td>
-      <td>${e.question_count} · ${Number(e.total_points) || 0} marks</td>
-      <td><span class="pill ${s}">${s}</span></td>
-      <td>${e.status === "archived"
-        ? `<button type="button" class="btn small" data-act="unarchive">Unarchive</button>`
-        : `<button type="button" class="btn small" data-act="edit">Edit</button><a class="btn small" href="/teacher/exams/${Number(e.id)}/monitor">Live monitor</a><a class="btn small" href="/teacher/exams/${Number(e.id)}/results">Results</a><button type="button" class="btn small" data-act="extensions">Extra time</button>${e.status === "published" && !e.has_started
-            ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" class="btn small" data-act="archive">Archive</button>${e.has_started
-            ? "" : `<button type="button" class="btn small danger" data-act="del">Delete</button>`}`}</td>
+      const id = Number(e.id);
+      const primary = e.status === "archived"
+        ? `<button type="button" class="btn btn-sm" data-act="unarchive">Unarchive</button>`
+        : s === "Live" ? `<a class="btn btn-sm" href="/teacher/exams/${id}/monitor">Monitor</a>`
+        : s === "Closed" ? `<a class="btn btn-sm" href="/teacher/grading?exam_id=${id}">Check answers</a>`
+        : `<button type="button" class="btn btn-sm" data-act="edit">${s === "Draft" ? "Continue editing" : "Edit"}</button>`;
+      const menu = e.status === "archived" ? "" : `<details class="menu"><summary class="btn btn-sm btn-ghost btn-icon" aria-label="More actions for ${esc(e.title)}">${icon("more")}</summary><div class="menu-list" role="menu">${s !== "Live" ? `<a href="/teacher/exams/${id}/monitor" role="menuitem">Live monitor</a>` : ""}<a href="/teacher/exams/${id}/results" role="menuitem">Results</a>${s === "Live" ? `<a href="/teacher/grading?exam_id=${id}" role="menuitem">Check answers</a>` : ""}<button type="button" role="menuitem" data-act="extensions">Time extensions</button>${s === "Live" || s === "Closed" ? `<button type="button" role="menuitem" data-act="edit">View details</button>` : ""}<hr>${e.status === "published" && !e.has_started
+            ? `<button type="button" class="btn small" data-act="unpublish">Unpublish</button>` : ""}<button type="button" role="menuitem" data-act="archive">Archive</button>${e.has_started
+            ? "" : `<button type="button" class="btn small danger" data-act="del">Delete</button>`}</div></details>`;
+      return `<tr data-id="${id}"${s === "Live" ? ' class="is-live"' : ""}>
+      <td class="first"><span class="title">${esc(e.title)}</span><span class="sub">${esc(classes)}, ${e.question_count} question${e.question_count === 1 ? "" : "s"}, ${e.duration_minutes} min</span></td>
+      <td data-label="Window">${start ? fmt(start) : "Not set"}${end ? " to " + fmt(end) : ""}</td>
+      <td data-label="Students">${studentsCell(e, s)}</td>
+      <td data-label="Status"><span class="${STATUS_TAGS[s] || "tag"}">${s}</span></td>
+      <td class="cell-actions">${primary} ${menu}</td>
     </tr>`; }).join("")}</tbody></table></div>`;
 }
-const emptyExams = `<div class="empty" style="margin-top:12px"><p>You haven't created any exams yet.</p><button type="button" class="btn primary" data-act="new">+ Create your first exam</button></div>`;
-const emptyFiltered = `<div class="empty" style="margin-top:12px"><p>No exams with this status.</p></div>`;
-const emptyArchived = `<div class="empty" style="margin-top:12px"><p>No archived exams.</p></div>`;
+const emptyExams = `<div class="empty"><span class="empty-icon">${icon("exam")}</span><p class="empty-title">You haven't created an exam yet</p><p>Create an exam, add questions with sample and hidden tests, assign a class, then schedule it.</p><button type="button" class="btn btn-primary" data-act="new">Create exam</button></div>`;
+const emptyFiltered = `<div class="empty"><span class="empty-icon">${icon("exam")}</span><p class="empty-title">No exams with this status</p><p>Choose another tab to see the rest of your exams.</p></div>`;
+const emptyArchived = `<div class="empty"><span class="empty-icon">${icon("exam")}</span><p class="empty-title">No archived exams</p><p>Archived exams are kept here with their results.</p></div>`;
 
 async function loadExams() {
-  $("today").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  $("examList").innerHTML = `<div class="empty"><p>Loading…</p></div>`;
-  const query = showArchived
-    ? "?status=archived"
-    : (examFilter ? "?status=" + encodeURIComponent(examFilter) : "");
+  $("examLoading").hidden = false;
+  $("examList").innerHTML = "";
   try {
-    // The table shows the filtered list; the stat cards always count every non-archived exam.
-    const [shown, all] = await Promise.all([
-      api("/api/exams" + query),
-      showArchived || examFilter ? api("/api/exams") : Promise.resolve(null)
+    // Every non-archived exam is loaded once; the tabs filter it here. Archived exams are separate.
+    const [all, archived] = await Promise.all([
+      api("/api/exams"),
+      showArchived ? api("/api/exams?status=archived") : Promise.resolve(null)
     ]);
-    exams = shown;
-    allExams = all || shown;
+    allExams = all;
+    exams = showArchived ? archived : (examFilter ? all.filter((e) => examStatus(e) === examFilter) : all);
   } catch (err) {
-    $("examList").innerHTML = `<div class="empty"><p>${esc(err.message || "Could not load your exams.")}</p></div>`;
+    $("examLoading").hidden = true;
+    $("examList").innerHTML = `<div class="alert alert-err exam-error" role="alert">${icon("alert")}<div>${esc(err.message || "Could not load your exams.")}</div></div>`;
     return;
   }
+  $("examLoading").hidden = true;
   renderDashboard();
 }
 function renderFilterButtons() {
+  const counts = { "": allExams.length };
+  allExams.forEach((e) => { const s = examStatus(e); counts[s] = (counts[s] || 0) + 1; });
   document.querySelectorAll("#examFilters [data-filter]").forEach((b) => {
     const on = !showArchived && b.dataset.filter === examFilter;
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    b.tabIndex = on || (showArchived && b.dataset.filter === "") ? 0 : -1;
     b.disabled = showArchived;
+    const count = b.querySelector("[data-count]");
+    if (count) count.textContent = counts[b.dataset.filter] || 0;
   });
   $("showArchived").checked = showArchived;
+}
+// "4d 04h", "3h 12m" or "12m" until the given time.
+function untilText(date) {
+  const minutes = Math.max(0, Math.round((date.getTime() - Date.now()) / 60000));
+  const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;
+  if (d) return `${d}d ${pad2(h)}h`;
+  return h ? `${h}h ${pad2(m)}m` : `${m}m`;
+}
+function renderLiveCard(liveExam) {
+  const card = $("liveCard");
+  if (!liveExam) { card.hidden = true; return; }
+  const n = liveExam.sessions || { students: 0, started: 0, submitted: 0 };
+  const running = Math.max(0, n.started - n.submitted), waiting = Math.max(0, n.students - n.started);
+  const pct = (x) => (n.students ? Math.round((x / n.students) * 100) : 0) + "%";
+  const closes = fromServer(liveExam.closes_at);
+  const classes = (liveExam.classes || []).map(classLabel).join(", ") || "No class";
+  $("liveTitle").textContent = liveExam.title;
+  $("liveMeta").textContent = `${classes}, ${n.students} student${n.students === 1 ? "" : "s"}.` + (closes ? ` Closes ${fmt(closes)}.` : "");
+  $("liveMeterOk").style.width = pct(n.submitted);
+  $("liveMeterRun").style.width = pct(running);
+  $("liveMeter").setAttribute("aria-label", `${n.submitted} submitted, ${running} in progress, ${waiting} not started`);
+  $("liveDone").textContent = `${n.submitted} submitted, ${running} in progress`;
+  $("liveWaiting").textContent = `${waiting} not started`;
+  $("liveCloses").textContent = closes ? untilText(closes) : "No close time";
+  $("liveMonitor").href = `/teacher/exams/${Number(liveExam.id)}/monitor`;
+  card.hidden = false;
 }
 function renderDashboard() {
   const st = allExams.map(examStatus);
   const live = st.filter((s) => s === "Live").length;
-  $("stTotal").textContent = allExams.length;
-  $("stUpcoming").textContent = st.filter((s) => s === "Scheduled").length;
-  $("stLive").textContent = live;
-  $("stDraft").textContent = st.filter((s) => s === "Draft").length;
-  $("navLiveCount").textContent = live + " Live";
+  $("navLiveCount").textContent = live + " live";
   $("navLive").hidden = live === 0;
-  const liveExam = exams.find((e) => examStatus(e) === "Live");
+  // the card features a live exam someone is still sitting or can still start (#66):
+  // once every student has submitted there is nothing left to watch
+  const liveExams = allExams.filter((e) => examStatus(e) === "Live");
+  const stillRunning = (e) => {
+    const n = e.sessions;
+    return !n || !n.students || n.submitted < n.students;
+  };
+  const liveExam = liveExams.find(stillRunning) || null;
+  renderLiveCard(liveExam);
   const navMonitor = $("navMonitor");
-  if (navMonitor) {
-    navMonitor.href = liveExam ? `/teacher/exams/${Number(liveExam.id)}/monitor` : "#dashboard";
-    navMonitor.title = liveExam ? `Open live monitor for ${liveExam.title}` : "No exam is live right now";
+  const monitored = liveExam || liveExams[0];
+  if (navMonitor && monitored) {
+    navMonitor.href = `/teacher/exams/${Number(monitored.id)}/monitor`;
+    navMonitor.title = `Open live monitor for ${monitored.title}`;
   }
   renderFilterButtons();
   $("examList").innerHTML = exams.length
     ? examTable(exams)
     : (showArchived ? emptyArchived : (allExams.length ? emptyFiltered : emptyExams));
 }
-function startNewExam() {
+async function startNewExam() {
   if (onExtensionPage()) { location.href = "/teacher/dashboard#create"; return; }
   const inForm = !$("examView").hidden || !$("questionView").hidden;
-  if (inForm && (form.title.value.trim() || questions.length) && !confirm("Start a new exam? What you typed so far will be cleared.")) return;
+  if (inForm && (form.title.value.trim() || questions.length) && !(await confirmAction({ title: "Start a new exam?", body: "What you typed so far will be cleared.", confirm: "Start new exam", danger: true }))) return;
   draft = null; resetAll(); editingExamId = null; location.hash = "create";
   if (location.hash === "#create") route();
 }
@@ -587,6 +663,8 @@ async function openExam(examId) {
     questions.push(q);
   }
   if (testsFailed) toast("Some test cases could not be loaded.");
+  applyExamLock();
+  renderRows();
 
   location.hash = "create";
   route();
@@ -594,11 +672,24 @@ async function openExam(examId) {
 async function onExamTableClick(ev) {
   const b = ev.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "new") return startNewExam();
-  const examId = Number(b.closest("tr").dataset.id);
+  const examRow = b.closest("tr[data-id]");
+  if (!examRow) return;
+  const examId = Number(examRow.dataset.id);
   if (b.dataset.act === "edit") return openExam(examId);
   if (b.dataset.act === "extensions") return openExtensions(examId);
   if (b.dataset.act === "archive") {
-    if (!confirm("Archive this exam? You can unarchive it later.")) return;
+    const archived = exams.find((e) => e.id === examId);
+    const live = archived && examStatus(archived) === "Live";
+    const ok = await confirmAction(live ? {
+      title: "Archive a live exam?",
+      body: "This exam is open now. Students who have not started can no longer start it. Students already writing keep their time and are submitted at their deadline.",
+      confirm: "Archive live exam", danger: true
+    } : {
+      title: "Archive this exam?",
+      body: "It moves to the archived list with its results. You can unarchive it later.",
+      confirm: "Archive"
+    });
+    if (!ok) return;
     b.disabled = true;
     try {
       await api(`/api/exams/${examId}/archive`, { method: "POST" });
@@ -611,7 +702,7 @@ async function onExamTableClick(ev) {
     return;
   }
   if (b.dataset.act === "unpublish") {
-    if (!confirm("Unpublish this exam? Students will no longer see it, and it goes back to drafts.")) return;
+    if (!(await confirmAction({ title: "Unpublish this exam?", body: "Students will no longer see it, and it goes back to drafts.", confirm: "Unpublish" }))) return;
     b.disabled = true;
     try {
       await api(`/api/exams/${examId}/unpublish`, { method: "POST" });
@@ -630,7 +721,8 @@ async function onExamTableClick(ev) {
     b.disabled = true;
     try {
       const data = await api(`/api/exams/${examId}/unarchive`, { method: "POST" });
-      toast(data.status === "closed" ? "Moved to completed" : "Back to drafts");
+      toast({ published: "Exam restored. It is published again.", closed: "Exam restored as closed.",
+              draft: "Exam restored to drafts." }[data.status] || "Exam restored.");
       loadExams();
     } catch (err) {
       toast(err.message || "Could not unarchive the exam.");
@@ -639,7 +731,7 @@ async function onExamTableClick(ev) {
     return;
   }
   if (b.dataset.act !== "del") return;
-  if (!confirm("Delete this exam and all its questions?")) return;
+  if (!(await confirmAction({ title: "Delete this exam?", body: "The exam and all its questions are deleted. This can't be undone.", confirm: "Delete exam", danger: true }))) return;
   b.disabled = true;
   try {
     await api(`/api/exams/${examId}`, { method: "DELETE" });
@@ -655,7 +747,23 @@ $("examFilters").addEventListener("click", (e) => {
   const b = e.target.closest("[data-filter]"); if (!b) return;
   if (showArchived || b.dataset.filter === examFilter) return;
   examFilter = b.dataset.filter;
-  loadExams();
+  exams = examFilter ? allExams.filter((x) => examStatus(x) === examFilter) : allExams;
+  renderDashboard();
+});
+// Arrow keys move between the status tabs, as in every tab list.
+$("examFilters").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const tabs = [...document.querySelectorAll("#examFilters [data-filter]")];
+  const at = tabs.indexOf(document.activeElement);
+  if (at < 0) return;
+  const next = tabs[(at + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+  next.focus(); next.click(); e.preventDefault();
+});
+// One open "more" menu at a time; a click elsewhere closes it.
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("#examList details.menu[open]").forEach((menu) => {
+    if (!menu.contains(e.target) || e.target.closest("[data-act], a")) menu.open = false;
+  });
 });
 $("showArchived").addEventListener("change", (e) => {
   showArchived = e.target.checked;
@@ -666,19 +774,19 @@ document.addEventListener("click", (ev) => { if (ev.target.closest("[data-new]")
 $("newExamBtn").addEventListener("click", startNewExam);
 const sideCreate = $("sideCreate");
 if (sideCreate) sideCreate.addEventListener("click", startNewExam);
-$("toDash").addEventListener("click", () => {
-  if ((form.title.value.trim() || questions.length) && !confirm("Leave without saving this exam?")) return;
+$("toDash").addEventListener("click", async () => {
+  if ((form.title.value.trim() || questions.length) && !(await confirmAction({ title: "Leave without saving?", body: "What you typed for this exam will be lost.", confirm: "Leave", danger: true }))) return;
   location.hash = "dashboard";
 });
 
 /* ================= time extensions (US-09) ================= */
 let extExamId = null;
+// The same words, colours and icons as the live monitor.
 function extStatus(row) {
-  if (row.can_extend) return { label: "Active", cls: "active" };
-  if (row.status === "not_started") return { label: "Not started", cls: "" };
-  if (row.status === "submitted") return { label: "Submitted", cls: "submitted" };
-  if (row.status === "expired") return { label: "Expired", cls: "ended" };
-  return { label: "Ended", cls: "ended" };
+  if (row.can_extend) return { label: "In progress", cls: "active", icon: "clock" };
+  if (row.status === "not_started") return { label: "Not started", cls: "", icon: "" };
+  if (row.status === "submitted") return { label: "Submitted", cls: "submitted", icon: "check" };
+  return { label: "Time is up", cls: "ended", icon: "alert" };
 }
 function extSummary(row) {
   const parts = [];
@@ -699,6 +807,7 @@ async function loadExtensions(examId) {
   $("extError").textContent = "";
   $("extList").innerHTML = "";
   $("extLoading").hidden = false;
+  $("extError").textContent = "";
   let data;
   try {
     data = await api(`/api/exams/${examId}/sessions`);
@@ -713,46 +822,52 @@ async function loadExtensions(examId) {
   const exam = data.exam || {};
   $("extExamName").textContent = exam.title || "Exam";
   $("extExamMeta").textContent = `${exam.duration_minutes || 0} min duration` +
-    (exam.closes_at ? ` · closes ${fmt(fromServer(exam.closes_at))}` : "");
+    (exam.closes_at ? `, closes ${fmt(fromServer(exam.closes_at))}` : "");
   renderExtensions(data.students || []);
 }
+function clockText(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h ? `${h}:${pad2(m)}:${pad2(r)}` : `${pad2(m)}:${pad2(r)}`;
+}
+const EXT_TAGS = { active: "tag tag-info", submitted: "tag tag-ok", ended: "tag tag-warn", "": "tag" };
 function renderExtensions(students) {
   if (!students.length) {
-    $("extList").innerHTML = `<div class="empty"><p>No students are in this exam's classes yet.</p></div>`;
+    $("extList").innerHTML = `<div class="empty"><span class="empty-icon">${icon("clock")}</span><p class="empty-title">No students in this exam's classes yet</p><p>Assign a class to the exam to set extra time for its students.</p></div>`;
     return;
   }
-  $("extList").innerHTML = students.map((row) => {
+  $("extList").innerHTML = `<div class="table-wrap"><table class="stack-table ext-table">
+    <thead><tr><th>Student</th><th>Status</th><th>Deadline</th><th class="num">Time left</th><th>Extra time</th><th><span class="sr-only">Apply</span></th></tr></thead>
+    <tbody>${students.map((row) => {
     const st = extStatus(row);
-    const deadline = row.deadline_at ? fmt(fromServer(row.deadline_at)) : null;
-    const details = [];
-    if (deadline) details.push(`Deadline ${deadline}`);
-    details.push(extSummary(row));
-    if (row.can_extend) details.push(`${Math.floor(row.seconds_left / 60)} min left`);
-    const formHtml = row.can_extend
-      ? `<form class="ext-form" data-session-id="${Number(row.session_id)}" data-student-name="${esc(row.name)}">
-          <label>Time multiplier
-            <input type="number" name="time_multiplier" min="1" max="10" step="0.05" value="${Number(row.time_multiplier)}" required>
-          </label>
-          <label>Extra minutes
-            <input type="number" name="extra_minutes" min="0" max="1440" step="1" value="${Number(row.extra_minutes)}" required>
-          </label>
-          <button type="submit" class="btn small primary">Grant extension</button>
-          <span class="error ext-row-error" role="alert"></span>
+    const sid = Number(row.session_id);
+    const deadline = row.deadline_at ? fmt(fromServer(row.deadline_at)) : "–";
+    const summary = extSummary(row);
+    const formId = `extForm${sid}`;
+    // Not started yet: the time is set now and applies when the student presses Start.
+    const planning = !row.can_extend && row.can_plan;
+    const editable = row.can_extend || planning;
+    const fieldsId = `extFields${Number(row.student_id)}`;
+    const fields = editable
+      ? `<span class="ext-fields" id="${fieldsId}"><label class="ext-field">Time multiplier <input type="number" name="time_multiplier" form="${formId}" min="1" max="10" step="0.05" value="${Number(row.time_multiplier)}" required></label>
+          <label class="ext-field">Total extra minutes <input type="number" name="extra_minutes" form="${formId}" min="0" max="1440" step="1" value="${Number(row.extra_minutes)}" required></label></span>
+          <span class="ext-now">${summary === "No extension yet" ? "No extra time" : "Now: " + esc(summary)}${planning && summary !== "No extension yet" ? ", from the start" : ""}</span>`
+      : `<span class="muted small ext-note">${summary !== "No extension yet" ? "Had " + esc(summary) + ". " : ""}This session has ended; extra time can no longer be given.</span>`;
+    const action = editable
+      ? `<form class="ext-form" id="${formId}" data-session-id="${row.can_extend ? sid : ""}" data-student-id="${Number(row.student_id)}" data-student-name="${esc(row.name)}">
+          <button type="submit" class="btn btn-sm" aria-describedby="${fieldsId}">${planning ? "Set before start" : "Save extra time"}</button>
+          <span class="error-text ext-row-error" role="alert"></span>
         </form>`
-      : `<p class="ext-note">${row.session_id === null
-          ? "Extra time can be granted once the student starts this exam."
-          : "This session has ended; extra time can no longer be granted."}</p>`;
-    return `<div class="ext-row" data-student-id="${Number(row.student_id)}">
-      <div class="ext-info">
-        <div class="ext-name"><strong>${esc(row.name)}</strong>
-          <span class="muted">${esc(row.email)}</span>
-          <span class="ext-status ${st.cls}">${st.label}</span>
-        </div>
-        <p class="ext-meta">${esc(details.join(" · "))}</p>
-      </div>
-      ${formHtml}
-    </div>`;
-  }).join("");
+      : "";
+    return `<tr data-student-id="${Number(row.student_id)}">
+      <td class="first"><span class="title">${esc(row.name)}</span><span class="sub">${esc(row.email)}</span></td>
+      <td data-label="Status"><span class="${EXT_TAGS[st.cls] || "tag"}">${st.icon ? icon(st.icon) : ""}${st.label}</span></td>
+      <td data-label="Deadline" class="nowrap">${deadline}</td>
+      <td class="num" data-label="Time left">${row.can_extend ? clockText(row.seconds_left) : "–"}</td>
+      <td data-label="Extra time">${fields}</td>
+      <td class="cell-actions">${action}</td>
+    </tr>`;
+  }).join("")}</tbody></table></div>`;
 }
 $("extList").addEventListener("submit", async (e) => {
   const formEl = e.target.closest(".ext-form");
@@ -762,15 +877,18 @@ $("extList").addEventListener("submit", async (e) => {
   errorEl.textContent = "";
   const button = formEl.querySelector('button[type="submit"]');
   if (button) button.disabled = true;
+  const body = JSON.stringify({
+    time_multiplier: Number(formEl.elements.time_multiplier.value),
+    extra_minutes: Number(formEl.elements.extra_minutes.value)
+  });
   try {
-    await api(`/api/sessions/${formEl.dataset.sessionId}/extension`, {
-      method: "POST",
-      body: JSON.stringify({
-        time_multiplier: Number(formEl.elements.time_multiplier.value),
-        extra_minutes: Number(formEl.elements.extra_minutes.value)
-      })
-    });
-    toast(`Extra time granted to ${formEl.dataset.studentName || "student"}`);
+    if (formEl.dataset.sessionId) {
+      await api(`/api/sessions/${formEl.dataset.sessionId}/extension`, { method: "POST", body });
+      toast(`Extra time saved for ${formEl.dataset.studentName || "the student"}. Their deadline is updated.`);
+    } else {
+      await api(`/api/exams/${extExamId}/students/${formEl.dataset.studentId}/extra-time`, { method: "POST", body });
+      toast(`Extra time set for ${formEl.dataset.studentName || "the student"}. It applies when they start.`);
+    }
     await loadExtensions(extExamId);
   } catch (err) {
     const fields = err.fields || {};
@@ -827,10 +945,11 @@ function route() {
   const sideCreate = $("sideCreate");
   if (sideCreate) sideCreate.classList.toggle("is-active", view === "create" || view === "question");
   if (view === "dashboard") loadExams();
+  if (view === "question" && $("backLabel")) $("backLabel").textContent = form.title.value.trim() || "Back to exam";
   if (view === "create") {
     renderRows();
     loadClasses();   // fresh list each time the form opens; the ticks are kept in selectedClassIds
-    $("examPageTitle").textContent = editingExamId ? "Edit Exam" : "Create New Exam";
+    $("examPageTitle").textContent = editingExamId ? "Edit exam" : "Create exam";
   }
   window.scrollTo(0, 0);
 }
@@ -839,6 +958,12 @@ if (onExtensionPage()) {
 } else {
   window.addEventListener("hashchange", route);
   route();
+  // #25: the Question Bank's "Open exam" link is /teacher/dashboard?edit=<exam id>
+  const editRequest = Number(new URLSearchParams(location.search).get("edit")) || null;
+  if (editRequest) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    loadExams().then(() => openExam(editRequest));
+  }
 }
 
 /* ================= publish (US-08) ================= */
@@ -942,7 +1067,11 @@ form.addEventListener("submit", async (e) => {
       payload.closes_at = newClose ? newClose.toISOString() : null;
 
     const saveClassList = classesChanged();
-    if (!Object.keys(payload).length && !saveClassList && !wantsPublish) { toast("Nothing to change."); return; }
+    if (!Object.keys(payload).length && !saveClassList && !wantsPublish) {
+      toast(examLocked() ? "No changes to save. Change the title, notes or warning first."
+        : "No changes to save yet.");
+      return;
+    }
 
     const button = e.submitter;
     if (button) button.disabled = true;
@@ -1054,7 +1183,7 @@ form.addEventListener("submit", async (e) => {
     editingExamId = created.id;
     loadedExam = created;
     questions = exam.questions;
-    $("examPageTitle").textContent = "Edit Exam";
+    $("examPageTitle").textContent = "Edit exam";
     renderRows();
     const button = e.submitter;
     if (button) button.disabled = true;
@@ -1082,6 +1211,7 @@ function resetAll() {
   editingExamId = null;
   selectedClassIds.clear();
   loadedClassIds = [];
+  applyExamLock();
   renderClassList();
   renderRows();
 }

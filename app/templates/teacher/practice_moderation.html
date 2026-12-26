@@ -1,114 +1,131 @@
 {% extends "teacher/_layout.html" %}
 {% block title %}Practice moderation · CodeExam{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_practice.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_moderation.css') }}">
 {% endblock %}
 
+{% from "partials/_test_table.html" import test_table %}
+{% macro icon_chev() %}<svg class="icon" aria-hidden="true"><use href="#i-chev-d"/></svg>{% endmacro %}
+{% macro icon_play() %}<svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>{% endmacro %}
 {% block teacher_content %}
 <div class="teacher-moderation">
-  <header class="practice-author-head">
-    <p class="practice-author-kicker">Teacher moderation</p>
-    <h1>Practice question moderation</h1>
-    <p class="muted">Pending questions from students in your classes. Edit and approve to publish
-      to the practice bank, or reject with a short reason.</p>
-    <a class="btn btn-secondary" href="{{ url_for('teacher.practice_bank') }}">Back to practice authoring</a>
-  </header>
+  <datalist id="modTopics">{% for topic in topics %}<option value="{{ topic }}">{% endfor %}</datalist>
+  <a class="crumb" href="{{ url_for('teacher.practice_bank') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Practice questions</a>
+  <div class="page-head">
+    <div>
+      <h1>Practice moderation</h1>
+      <p class="lede">Questions from students in your classes. Edit and approve to publish to the practice bank, or reject with a short reason.</p>
+    </div>
+  </div>
 
   {% if error %}
-  <p class="form-error moderation-error" id="moderationError" role="alert">{{ error }}</p>
+  <div class="alert alert-err moderation-error" id="moderationError" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ error }}</div></div>
   {% endif %}
 
   {% if pending %}
-  <div class="moderation-list">
+  <div class="stack moderation-list">
     {% for item in pending %}
     {% set q = item.question %}
     {% set editing = submitted and submitted.question_id == q.id %}
     {% set rows = submitted.tests if editing else item.tests %}
-    <article class="moderation-card" id="question-{{ q.id }}">
-      <header class="moderation-card-head">
-        <div>
-          <h2>{{ q.title }}</h2>
-          <p class="muted">by {{ item.author_name }} ({{ item.author_email }}) ·
-            {{ q.topic }} · {{ q.difficulty }}</p>
-        </div>
-        <span class="moderation-status is-pending">Pending</span>
-      </header>
+    <form class="panel stack moderation-card" id="question-{{ q.id }}" method="post"
+          action="{{ url_for('teacher.moderate_question', question_id=q.id) }}" novalidate
+          aria-labelledby="modH{{ q.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row moderation-card-head">
+        <h2 id="modH{{ q.id }}">{{ q.title }}</h2>
+        <span class="tag tag-info">Pending review</span>
+        <span class="spacer"></span>
+        <span class="muted small">by {{ item.author_name }} ({{ item.author_email }}), {{ q.topic }}, {{ q.difficulty }}</span>
+      </div>
+      {% set topic_value = submitted.topic if editing else q.topic %}
+      {% set level = submitted.difficulty if editing else q.difficulty %}
+      <div class="form-grid">
+        <div class="field full"><label for="modTitle{{ q.id }}">Title</label>
+          <input id="modTitle{{ q.id }}" name="title" maxlength="255" value="{{ submitted.title if editing else q.title }}" required></div>
+        <div class="field"><label for="modTopic{{ q.id }}">Topic</label>
+          <input id="modTopic{{ q.id }}" name="topic" maxlength="120" value="{{ topic_value }}" list="modTopics" autocomplete="off"></div>
+        <div class="field"><label for="modLevel{{ q.id }}">Difficulty</label>
+          <select id="modLevel{{ q.id }}" name="difficulty">
+            {% for option in ["Easy", "Medium", "Hard"] %}<option{% if option == level %} selected{% endif %}>{{ option }}</option>{% endfor %}
+          </select></div>
+        <div class="field full"><label for="modStatement{{ q.id }}">Problem statement</label>
+          <textarea id="modStatement{{ q.id }}" name="statement" rows="6" required>{{ submitted.statement if editing else q.statement }}</textarea></div>
+        <div class="field full"><label for="modStarter{{ q.id }}">Starter code</label>
+          <textarea id="modStarter{{ q.id }}" class="code starter-input" name="starter_code" rows="3" spellcheck="false">{{ submitted.starter_code if editing else q.starter_code }}</textarea></div>
+      </div>
 
-      <form method="post" action="{{ url_for('teacher.moderate_question', question_id=q.id) }}"
-            class="moderation-form" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label for="modTitle{{ q.id }}">Title
-          <input id="modTitle{{ q.id }}" name="title" maxlength="255"
-                 value="{{ submitted.title if editing else q.title }}" required>
-        </label>
-        <label for="modStatement{{ q.id }}">Problem statement
-          <textarea id="modStatement{{ q.id }}" name="statement" rows="6"
-                    required>{{ submitted.statement if editing else q.statement }}</textarea>
-        </label>
-        <label for="modStarter{{ q.id }}">Starter code
-          <textarea id="modStarter{{ q.id }}" name="starter_code" rows="3"
-                    spellcheck="false">{{ submitted.starter_code if editing else q.starter_code }}</textarea>
-        </label>
+      <fieldset class="practice-tests-field stack-s">
+        <legend class="label">Test cases</legend>
+        {{ test_table(rows) }}
+      </fieldset>
 
-        <fieldset class="practice-tests-field">
-          <legend>Test cases</legend>
-          <div class="moderation-test-rows" data-test-rows>
-            {% for test in rows %}
-            <div class="practice-test-row test-row">
-              <label>Input
-                <textarea name="test_stdin" rows="2" class="practice-test-stdin">{{ test.stdin }}</textarea>
-              </label>
-              <label>Expected output
-                <textarea name="test_expected" rows="2" class="practice-test-output">{{ test.expected_stdout }}</textarea>
-              </label>
-              <label class="practice-test-hidden">
-                <input type="hidden" name="test_is_hidden" value="0">
-                <input type="checkbox" name="test_is_hidden" value="1"{% if test.is_hidden %} checked{% endif %}>
-                Hidden
-              </label>
-              <button type="button" class="btn btn-secondary" data-remove-test>Remove</button>
-            </div>
-            {% endfor %}
+      {# #54: try an answer against the tests as they stand in this form, before approving #}
+      <details class="moderation-check"{% if check and check.question_id == q.id %} open{% endif %}>
+        <summary>Check the tests with an answer{{ icon_chev() }}</summary>
+        <div class="stack-s">
+          <div class="field"><label for="modRef{{ q.id }}">An answer that should pass (not saved)</label>
+            <textarea id="modRef{{ q.id }}" class="code starter-input" name="reference_code" rows="5" spellcheck="false">{{ submitted.reference_code if editing and submitted.reference_code else "" }}</textarea></div>
+          <div><button type="submit" name="action" value="check" class="btn btn-sm" formnovalidate>{{ icon_play() }}Run the tests</button></div>
+          {% if check and check.question_id == q.id %}
+          <div role="status">
+            {% if check.error %}
+            <p class="field-error">{{ check.error }}</p>
+            {% else %}
+            {% set passed = check.results | selectattr("status", "equalto", "Accepted") | list | length %}
+            <p><strong>{{ passed }} of {{ check.results|length }} tests passed.</strong>{% if passed == check.results|length %} The tests accept this answer.{% endif %}</p>
+            <ul class="check-results">
+              {% for result in check.results %}
+              <li><span>Test {{ result.position }}{% if result.is_hidden %} (hidden){% endif %}</span>
+                <span class="tag {{ 'tag-ok' if result.status == 'Accepted' else 'tag-err' }}">{{ result.status }}</span>
+                {% if result.status != 'Accepted' and result.stdout is not none %}<span class="muted small">Output: <code>{{ result.stdout[:120] }}</code></span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
           </div>
-          <button type="button" class="btn btn-secondary" data-add-test>+ Add test case</button>
-          <template data-test-template>
-            <div class="practice-test-row test-row">
-              <label>Input
-                <textarea name="test_stdin" rows="2" class="practice-test-stdin"></textarea>
-              </label>
-              <label>Expected output
-                <textarea name="test_expected" rows="2" class="practice-test-output"></textarea>
-              </label>
-              <label class="practice-test-hidden">
-                <input type="hidden" name="test_is_hidden" value="0">
-                <input type="checkbox" name="test_is_hidden" value="1">
-                Hidden
-              </label>
-              <button type="button" class="btn btn-secondary" data-remove-test>Remove</button>
-            </div>
-          </template>
-        </fieldset>
-
-        <label for="modReason{{ q.id }}">Rejection reason (required to reject)
-          <textarea id="modReason{{ q.id }}" name="rejection_reason" rows="2"
-                    maxlength="500">{{ submitted.rejection_reason if editing else "" }}</textarea>
-        </label>
-
-        <div class="moderation-actions">
-          <button type="submit" name="action" value="save" class="btn btn-secondary">Save edits</button>
-          <button type="submit" name="action" value="approve" class="btn btn-primary">Approve &amp; publish</button>
-          <button type="submit" name="action" value="reject"
-                  class="btn btn-secondary moderation-reject">Reject</button>
+          {% endif %}
         </div>
-      </form>
-    </article>
+      </details>
+
+      {% set reason_problem = reason_error if editing else none %}
+      <div class="field"><label for="modReason{{ q.id }}">Rejection reason (required to reject)</label>
+        <textarea id="modReason{{ q.id }}" name="rejection_reason" rows="2" maxlength="500"{% if reason_problem %} aria-invalid="true" aria-describedby="modReasonErr{{ q.id }}" class="field-err"{% endif %}>{{ submitted.rejection_reason if editing else "" }}</textarea>
+        {% if reason_problem %}<p class="field-error" id="modReasonErr{{ q.id }}" role="alert">{{ reason_problem }}</p>{% endif %}</div>
+
+      <div class="form-actions">
+        <button type="submit" name="action" value="approve" class="btn btn-primary">Approve and publish</button>
+        <button type="submit" name="action" value="save" class="btn">Save edits</button>
+        <span class="spacer"></span>
+        <button type="submit" name="action" value="reject" class="btn btn-danger moderation-reject" formnovalidate>Reject</button>
+      </div>
+    </form>
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty" id="moderationEmpty">
-    <p>No pending practice questions.</p>
-    <p class="muted">Student submissions from your classes will appear here for approval.</p>
+  <div class="panel empty" id="moderationEmpty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg></span>
+    <p class="empty-title">No pending practice questions</p>
+    <p>When a student submits a question, it waits here for you.</p>
   </div>
+  {% endif %}
+
+  {# #65: questions already handled stay findable #}
+  {% if history %}
+  <section class="panel panel-flush moderation-history" aria-labelledby="modHistoryH">
+    <div class="panel-head"><h2 id="modHistoryH">Already reviewed</h2></div>
+    <ul class="list-rows" id="moderationHistory">
+      {% for item in history %}
+      {% set hq = item.question %}
+      <li>
+        <div class="main-col"><strong>{{ hq.title }}</strong>
+          <span>by {{ item.author_name }}, {{ hq.topic }}, {{ hq.difficulty }}{% if hq.moderation_status == "rejected" and hq.rejection_reason %}. Your reason: {{ hq.rejection_reason }}{% endif %}</span></div>
+        {% if hq.moderation_status == "approved" %}<span class="tag tag-ok">Published</span>{% else %}<span class="tag tag-err">Rejected</span>{% endif %}
+        {% if hq.moderation_status == "approved" %}<a class="btn btn-sm" href="{{ url_for('teacher.practice_bank') }}#practice-{{ hq.id }}">Find in practice</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

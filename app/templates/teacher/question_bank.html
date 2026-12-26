@@ -1,35 +1,78 @@
 {% extends "teacher/_layout.html" %}
 {% block title %}Question Bank · CodeExam{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/question_bank.css') }}">{% endblock %}
 {% block teacher_content %}
-<div class="dash-head">
-  <div>
+<div class="page-head head-band field-host" data-field="right" data-calm data-motion="words">
+  <div data-field-clear>
     <h1>Question Bank</h1>
-    <p class="muted">Every question you have written, grouped with the exam it belongs to.</p>
+    <p class="lede">Every question you have written, in your exams and in practice. Open a row to read it, or copy it into an exam nobody has started.</p>
   </div>
 </div>
-{% if questions %}
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th>Question</th><th>Exam</th><th>Points</th><th>Test cases</th><th>Source</th></tr>
-    </thead>
-    <tbody>
-      {% for question in questions %}
-      <tr>
-        <td>{{ question.position }}. {{ question.title }}</td>
-        <td>{{ question.exam_title }}</td>
-        <td>{{ question.points_text }}</td>
-        <td>{{ question.test_count }}</td>
-        <td><span class="pill">{{ 'Student proposal' if question.source == 'student' else 'Yours' }}</span></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% else %}
-<div class="empty">
-  <p>You haven't written any questions yet.</p>
-  <p class="muted">Questions you add to an exam will show up here.</p>
-</div>
-{% endif %}
+<section class="panel panel-flush" aria-label="Your questions">
+  {% if questions %}
+  <div class="row bank-search">
+    <div class="field bank-search-field"><label for="qbSearch" class="sr-only">Search questions</label><input id="qbSearch" type="search" placeholder="Search by title" autocomplete="off"></div>
+  </div>
+  <div class="table-wrap">
+    <table class="stack-table" id="qbTable">
+      <thead><tr><th>Question</th><th>Exam</th><th class="num">Points</th><th>Tests</th><th>Source</th></tr></thead>
+      <tbody>
+        {% for question in questions %}
+        <tr data-title="{{ question.title|lower }}">
+          <td class="first">
+            <details class="qb-preview">
+              <summary><span class="title">{{ question.title }}</span><span class="sub">{% if question.exam_id %}Question {{ question.position }}{% else %}Practice question{% endif %}</span></summary>
+              <div class="qb-body">
+                <p class="qb-statement">{{ question.statement }}</p>
+                {% if question.samples %}
+                <dl class="qb-samples">
+                  {% for test in question.samples %}
+                  <div><dt>Input {{ loop.index }}</dt><dd><code>{{ test.stdin or "(empty)" }}</code></dd></div>
+                  <div><dt>Expected output</dt><dd><code>{{ test.expected_stdout or "(empty)" }}</code></dd></div>
+                  {% endfor %}
+                </dl>
+                {% endif %}
+                <div class="qb-actions">
+                  {% if question.exam_id %}<a class="btn btn-sm" href="{{ url_for('teacher.dashboard') }}?edit={{ question.exam_id }}">Open exam</a>
+                  {% else %}<a class="btn btn-sm" href="{{ url_for('teacher.practice_bank') }}">Open practice questions</a>{% endif %}
+                  {% set copy_targets = targets|rejectattr("id", "equalto", question.exam_id)|list %}
+                  {% if copy_targets %}
+                  <form class="qb-copy" data-question-id="{{ question.id }}">
+                    <label for="qbCopy{{ question.id }}" class="sr-only">Exam to copy {{ question.title }} into</label>
+                    <select id="qbCopy{{ question.id }}" name="exam_id">
+                      {% for exam in copy_targets %}<option value="{{ exam.id }}">{{ exam.title }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm">Copy into exam</button>
+                    <span class="qb-copy-note small" role="status"></span>
+                  </form>
+                  {% endif %}
+                </div>
+              </div>
+            </details>
+          </td>
+          <td data-label="Exam">{{ question.exam_title if question.exam_id else "Practice" }}</td>
+          <td class="num" data-label="Points">{{ question.points_text }}</td>
+          <td data-label="Tests">
+            {% if question.test_count %}
+            <span class="strip" role="img" aria-label="{{ question.sample_count }} sample, {{ question.hidden_count if question.hidden_count else 'no' }} hidden">{% for _ in range(question.sample_count) %}<i class="p"></i>{% endfor %}{% for _ in range(question.hidden_count) %}<i class="h"></i>{% endfor %}</span>
+            {% else %}<span class="tag tag-warn">No test cases</span>{% endif %}
+          </td>
+          <td data-label="Source">{{ 'Student proposal' if question.source == 'student' else ('Exam' if question.exam_id else 'Practice') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small bank-empty" id="qbNoMatch" hidden>No questions match this search.</p>
+  <p class="muted small bank-note">Filled marks are sample tests; outlined marks are hidden tests.</p>
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>
+    <p class="empty-title">No questions yet</p>
+    <p>Questions you add to an exam or write for practice show up here.</p>
+    <a class="btn" href="{{ url_for('teacher.dashboard') }}#create">Create exam</a>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}
+{% block teacher_scripts %}<script src="{{ url_for('static', filename='js/question_bank.js') }}"></script>{% endblock %}

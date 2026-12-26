@@ -59,11 +59,13 @@ class ExamSession(BaseModel):
             (student_id, now)))
 
     @classmethod
-    def create(cls, exam_id, student_id, started_at, deadline_at):
+    def create(cls, exam_id, student_id, started_at, deadline_at, time_multiplier=1,
+               extra_minutes=0):
         """Insert a new active session. Raises pymysql IntegrityError (1062) if the student
         already has one for this exam; app/services/sessions.py handles that."""
         return cls.insert(exam_id=exam_id, student_id=student_id,
-                          started_at=started_at, deadline_at=deadline_at)
+                          started_at=started_at, deadline_at=deadline_at,
+                          time_multiplier=time_multiplier, extra_minutes=extra_minutes)
 
     @classmethod
     def list_students_for_exam(cls, exam_id):

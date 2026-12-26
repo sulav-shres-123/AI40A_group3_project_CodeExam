@@ -1,47 +1,14 @@
-/* US-61: teacher moderation queue for student-authored practice questions. */
-.teacher-moderation { max-width: 1040px; margin: 0 auto; padding: 24px 0 48px; }
-.teacher-moderation .practice-author-head h1 { margin: 0 0 6px; font-size: 1.8rem; }
-.teacher-moderation .practice-author-kicker { margin: 0 0 4px; color: var(--color-primary);
-  font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.teacher-moderation .practice-author-head .muted { margin: 0 0 14px; }
-.teacher-moderation .practice-author-head .btn { margin: 0 0 22px; text-decoration: none; }
-
-.moderation-error { margin: 0 0 18px; padding: 12px 14px; border-radius: var(--radius); }
-
-.moderation-list { display: grid; gap: 18px; }
-.moderation-card { padding: 18px; background: var(--color-surface);
-                    border: 1px solid var(--color-border); border-radius: var(--radius); }
-.moderation-card-head { display: flex; justify-content: space-between; gap: 12px;
-                        align-items: flex-start; margin-bottom: 14px; }
-.moderation-card-head h2 { margin: 0 0 4px; font-size: 1.1rem; }
-.moderation-card-head .muted { margin: 0; font-size: .84rem; }
-.moderation-status { display: inline-block; padding: 3px 10px; border-radius: 999px;
-                     font-size: .72rem; font-weight: 700; letter-spacing: .03em;
-                     text-transform: uppercase; white-space: nowrap; }
-.moderation-status.is-pending { background: #fffaeb; color: #b54708; }
-
-.moderation-form { display: grid; gap: 12px; }
-.moderation-form label { font-size: .88rem; }
-.moderation-form input, .moderation-form textarea { margin-top: 5px; }
-.moderation-form textarea { width: 100%; font-family: var(--font-code); font-size: .86rem; }
-
-.moderation-form .practice-tests-field { margin: 0; padding: 12px;
-  border: 1px solid var(--color-border); border-radius: var(--radius); }
-.moderation-form .practice-tests-field legend { padding: 0 4px; font-size: .9rem; font-weight: 700; }
-.moderation-form .practice-tests-field .btn { margin: 0 0 10px; }
-.moderation-form .practice-test-row { display: grid; grid-template-columns: 1fr 1fr auto auto;
-  gap: 8px; align-items: end; margin-bottom: 8px; }
-.moderation-form .practice-test-row label { font-size: .78rem; color: var(--color-muted); }
-.moderation-form .practice-test-row textarea { min-height: 58px; }
-.moderation-form .practice-test-hidden { display: flex; align-items: center; gap: 5px;
-  padding-bottom: 10px; font-size: .8rem; white-space: nowrap; }
-.moderation-form .practice-test-hidden input { width: auto; margin: 0; }
-.moderation-form .practice-test-row .btn { margin: 0 0 8px; }
-
-.moderation-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.moderation-actions .btn { margin: 0; }
-.moderation-reject { color: #b42318; border-color: #fda29b; }
-
-@media (max-width: 720px) {
-  .moderation-form .practice-test-row { grid-template-columns: 1fr; }
-}
+/* Practice moderation. Test-row styles come from teacher_practice.css. */
+.moderation-list { max-width: 900px; }
+.moderation-card-head { align-items: baseline; flex-wrap: wrap; }
+.moderation-error { margin-bottom: var(--s5); }
+.moderation-check { border-top: 1px solid var(--line); padding-top: var(--s3); }
+.moderation-check > summary { display: flex; align-items: center; gap: var(--s2); cursor: pointer; font-weight: 600; list-style: none; }
+.moderation-check > summary::-webkit-details-marker { display: none; }
+.moderation-check > summary .icon { width: 16px; height: 16px; color: var(--text-3); transition: transform var(--dur-short) var(--ease-out); }
+.moderation-check[open] > summary .icon { transform: rotate(180deg); }
+.moderation-check > .stack-s { margin-top: var(--s3); }
+.check-results { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); }
+.check-results li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.moderation-history { max-width: 900px; margin-top: var(--s8); }
+@media (prefers-reduced-motion: reduce) { .moderation-check > summary .icon { transition: none; } }

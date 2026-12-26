@@ -519,3 +519,8 @@
     padding-top: 16px;
   }
 }
+/* Teacher homework form. Panels, fields, checks and list rows come from app.css. */
+.homework-grid { align-items: start; }
+.homework-questions { border: 0; padding: 0; margin: 0; min-width: 0; }
+.homework-questions .check .muted { margin-left: var(--s1); }
+.homework-list .main-col span { display: block; font-size: var(--fs-12); color: var(--text-3); }

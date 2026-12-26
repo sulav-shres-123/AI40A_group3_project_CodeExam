@@ -4,43 +4,20 @@
 {% set is_homework = workspace_mode == 'homework' %}
 {% set is_practice_set = workspace_mode == 'practice_set' %}
 {% set is_untimed = is_practice or is_homework or is_practice_set %}
+{% set is_exam = not is_untimed %}
+{% set has_many = not is_practice %}
 {% block title %}{{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Exam Workspace')) }} · CodeExam{% endblock %}
 
 {% block styles %}
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/exam_workspace.css') }}">
 {% if is_untimed %}<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_hint.css') }}">{% endif %}
 {% endblock %}
 
-{# Small inline icon set so the workspace has no icon-font dependency. #}
-{% macro icon(name, cls="") -%}
-<svg class="icon {{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  {%- if name == "terminal" -%}<path d="m5 7 4 5-4 5"/><path d="M13 17h6"/>
-  {%- elif name == "check-box" -%}<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>
-  {%- elif name == "chevron-down" -%}<path d="m6 9 6 6 6-6"/>
-  {%- elif name == "chevron-up" -%}<path d="m6 15 6-6 6 6"/>
-  {%- elif name == "arrow-left" -%}<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>
-  {%- elif name == "arrow-right" -%}<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
-  {%- elif name == "bookmark" -%}<path d="M6 4h12v17l-6-4-6 4z"/>
-  {%- elif name == "flag" -%}<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>
-  {%- elif name == "timer" -%}<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 3h6"/>
-  {%- elif name == "cloud" -%}<path d="M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.6A3.5 3.5 0 0 0 7 18z"/><path d="m9.5 13 2 2 3.5-4"/>
-  {%- elif name == "user" -%}<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>
-  {%- elif name == "play" -%}<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>
-  {%- elif name == "refresh" -%}<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>
-  {%- elif name == "keyboard" -%}<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>
-  {%- elif name == "lock" -%}<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-  {%- elif name == "check" -%}<path d="m4 12 5 5L20 6"/>
-  {%- elif name == "x" -%}<path d="M6 6l12 12M18 6 6 18"/>
-  {%- elif name == "shield" -%}<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>
-  {%- elif name == "code" -%}<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13 5-2 14"/>
-  {%- elif name == "upload" -%}<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
-  {%- endif -%}
-</svg>
-{%- endmacro %}
+{% macro icon(name) -%}<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{%- endmacro %}
 
 {% block body %}
-<div class="workspace{% if is_untimed %} is-practice{% endif %}" id="workspaceRoot"
+<div class="ws workspace{% if is_untimed %} is-practice{% endif %}" id="workspaceRoot" aria-label="Workspace"
      data-mode="{{ workspace_mode }}"
      data-session-id="{{ session_id or '' }}"
      data-homework-id="{{ homework_id|default('') }}"
@@ -48,6 +25,7 @@
      data-due-at="{{ homework_due_iso|default('') }}"
      data-question-id="{{ question_id|default('') if question_id is not none else '' }}"
      data-seconds-left="{{ seconds_left if seconds_left is not none else '' }}"
+     data-total-seconds="{{ total_seconds|default('') }}"
      data-exam-title="{{ exam_title or '' }}"
      data-tab-warning-after="{{ tab_warning_after|default(0) }}"
      data-tab-switches="{{ tab_switches|default(0) }}"
@@ -55,439 +33,230 @@
      data-python-worker="{{ url_for('static', filename='js/python_worker.js') }}"
      data-run-time-limit="{{ config.JUDGE0_CPU_TIME_LIMIT }}"{% if resumed %} data-resumed="1"{% endif %}>
 
-  {% if resumed %}<div class="resume-notice" id="resumeNotice" role="status">Session resumed. Your saved code was restored and the timer kept running.</div>{% endif %}
-
-  <header class="ws-topbar">
-    <div class="ws-brand">
-      <a class="ws-logo" href="{{ url_for('main.home') }}" aria-label="CodeExam home">
-        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam">
-      </a>
-      <div class="ws-course">
-        <span class="ws-course-name">{{ 'Practice' if is_practice else course_name|default('') or 'CodeExam' }}</span>
-        <span class="ws-sep">/</span>
-        <span class="ws-exam-badge" id="examTitle">{{ (homework_title or 'Homework') ~ ' · Homework' if is_homework else ((practice_set_title or 'Practice set') ~ ' · Practice set' if is_practice_set else ('Practice · Untimed' if is_practice else exam_title or 'Exam')) }}</span>
-      </div>
-    </div>
-
-    {% if is_untimed %}
-    <div class="ws-top-actions">
-      {% if is_homework %}
-      <a class="btn btn-quiet btn-sm ws-back" href="{{ url_for('student.practice') }}">{{ icon("arrow-left") }} Back to homework</a>
+  <header class="ws-top">
+    {# Read left to right: the app, where this question lives, the question. Exams have no way back. #}
+    {% set back_url = url_for('student.practice') if is_homework else (url_for('student.practice_bank') if is_untimed else none) %}
+    <img class="ws-mark" src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam">
+    <span class="ws-divider" aria-hidden="true"></span>
+    <div class="ws-title">
+      <div class="ws-path">{# closed after the title in each branch below #}
+      {% if back_url %}<a class="ws-back" href="{{ back_url }}" aria-label="Back to Practice &amp; Homework">{{ icon("chev-l") }}<span class="ws-back-text">Practice &amp; Homework</span></a><span class="ws-sep" aria-hidden="true">/</span>{% endif %}
+      {% if is_exam %}
+      <strong><span id="examTitle">{{ exam_title or 'Exam' }}</span></strong></div>
+      <span>{% if course_name %}<span id="courseName">{{ course_name }}</span>{% endif %}<span id="totalPoints"></span></span>
+      {% elif is_homework %}
+      <strong>Homework: <span id="examTitle">{{ homework_title or 'Homework' }}</span></strong></div>
+      <span>{% if homework_class %}{{ homework_class }}, {% endif %}{% if homework_due_iso %}due <time id="homeworkDue" class="local-time" datetime="{{ homework_due_iso }}Z">{{ homework_due_text }}</time> (your time){% else %}<span id="homeworkDue">{{ homework_due_text }}</span>{% endif %}</span>
       {% elif is_practice_set %}
-      <a class="btn btn-quiet btn-sm ws-back" href="{{ url_for('student.practice_bank') }}">{{ icon("arrow-left") }} Back to practice bank</a>
+      <strong><span id="examTitle">{{ practice_set_title or 'Practice set' }}</span></strong></div>
+      <span id="totalPoints">Practice set</span>
       {% else %}
-      <a class="btn btn-quiet btn-sm ws-back" href="{{ url_for('student.practice_bank') }}">{{ icon("arrow-left") }} Back to practice bank</a>
+      <strong id="currentQuestionTitle">Loading practice question…</strong></div>
+      <span id="totalPoints">Practice bank</span>
       {% endif %}
-      <a class="btn btn-quiet btn-sm" href="{{ url_for('student.practice_history') }}">{{ icon("refresh") }} History</a>
-      <div class="ws-avatar" title="{{ current_user.name if current_user else 'Student' }}">
-        <span>{{ current_user.name[:2]|upper if current_user else "ST" }}</span>
-        <i aria-hidden="true"></i>
-      </div>
     </div>
-    {% else %}
-    <nav class="ws-nav" aria-label="Exam sections">
-      <a class="ws-nav-link is-active" href="#problems" data-ws-view="problems" aria-current="page">{{ icon("code") }} Problems</a>
-      <a class="ws-nav-link" href="#submissions" data-ws-view="submissions">{{ icon("refresh") }} Submissions</a>
-    </nav>
-
-    <div class="ws-top-actions">
-      <div class="ws-timer" title="Time remaining, synced with the server clock">
-        {{ icon("timer") }}
-        <div class="ws-timer-text">
-          <strong id="examTimer" role="timer" aria-label="Time remaining">08:41</strong>
-          <small>Time left</small>
-        </div>
-      </div>
-      <button type="button" class="icon-btn" id="topFlag" aria-pressed="false" aria-label="Marked" title="Marked">
-        {{ icon("flag") }}
-      </button>
-      <div class="ws-avatar" title="{{ current_user.name if current_user else 'Student' }}">
-        {% if current_user %}<img src="{{ url_for('main.avatar', user_id=current_user.id) }}" alt="">{% else %}<span>ST</span>{% endif %}
-        <i aria-hidden="true"></i>
-      </div>
-      <button type="button" class="btn btn-danger" id="submitExam">
-        {{ icon("check") }} Submit Exam
-      </button>
-    </div>
+    <span class="spacer"></span>
+    {% if is_exam or is_homework %}
+    <span class="ws-save" id="wsSave" aria-live="polite">{{ icon("check") }}<span class="autosave" id="autosave">Auto-save on</span></span>
+    {% endif %}
+    {% if is_exam %}
+    <div class="timer" id="wsTimer" role="timer" aria-live="off"><span>Time left</span><strong id="examTimer">--:--</strong></div>
+    <button type="button" class="btn" id="submitExam">Submit exam</button>
     {% endif %}
   </header>
+  {% if is_exam %}<div class="timebar" id="timebar" role="img" aria-label="Share of exam time used"><span id="timebarFill" style="--v:0"></span></div>{% endif %}
 
-  <main class="ws-shell">
+  {% if resumed %}<div class="ws-banner" id="resumeNotice" role="status"><div class="alert alert-info">{{ icon("refresh") }}<div>Session resumed. Your saved code was restored and the timer kept running.</div></div></div>{% endif %}
+  {% if is_homework %}
+  <div class="ws-banner" id="homeworkLate"{% if not homework_is_late %} hidden{% endif %}><div class="alert alert-warn" role="status">{{ icon("clock") }}<div>Past the due date. Late submissions are accepted and marked as late.</div></div></div>
+  {% endif %}
 
-    <!-- ============================================================ -->
-    <!-- Pane 1: question navigator + problem statement               -->
-    <!-- ============================================================ -->
-    <section class="ws-problem" aria-label="Problem description">
-      <div class="qnav">
-        <div class="qnav-head">
-          <span class="qnav-title">{{ icon("terminal") }} {{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Exam questions')) }}</span>
-          <span class="qnav-pts" id="totalPoints">{{ 'Untimed' if is_untimed else '45 marks total' }}</span>
-        </div>
+  <nav class="ws-switch tabs" role="tablist" aria-label="Workspace panes">
+    <button type="button" class="tab" role="tab" data-pane-btn="q" aria-selected="false">Question</button>
+    <button type="button" class="tab" role="tab" data-pane-btn="ed" aria-selected="true">Code</button>
+    <button type="button" class="tab" role="tab" data-pane-btn="res" aria-selected="false">Results</button>
+    {% if is_untimed %}<button type="button" class="tab" role="tab" data-pane-btn="h" aria-selected="false">Hint</button>{% endif %}
+  </nav>
 
-        <div class="qnav-current">
-          <span class="qnav-check">{{ icon("check-box") }}</span>
-          <div class="qnav-label">
-            <strong id="currentQuestionLabel">{{ 'Homework question' if is_homework else ('Practice set' if is_practice_set else ('Practice question' if is_practice else 'Q1 of 3')) }}</strong>
-            <span id="currentQuestionTitle">{{ 'Loading homework question…' if is_homework else ('Loading practice set…' if is_practice_set else ('Loading practice question…' if is_practice else 'Reverse Singly Linked List')) }}</span>
-          </div>
-          <span class="pill pill-blue" id="currentQuestionPoints">{{ '–' if is_untimed else '10 marks' }}</span>
-        </div>
+  <div class="ws-body{% if is_untimed %} has-hint{% endif %}{% if is_exam %} has-status{% endif %}" id="wsBody" data-pane="ed" data-left="q">
+    <section class="ws-pane pane-q" aria-label="Question">
+      {% if is_untimed %}
+      <div class="tabs pane-tabs" role="tablist" aria-label="Left pane">
+        <button type="button" class="tab" role="tab" data-left-btn="q" aria-selected="true">Question</button>
+        <button type="button" class="tab" role="tab" data-left-btn="h" aria-selected="false">Hint</button>
       </div>
+      {% endif %}
+      <div class="pane-inner">
+        {% if has_many and not is_exam %}
+        <div class="q-progress"><strong id="questionProgressText">0 of 0</strong><span class="muted small">{{ 'submitted' if is_exam else 'done' }}</span><span class="spacer"></span><span class="muted small" id="currentQuestionLabel">Question 1</span></div>
+        <span class="meter ok" id="questionMeter" role="img" aria-label="Questions done"><span id="questionProgressBar" style="--v:0%"></span></span>
+        <ol class="q-rail q-rail-left" id="questionIndex" aria-label="Questions"></ol>
 
-      <div class="problem-scroll">
-        <header class="problem-head">
-          <div class="problem-title-row">
-            <h1 id="problemTitle">{{ ('Loading homework question…' if is_homework else ('Loading practice set…' if is_practice_set else 'Loading practice question…')) if is_untimed else '1. Reverse a Singly Linked List' }}</h1>
-            <span class="pill pill-blue" id="problemBadge">{{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice' if is_practice else 'Easy · 10 marks')) }}</span>
+        <details class="q-find">
+          <summary>Find a question <span class="count" id="questionCount">0</span>{{ icon("chev-d") }}</summary>
+          <div class="q-find-tools">
+            <input type="search" id="questionFilter" placeholder="Find by number or title" autocomplete="off" aria-label="Filter questions">
+            <div class="question-filter-status row" role="group" aria-label="Filter questions by status">
+              <button type="button" class="btn btn-sm qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="btn btn-sm qfilter" data-status-filter="open" aria-pressed="false">Not done</button>
+              <button type="button" class="btn btn-sm qfilter" data-status-filter="done" aria-pressed="false">Done</button>
+              {% if is_exam %}<button type="button" class="btn btn-sm qfilter" data-gui-filter="marked" aria-pressed="false">Marked</button>{% endif %}
+            </div>
           </div>
-          <p class="problem-meta">
-            <span id="timeLimitMeta"{% if is_untimed %} hidden{% endif %}>Time limit <strong id="problemTimeLimit">{{ '–' if is_untimed else '1.0 s' }}</strong></span>
-            <span aria-hidden="true"{% if is_untimed %} hidden{% endif %}>·</span>
-            <span id="memoryMeta"{% if is_untimed %} hidden{% endif %}>Memory <strong id="problemMemory">{{ '–' if is_untimed else '128 MB' }}</strong></span>
-            <span aria-hidden="true"{% if is_untimed %} hidden{% endif %}>·</span>
-            <span>Graded by <strong>Judge0</strong></span>
-          </p>
-        </header>
+          <div class="question-list" id="questionList" aria-label="{{ 'Practice set questions' if is_practice_set else ('Homework questions' if is_homework else 'Exam questions') }}"></div>
+          <p class="muted small" id="questionEmpty" hidden>No questions match this filter.</p>
+        </details>
+        {% endif %}
 
-        <hr class="rule">
-
-        <section class="problem-block">
-          <h2 class="block-title">Problem statement</h2>
-          <p id="problemStatement">
-            {% if is_homework %}Loading homework question…{% elif is_practice_set %}Loading practice set question…{% elif is_practice %}Loading practice question…{% else %}Given the <code>head</code> of a singly linked list, reverse the list and return the
-            reversed list.{% endif %}
-          </p>
-        </section>
-
-        <section class="problem-block" id="signatureBlock"{% if is_untimed %} hidden{% endif %}>
-          <h2 class="block-title">Method signature</h2>
-          <pre class="signature" id="problemSignature">{% if not is_untimed %}<span class="tok-kw">def</span> <span class="tok-fn">reverseList</span>(head: Optional[ListNode]) -&gt; Optional[ListNode]:{% endif %}</pre>
-        </section>
-
-        <section class="problem-block constraints" id="constraintsBlock"{% if is_untimed %} hidden{% endif %}>
-          <h2 class="block-title">Constraints &amp; invariants</h2>
-          <ul id="problemConstraints">
-            {% if not is_untimed %}
-            <li>Number of nodes is in the range <code>[0, 5000]</code>.</li>
-            <li>Node value domain: <code>-5000 ≤ Node.val ≤ 5000</code>.</li>
-            <li>Target complexity: <strong>O(N)</strong> time, <strong>O(1)</strong> extra space.</li>
-            {% endif %}
-          </ul>
-        </section>
-
-        <section class="problem-block">
-          <h2 class="block-title">Sample test cases</h2>
-          <div id="problemSamples">
-            {% if is_untimed %}
-            <p class="notice">Loading sample tests…</p>
-            {% else %}
-            <article class="sample">
-              <h3>Example 1 · Multiple nodes</h3>
-              <dl class="sample-io">
-                <div><dt>Input</dt><dd>head = [1,2,3,4,5]</dd></div>
-                <div><dt>Output</dt><dd>[5,4,3,2,1]</dd></div>
-              </dl>
-            </article>
-            <article class="sample">
-              <h3>Example 2 · Edge case</h3>
-              <dl class="sample-io">
-                <div><dt>Input</dt><dd>head = []</dd></div>
-                <div><dt>Output</dt><dd>[]</dd></div>
-              </dl>
-              <p class="sample-note">The empty list trivially reverses to an empty list.</p>
-            </article>
-            {% endif %}
+        <article class="problem{% if is_practice %} problem-first{% endif %}{% if is_exam %} problem-lead{% endif %}">
+          <h2 id="problemTitle">Loading question…</h2>
+          {% if is_exam %}<p class="problem-of" id="currentQuestionLabel">Question 1</p>{% endif %}
+          <div class="problem-meta">
+            <span class="tag" id="problemBadge" hidden></span>
+            {% if not is_exam %}<span class="tag" id="hiddenTestsNote" hidden></span>{% endif %}
           </div>
-          <p class="sample-note" id="hiddenTestsNote" hidden></p>
-        </section>
+          <p id="problemStatement">Loading question…</p>
+
+          <section id="signatureBlock" hidden><h3>Method signature</h3><pre class="signature" id="problemSignature"></pre></section>
+          <section id="constraintsBlock" hidden><h3>Constraints</h3><ul class="constraints" id="problemConstraints"></ul></section>
+
+          <h3>Sample tests</h3>
+          <div id="problemSamples"><p class="muted small">Loading sample tests…</p></div>
+          {# the limits the grader really applies to every test (config JUDGE0_*); questions have no limits of their own #}
+          <p class="muted small">Python 3, no network. Each test may use {{ '%g'|format(config.JUDGE0_CPU_TIME_LIMIT) }} s of CPU time ({{ '%g'|format(config.JUDGE0_WALL_TIME_LIMIT) }} s in all) and {{ (config.JUDGE0_MEMORY_LIMIT_KB / 1000)|round|int }} MB of memory, with up to {{ config.JUDGE0_MAX_PROCESSES }} processes.</p>
+
+          {% if is_exam %}
+          <p class="muted small">Your answers save as you type. Submit exam sends them all at once; at the deadline your saved answers are submitted for you.</p>
+          {% elif is_homework %}
+          <p class="muted small" id="homeworkNoTimer">No timer and no exam rules. Your saved work restores when you return to this homework.</p>
+          {% else %}
+          <p class="muted small">No timer and no exam rules. Submitting stores an attempt in your practice history, not exam points.</p>
+          {% endif %}
+        </article>
       </div>
     </section>
 
-    <!-- ============================================================ -->
-    <!-- Pane 2: editor + sample test console                         -->
-    <!-- ============================================================ -->
-    <section class="ws-editor" aria-label="Code editor">
-      <div class="editor-toolbar">
-        <div class="editor-file">
-          <label class="lang-select">
-            <span class="sr-only">Programming language</span>
-            <select id="language" disabled title="Only Python is supported for now">
-              <option value="python">Python 3</option>
-            </select>
-          </label>
-          {% if is_homework %}
-          <span class="autosave" id="autosave" role="status" aria-live="polite">Auto-save on</span>
-          {% endif %}
-          {% if not is_untimed %}
-          <span class="autosave" id="autosave" role="status" aria-live="polite">Auto-save on</span>
-          <div class="qcategory" id="questionCategory" role="group" aria-label="Current question category">
-            <button type="button" class="qcat" data-q-category="completed" aria-pressed="false"
-                    title="Completed — click to set this question completed">Completed</button>
-            <button type="button" class="qcat" data-q-category="incomplete" aria-pressed="false"
-                    title="Incomplete — click to set this question incomplete">Incomplete</button>
-            <button type="button" class="qcat" data-q-category="marked" aria-pressed="false"
-                    title="Marked — toggle this question for review">Marked</button>
-          </div>
-          {% endif %}
-        </div>
-
-        <div class="editor-actions">
-          <button type="button" class="btn btn-run btn-sm" id="runCode">
-            {{ icon("play") }} Run code
-          </button>
-          <button type="button" class="btn btn-quiet btn-sm" id="resetCode">
-            {{ icon("refresh") }} Reset
-          </button>
-          <button type="button" class="icon-btn" id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
-            {{ icon("keyboard") }}
-          </button>
-        </div>
+    <section class="ws-pane pane-ed" aria-label="Code editor">
+      <div class="ed-bar">
+        <span class="file">solution.py</span><span class="ed-lang">Python 3</span>
+        {% if has_many %}
+        <span class="ed-nav">
+          <button type="button" class="btn btn-sm btn-ghost btn-icon" data-question-nav="prev" aria-label="Previous question">{{ icon("chev-l") }}</button>
+          <span id="editorNavLabel">{{ 'Homework' if is_homework else ('Practice set' if is_practice_set else 'Question') }}</span>
+          <span class="sr-only" id="editorNavTitle"></span>
+          <button type="button" class="btn btn-sm btn-ghost btn-icon ed-next" data-question-nav="next" aria-label="Next question">{{ icon("chev-l") }}</button>
+        </span>
+        {% endif %}
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-sm btn-ghost" id="resetCode" title="Reset to the starter code">{{ icon("reset") }}<span class="label-long">Reset</span></button>
+        <button type="button" class="btn btn-sm" id="runCode">{{ icon("play") }}Run</button>
+        <button type="button" class="btn btn-sm" id="runTests" title="Run sample tests (Ctrl+Enter)"><span class="lbl-full">Run sample tests</span><span class="lbl-short" aria-hidden="true">Tests</span> <kbd>Ctrl+Enter</kbd></button>
+        {# An exam has no per-question submit: Submit exam in the header sends every answer (US-18) #}
+        {% if is_untimed %}
+        <button type="button" class="btn btn-sm btn-primary" id="submitAttempt"><span id="submitAttemptLabel">Submit answer</span></button>
+        {% endif %}
+        <button type="button" class="btn btn-sm btn-ghost btn-icon" id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
       </div>
-
-      <div class="editor-navbar" aria-label="Question navigation">
-        <div class="editor-nav-info">
-          <span class="editor-nav-kicker">Question</span>
-          <span class="editor-nav-label" id="editorNavLabel">{{ 'Homework' if is_homework else ('Practice set' if is_practice_set else ('Practice' if is_practice else 'Q1 of 12')) }}</span>
-          <span class="editor-nav-sep" aria-hidden="true">·</span>
-          <span class="editor-nav-title" id="editorNavTitle">{{ ('Loading homework question…' if is_homework else ('Loading practice set question…' if is_practice_set else 'Loading practice question…')) if is_untimed else 'Reverse Singly Linked List' }}</span>
-        </div>
-        <div class="editor-nav-actions">
-          <button type="button" class="btn qnav-step qnav-prev" data-question-nav="prev">
-            {{ icon("arrow-left") }} <span>Previous</span>
-          </button>
-          <button type="button" class="btn qnav-step qnav-next" data-question-nav="next">
-            <span>Next</span> {{ icon("arrow-right") }}
-          </button>
-        </div>
-      </div>
-
-      <div class="editor-body">
+      <div class="ed-host">
         <!-- US-14: Monaco mounts here. The textarea is only shown if Monaco fails to load. -->
         <div id="editor" class="monaco-host" role="presentation"></div>
         <textarea id="code" class="code-input" spellcheck="false" autocomplete="off"
                   autocorrect="off" autocapitalize="off" wrap="off"
                   aria-label="Solution code" hidden></textarea>
       </div>
+    </section>
 
-      <div class="console" id="console">
-        <!-- Drag the handle to resize the console, or use the arrow keys when focused. -->
-        <div class="console-resizer" id="consoleResizer" role="separator" tabindex="0"
-             aria-orientation="horizontal" aria-controls="consoleBody"
-             aria-label="Resize the console (drag, or use the arrow keys)"
-             title="Drag to resize the console"></div>
-        <div class="console-tabs">
-          <div class="console-tablist" role="tablist" aria-label="Test output">
-            <button type="button" class="console-tab is-active" id="resultsTab" role="tab"
-                    aria-selected="true" aria-controls="resultsPanel">
-              {{ icon("check-box") }} Result
-              <span class="count" id="passCount">–</span>
-            </button>
-            <button type="button" class="console-tab" id="consoleTab" role="tab"
-                    aria-selected="false" aria-controls="consolePanel">
-              Console
-            </button>
-          </div>
-
-          <div class="console-meta">
-            <span id="runtimeMeta">Runtime: –</span>
-            <span class="resize-hint" title="Drag the bar above to resize">{{ icon("chevron-up") }} Resize</span>
-          </div>
+    <section class="ws-pane pane-res" id="console" aria-label="Output">
+      <div class="console-resizer" id="consoleResizer" role="separator" tabindex="0"
+           aria-orientation="horizontal" aria-controls="consoleBody"
+           aria-label="Resize the output pane (drag, or use the arrow keys)"
+           title="Drag to resize"></div>
+      <div class="res-head">
+        <div class="tabs" role="tablist" aria-label="Output">
+          <button type="button" class="tab" id="resultsTab" role="tab" aria-selected="true" aria-controls="resultsPanel">Test results <span class="count" id="passCount" hidden></span></button>
+          <button type="button" class="tab" id="consoleTab" role="tab" aria-selected="false" aria-controls="consolePanel">Console</button>
         </div>
-
-        <div class="console-body" id="consoleBody">
-          <div class="results" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab">
-            <p class="notice">{{ ('Write your solution, then press Run code or Submit attempt.' if is_untimed else 'Write your solution, then press Run code or Run tests.') }}</p>
-          </div>
-
-          <div class="console-panel" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
-            <div class="console-terminal">
-              <pre class="console-output" id="consoleOutput">Console is empty. Press Run code or Run tests to see the output and errors here.</pre>
-              <div class="console-input-row">
-                <span class="console-prompt" aria-hidden="true">&gt;</span>
-                <label class="sr-only" for="stdinLine">Program input</label>
-                <input id="stdinLine" class="console-input" type="text" autocomplete="off"
-                       spellcheck="false" placeholder="Type input and press Enter — it is queued for input()">
-                <span class="console-queued" id="stdinQueued" title="No input queued">0 lines</span>
-                <button type="button" class="console-clear" id="clearInput" title="Clear the queued input">Clear</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <span class="spacer"></span>
+        <span class="muted small" id="runtimeMeta"></span>
       </div>
-
-      <div class="editor-status">
-        <div class="status-facts">
-          {{ icon("refresh") }}
-          <span>Tab width: 4 spaces · UTF-8 · LF</span>
-          {% if is_homework %}
-          <span class="status-sep" aria-hidden="true">·</span>
-          <span class="status-saved" id="saveState">Saved drafts restore when you return</span>
-          {% elif not is_practice and not is_practice_set %}
-          <span class="status-sep" aria-hidden="true">·</span>
-          <span class="status-saved" id="saveState">Saved just now</span>
-          {% endif %}
+      <div class="res-scroll" id="consoleBody">
+        <div class="res-body" id="resultsPanel" role="tabpanel" aria-labelledby="resultsTab" aria-live="polite">
+          <div class="res-summary"><span class="strip lg" role="img" aria-label="Sample tests not run yet"><i class="h"></i><i class="h"></i></span><span class="muted">Run the sample tests to see results here. {{ 'Submitting an answer runs every test.' if is_untimed else 'Hidden tests run after you submit the exam.' }}</span></div>
         </div>
-        <div class="status-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="runTests">
-            {{ icon("play") }} Run tests <kbd>⌘↵</kbd>
-          </button>
-          {% if is_untimed %}
-          <button type="button" class="btn btn-primary btn-sm" id="submitAttempt">
-            {{ icon("upload") }} <span id="submitAttemptLabel">Submit attempt</span>
-          </button>
-          {% else %}
-          <button type="button" class="btn btn-primary btn-sm" id="submitSolution">
-            {{ icon("upload") }} <span id="submitSolutionLabel">Submit solution (Q1)</span>
-          </button>
-          {% endif %}
+        <div class="res-body" id="consolePanel" role="tabpanel" aria-labelledby="consoleTab" hidden>
+          <pre class="console" id="consoleOutput" aria-live="polite">Console is empty. Press Run to run your code, or Run sample tests.</pre>
+          <div class="stdin-row">
+            <label class="sr-only" for="stdinLine">Input for your program</label>
+            <input id="stdinLine" type="text" class="mono" autocomplete="off" spellcheck="false" placeholder="Input for your program: type a line and press Enter">
+            <span class="muted small stdin-queued" id="stdinQueued" title="No input queued">0 lines</span>
+            <button type="button" class="btn btn-sm" id="clearInput">Clear</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================ -->
-    <!-- Pane 3: question sidebar and submission state -->
-    <!-- ============================================================ -->
-    <aside class="ws-side" aria-label="{{ 'Practice and sandbox information' if is_untimed else 'Exam and sandbox information' }}">
-      {% if is_homework %}
-      <section class="side-block">
-        <h2>Homework</h2>
-        <dl class="facts">
-          <div><dt>Due date</dt><dd><time id="homeworkDue" datetime="{{ homework_due_iso or '' }}">{{ homework_due_text }}</time></dd></div>
-          <div><dt>Timer</dt><dd>Off</dd></div>
-          <div><dt>Saved</dt><dd>Auto-save on</dd></div>
-        </dl>
-        <p class="side-note" id="homeworkLate"{% if not homework_is_late %} hidden{% endif %}>Past the due date. Late submissions are accepted and marked as late.</p>
-        <p class="side-note" id="homeworkNoTimer">No timer and no exam rules. Your saved work restores when you return to this homework.</p>
+    {% if is_exam %}
+    {# The exam's right-hand rail: how far the student is, every question with its state, and this question's facts #}
+    <aside class="ws-pane pane-s" aria-label="Exam progress">
+      <section class="rail-sec" aria-labelledby="railProgress">
+        <h2 class="rail-h" id="railProgress">Progress</h2>
+        <p class="rail-count"><strong id="questionProgressText">0 of 0</strong> answered</p>
+        <span class="meter ok" id="questionMeter" role="img" aria-label="Questions answered"><span id="questionProgressBar" style="--v:0%"></span></span>
       </section>
-      {% elif is_practice %}
-      <section class="side-block">
-        <h2>Practice mode</h2>
-        <dl class="facts">
-          <div><dt>Timer</dt><dd>Off</dd></div>
-          <div><dt>Runs</dt><dd>Unlimited</dd></div>
-          <div><dt>Saved</dt><dd>On submit</dd></div>
-        </dl>
-        <p class="side-note">No timer and no exam rules. Submitting stores an attempt in your history, not exam marks.</p>
-      </section>
-      {% else %}
-      <section class="side-block">
-        <h2 class="side-head">
-          <span>Questions</span>
-          <span class="side-count" id="questionCount">12</span>
-        </h2>
-        <div class="qprogress" aria-hidden="true"><span id="questionProgressBar"></span></div>
-        <p class="qprogress-text" id="questionProgressText">0 of 12 completed</p>
-        <div class="qindex" id="questionIndex" role="group" aria-label="Question index"></div>
-        <div class="qlegend" aria-label="Question status summary">
-          <span class="qlegend-item"><i class="is-done" aria-hidden="true"></i>Completed <b id="legendDone">0</b></span>
-          <span class="qlegend-item"><i class="is-pending" aria-hidden="true"></i>Incomplete <b id="legendPending">12</b></span>
-          <span class="qlegend-item"><i class="is-marked" aria-hidden="true"></i>Marked <b id="legendMarked">0</b></span>
-        </div>
-        <div class="question-tools">
-          <input type="search" id="questionFilter" class="question-filter"
-                 placeholder="Find by number or title" autocomplete="off"
-                 aria-label="Filter questions">
-          <div class="question-filter-status" role="group" aria-label="Filter questions by category">
-            <button type="button" class="qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="qfilter" data-status-filter="open" aria-pressed="false">Incomplete</button>
-            <button type="button" class="qfilter" data-status-filter="done" aria-pressed="false">Completed</button>
-            <button type="button" class="qfilter" data-gui-filter="marked" aria-pressed="false">Marked</button>
+      <section class="rail-sec" aria-labelledby="railQuestions">
+        <h2 class="rail-h" id="railQuestions">Questions</h2>
+        <ol class="q-rail" id="questionIndex" aria-label="Questions"></ol>
+        <details class="q-find rail-find">
+          <summary>Find a question <span class="count" id="questionCount">0</span>{{ icon("chev-d") }}</summary>
+          <div class="q-find-tools">
+            <input type="search" id="questionFilter" placeholder="Number or title" autocomplete="off" aria-label="Filter questions">
+            <div class="question-filter-status row" role="group" aria-label="Filter questions by status">
+              <button type="button" class="btn btn-sm qfilter is-active" data-status-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="btn btn-sm qfilter" data-gui-filter="marked" aria-pressed="false">Marked</button>
+            </div>
           </div>
-        </div>
-        <div class="question-list" id="questionList" aria-label="{{ 'Practice set questions' if is_practice_set else 'Exam questions' }}"></div>
-        <p class="question-empty" id="questionEmpty" hidden>No questions match this filter.</p>
+          <div class="question-list" id="questionList" aria-label="Exam questions"></div>
+          <p class="muted small" id="questionEmpty" hidden>No questions match this filter.</p>
+        </details>
       </section>
-
-      {% if is_practice_set %}
-      <section class="side-block">
-        <h2>Practice set</h2>
-        <dl class="facts">
-          <div><dt>Timer</dt><dd>Off</dd></div>
-          <div><dt>Runs</dt><dd>Unlimited</dd></div>
-          <div><dt>Saved</dt><dd>On submit</dd></div>
+      <section class="rail-sec" aria-labelledby="railThis">
+        <h2 class="rail-h" id="railThis">This question</h2>
+        <dl class="rail-facts" aria-label="Your answer to this question">
+          <div><dt>Points</dt><dd id="currentQuestionPoints">–</dd></div>
+          <div><dt>Tests</dt><dd id="hiddenTestsNote">–</dd></div>
+          <div><dt>Your answer</dt><dd id="lastStatus">–</dd></div>
         </dl>
-        <p class="side-note">No timer and no exam rules. Submitting each question stores an attempt in your practice history, not exam marks.</p>
-      </section>
-      {% else %}
-      <section class="side-block">
-        <h2>Submission</h2>
-        <dl class="facts">
-          <div><dt>Attempts</dt><dd id="attemptCount">1</dd></div>
-          <div><dt>Last status</dt><dd id="lastStatus"><span class="pill pill-amber">Partial</span></dd></div>
-          <div><dt>Score</dt><dd id="lastScore">7.5 / 10</dd></div>
-        </dl>
-        <p class="side-note">Only the last submission before the deadline is graded.</p>
-      </section>
-      {% endif %}
-      {% endif %}
-
-      {# US-35: hints only in practice and homework, never in an exam. #}
-      {% if is_untimed %}{% include "student/_ai_hint_panel.html" %}{% endif %}
-
-      <section class="side-block sandbox">
-        <h2>Sandbox limits</h2>
-        <dl class="facts">
-          <div><dt>CPU time</dt><dd>{{ '%g'|format(config.JUDGE0_CPU_TIME_LIMIT) }} s</dd></div>
-          <div><dt>Wall time</dt><dd>{{ '%g'|format(config.JUDGE0_WALL_TIME_LIMIT) }} s</dd></div>
-          <div><dt>Memory</dt><dd>{{ (config.JUDGE0_MEMORY_LIMIT_KB / 1000)|round|int }} MB</dd></div>
-          <div><dt>Processes</dt><dd>{{ config.JUDGE0_MAX_PROCESSES }}</dd></div>
-          <div><dt>Network</dt><dd class="off">Disabled</dd></div>
-        </dl>
-        <p class="side-note">
-          {{ icon("shield") }} Each test runs in an isolated Judge0 container. Infinite loops and
-          fork bombs are killed without affecting other submissions.
-        </p>
+        <button type="button" class="btn btn-sm btn-block" id="topFlag" aria-pressed="false">{{ icon("flag") }}<span>Mark for review</span></button>
       </section>
     </aside>
-  </main>
+    {% endif %}
 
-  <!-- ============================================================ -->
-  <!-- GUI tab: Submissions overview (built by exam_workspace_gui.js) -->
-  <!-- ============================================================ -->
-  <section class="ws-view" id="wsSubmissionsView" aria-label="Submissions" hidden>
-    <header class="view-head">
-      <div>
-        <span class="view-kicker">Exam activity</span>
-        <h1>Submissions</h1>
-      </div>
-      <button type="button" class="btn btn-secondary btn-sm" data-ws-action="back">
-        {{ icon("arrow-left") }} Back to problems
-      </button>
-    </header>
+    {# US-35: hints only in practice and homework, never in an exam. #}
+    {% if is_untimed %}{% include "student/_ai_hint_panel.html" %}{% endif %}
 
-    <div class="sub-grid">
-      <article class="sub-card"><span>Attempts</span><strong id="subAttempts">0</strong></article>
-      <article class="sub-card"><span>Last status</span><strong id="subLastStatus">—</strong></article>
-      <article class="sub-card"><span>Score</span><strong id="subLastScore">–</strong></article>
-      <article class="sub-card"><span>Marked</span><strong id="subMarkedCount">0</strong></article>
-    </div>
-
-    <div class="view-card">
-      <div class="view-card-head">
-        <h2>Question status</h2>
-      </div>
-      <p class="view-empty" id="submissionsEmpty" hidden>No questions to show yet.</p>
-      <div class="submissions-table" id="submissionsTable"></div>
-    </div>
-  </section>
+    {# Drag handles for the side panes; the script places each on its pane's edge and hides it
+       when that pane is not beside the editor (narrow windows, phones) #}
+    <div class="pane-resizer" data-pane-resize="q" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-label="Resize the question pane (drag, or use the arrow keys)" title="Drag to resize. Double-click to reset." hidden></div>
+    <div class="pane-resizer" data-pane-resize="side" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-label="Resize the {{ 'exam progress' if is_exam else 'hint' }} pane (drag, or use the arrow keys)" title="Drag to resize. Double-click to reset." hidden></div>
+  </div>
 </div>
 
 <div class="ws-modal" id="shortcutsModal" hidden>
   <div class="ws-modal-backdrop" data-shortcut-close></div>
   <div class="ws-modal-card" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
-    <header class="ws-modal-head">
+    <div class="dlg-body">
       <h2 id="shortcutsTitle">Keyboard shortcuts</h2>
-      <button type="button" class="icon-btn" data-shortcut-close aria-label="Close shortcuts" title="Close">
-        {{ icon("x") }}
-      </button>
-    </header>
-    <dl class="shortcut-list">
-      <div><dt>Run sample tests</dt><dd><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd></dd></div>
-      <div><dt>Jump to search match</dt><dd><kbd>Enter</kbd> in question search</dd></div>
-      <div><dt>Clear question search</dt><dd><kbd>Esc</kbd></dd></div>
-      <div><dt>Open this dialog</dt><dd><kbd>?</kbd></dd></div>
-      <div><dt>Close dialog or panel</dt><dd><kbd>Esc</kbd></dd></div>
-    </dl>
+      <dl class="shortcut-list">
+        <div><dt>Run sample tests</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dd></div>
+        <div><dt>Jump to a search match</dt><dd><kbd>Enter</kbd> in question search</dd></div>
+        <div><dt>Clear the question search</dt><dd><kbd>Esc</kbd></dd></div>
+        <div><dt>Open this list</dt><dd><kbd>?</kbd></dd></div>
+        <div><dt>Close a dialog</dt><dd><kbd>Esc</kbd></dd></div>
+      </dl>
+    </div>
+    <div class="dlg-actions"><button type="button" class="btn icon-btn" data-shortcut-close>Close</button></div>
   </div>
 </div>
 
@@ -498,11 +267,31 @@
   <div class="ws-modal-backdrop"></div>
   <div class="ws-modal-card" role="dialog" aria-modal="true"
        aria-labelledby="examDialogTitle" aria-describedby="examDialogText">
-    <header class="ws-modal-head"><h2 id="examDialogTitle"></h2></header>
-    <p class="ws-modal-text" id="examDialogText"></p>
-    <div class="ws-modal-actions">
-      <button type="button" class="btn btn-quiet" id="examDialogCancel"></button>
+    <div class="dlg-body">
+      <h2 id="examDialogTitle"></h2>
+      <p id="examDialogText"></p>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn" id="examDialogCancel"></button>
       <button type="button" class="btn btn-primary" id="examDialogConfirm"></button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if is_exam %}
+{# US-25: the exam is taken in full screen. Until the student is in full screen this covers the
+   page and the exam behind it cannot be used. The timer keeps running on the server. #}
+<div class="ws-modal fs-gate" id="fsGate" hidden>
+  <div class="ws-modal-backdrop"></div>
+  <div class="ws-modal-card" role="alertdialog" aria-modal="true"
+       aria-labelledby="fsGateTitle" aria-describedby="fsGateText">
+    <div class="dlg-body">
+      <h2 id="fsGateTitle">Full screen is required</h2>
+      <p id="fsGateText">You need to be in full screen to take this exam.</p>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-primary" id="fsGateEnter">Enter full screen</button>
     </div>
   </div>
 </div>
@@ -516,6 +305,7 @@
   window.MONACO_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min";
 </script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+{% if is_homework %}<script src="{{ url_for('static', filename='js/local_time.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/editor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/python_console.js') }}"></script>
 <script src="{{ url_for('static', filename='js/exam_workspace.js') }}"></script>

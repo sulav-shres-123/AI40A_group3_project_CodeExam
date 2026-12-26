@@ -1,193 +1,89 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" if current_user.role == "admin" else "teacher/_layout.html" %}
 {% block title %}Submission review · {{ exam.title }} · CodeExam{% endblock %}
-{% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+{% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">
 {% endblock %}
+{% from "teacher/_review_parts.html" import code_lines, test_results %}
 {% block content %}
+{% set points = question.points|float %}
 <div class="review-page" id="reviewRoot" data-submission-id="{{ submission.id }}">
-  <header class="results-head">
-    <div>
-      <a class="results-back"
-         href="{{ url_for('teacher.exam_results', exam_id=exam.id) }}">← Back to results</a>
-      <h1>Submission review</h1>
-      <p class="results-sub">
-        {{ exam.title }} · {{ student.name }} · {{ student.email }}
-        · Q{{ question.position }} {{ question.title }}
-      </p>
-    </div>
-  </header>
-
-  <section class="review-meta" aria-label="Submission summary">
-    <div class="meta-card">
-      <span class="meta-label">Submitted</span>
-      <strong>{{ submission.submitted_at|local_time }}</strong>
-    </div>
-    <div class="meta-card">
-      <span class="meta-label">Grading status</span>
-      <strong>{{ submission.status }}</strong>
-    </div>
-    <div class="meta-card">
-      <span class="meta-label">Automatic score</span>
-      <strong>
-        {% if submission.auto_score is not none %}
-          {{ '%.2f'|format(submission.auto_score|float) }} / {{ '%.2f'|format(question.points|float) }}
-        {% else %}
-          Not scored
-        {% endif %}
-      </strong>
-    </div>
-    <div class="meta-card">
-      <span class="meta-label">Tests passed</span>
-      <strong>
-        {% if submission.tests_total is not none %}
-          {{ submission.tests_passed or 0 }} / {{ submission.tests_total }}
-        {% else %}
-          —
-        {% endif %}
-      </strong>
-    </div>
-    <div class="meta-card{{ ' is-overridden' if override else '' }}">
-      <span class="meta-label">Final score</span>
-      <strong>
-        {% if override %}
-          {{ '%.2f'|format(override.manual_score|float) }} / {{ '%.2f'|format(question.points|float) }}
-          <span class="override-badge">Overridden</span>
-        {% elif submission.auto_score is not none %}
-          {{ '%.2f'|format(submission.auto_score|float) }} / {{ '%.2f'|format(question.points|float) }}
-        {% else %}
-          —
-        {% endif %}
-      </strong>
-    </div>
-  </section>
-
-  {% if history_submissions %}
-  <section class="review-history" aria-label="Submissions for this question">
-    <div class="review-history-head">
-      <h2>Submissions for this question</h2>
-      <p class="muted">Earlier attempts remain available for review.</p>
-    </div>
-    <ul class="history-list">
-      {% for item in history_submissions %}
-      <li class="history-item{{ ' is-current' if item.is_current else '' }}">
-        <div class="history-who">
-          {% if item.is_current %}
-          <span class="history-current">Current submission</span>
-          {% else %}
-          <a class="history-link"
-             href="{{ url_for('teacher.submission_review', submission_id=item.id) }}">Submission #{{ item.id }}</a>
-          {% endif %}
-          {% if item.is_final %}<span class="history-tag">Final</span>{% endif %}
-        </div>
-        <span class="history-meta">{{ item.submitted_at|local_time }}</span>
-        <span class="history-meta">{{ item.status }}</span>
-        <span class="history-score">
-          {% if item.auto_score is not none %}
-            {{ '%.2f'|format(item.auto_score|float) }}
-          {% else %}
-            —
-          {% endif %}
-        </span>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
+  {% if current_user.role == "teacher" %}
+  <a class="crumb" href="{{ url_for('teacher.grading') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Grading &amp; Overrides</a>
   {% endif %}
-
-  <div class="review-grid">
-    <section class="review-card" aria-label="Submitted code">
-      <h2>Submitted code</h2>
-      <ol class="code-lines" aria-label="Submitted code with line numbers">
-        {% for line in submission.code.splitlines() %}
-        <li><code>{{ line }}</code></li>
-        {% endfor %}
-      </ol>
-    </section>
-
-    <section class="review-card" aria-label="Per-test results">
-      <h2>Test results</h2>
-      {% if results %}
-      <div class="test-results">
-        {% for result in results %}
-        <article class="test-card" aria-label="Test {{ result.position }}">
-          <header class="test-card-head">
-            <h3>Test {{ result.position }}</h3>
-            <span class="test-kind">{{ "Hidden" if result.is_hidden else "Visible" }}</span>
-            <span class="test-status">{{ result.status }}</span>
-          </header>
-          {% if result.test_missing %}
-          <p class="test-missing">The test case for this result is no longer available.</p>
-          {% endif %}
-          <dl class="test-fields">
-            <div class="test-field">
-              <dt>Input</dt>
-              <dd><pre class="io-block">{{ result.stdin if result.stdin is not none else "Unavailable" }}</pre></dd>
-            </div>
-            <div class="test-field">
-              <dt>Expected output</dt>
-              <dd><pre class="io-block">{{ result.expected_stdout if result.expected_stdout is not none else "Unavailable" }}</pre></dd>
-            </div>
-            <div class="test-field">
-              <dt>Actual output</dt>
-              <dd><pre class="io-block">{{ result.stdout if result.stdout is not none else "No output" }}</pre></dd>
-            </div>
-            <div class="test-field">
-              <dt>Console / error output</dt>
-              <dd><pre class="io-block is-error">{{ result.stderr if result.stderr is not none else "No error output" }}</pre></dd>
-            </div>
-          </dl>
-          <footer class="test-meta">
-            <span>Time: {{ result.time_ms if result.time_ms is not none else "—" }}{% if result.time_ms is not none %} ms{% endif %}</span>
-            <span>Memory: {{ result.memory_kb if result.memory_kb is not none else "—" }}{% if result.memory_kb is not none %} KB{% endif %}</span>
-          </footer>
-        </article>
-        {% endfor %}
-      </div>
-      {% else %}
-      <p class="muted">No per-test results have been stored for this submission yet.</p>
-      {% endif %}
-    </section>
+  <a class="crumb" href="{{ url_for('teacher.exam_results', exam_id=exam.id) }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Results</a>
+  <div class="page-head">
+    <div>
+      <h1>Submission review</h1>
+      <p class="lede">{{ student.name }} ({{ student.email }}), Q{{ question.position }} {{ question.title }}, {{ exam.title }}</p>
+    </div>
   </div>
 
-  <section class="review-card override-card" aria-label="Manual score override">
-    <h2>Manual score override</h2>
-    <p class="override-help">
-      Overrides are stored separately. The automatic score
-      {% if submission.auto_score is not none %}
-        ({{ '%.2f'|format(submission.auto_score|float) }})
-      {% else %}
-        (not scored)
+  <div class="panel review-summary" aria-label="Submission summary">
+    <dl class="facts big">
+      <div><dt>Tests passed</dt><dd>{% if submission.tests_total is not none %}{{ submission.tests_passed or 0 }}<small>of {{ submission.tests_total }}</small>{% else %}<small>Not run yet</small>{% endif %}</dd></div>
+      <div><dt>Automatic score</dt><dd>{% if submission.auto_score is not none %}{{ '%.2f'|format(submission.auto_score|float) }}<small>/ {{ '%g'|format(points) }}</small>{% else %}<small>Not scored</small>{% endif %}</dd></div>
+      {% if override %}
+      <div class="is-overridden"><dt>Overridden score</dt><dd class="override-value">{{ '%.2f'|format(override.manual_score|float) }}<small>/ {{ '%g'|format(points) }}</small></dd></div>
       {% endif %}
-      is never overwritten.
-      Maximum for this question: <strong>{{ '%.2f'|format(question.points|float) }}</strong>.
-    </p>
-    {% if override %}
-    <p class="current-override">
-      Current override: <strong>{{ '%.2f'|format(override.manual_score|float) }}</strong>
-      {% if override.comment %}— “{{ override.comment }}”{% endif %}
-    </p>
+      <div><dt>Grading status</dt><dd class="fact-text">{{ submission.status|capitalize }}</dd></div>
+      <div><dt>Submitted</dt><dd class="fact-text">{{ submission.submitted_at|local_time }}</dd></div>
+    </dl>
+    {% if results %}
+    <span class="strip lg review-strip" role="img" aria-label="{{ results|selectattr('status', 'equalto', 'Accepted')|list|length }} of {{ results|length }} tests passed">{% for result in results %}<i class="{{ 'p' if result.status == 'Accepted' else ('g' if result.status == 'Internal Error' else 'f') }}"></i>{% endfor %}</span>
     {% endif %}
-    {% if error %}
-    <p class="review-error" role="alert">{{ error }}</p>
-    {% endif %}
-    <form method="post"
-          action="{{ url_for('teacher.override_submission_score', submission_id=submission.id) }}"
-          class="override-form">
+  </div>
+
+  <div class="grid-2 review-grid">
+    <div class="stack">
+      <section class="panel stack-s" aria-labelledby="codeH">
+        <h2 id="codeH">Submitted code</h2>
+        {{ code_lines(submission.code) }}
+      </section>
+
+      <section class="panel panel-flush" aria-labelledby="testsH">
+        <div class="panel-head"><h2 id="testsH">Test results</h2></div>
+        {{ test_results(results) }}
+      </section>
+    </div>
+
+    <form class="panel stack override-form" method="post" aria-labelledby="ovH"
+          action="{{ url_for('teacher.override_submission_score', submission_id=submission.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="form-field">
-        <label for="manualScore">Manual score</label>
+      <h2 id="ovH">Manual score override</h2>
+      <p class="muted small">The automatic score stays on record next to your override.</p>
+      {% if error %}
+      <div class="alert alert-err" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ error }}</div></div>
+      {% endif %}
+      <div class="field">
+        <label for="manualScore">Manual score (out of {{ '%g'|format(points) }})</label>
         <input id="manualScore" name="manual_score" type="number" step="0.01" min="0"
-               max="{{ '%.2f'|format(question.points|float) }}" value="{{ manual_value }}"
-               required>
+               max="{{ '%.2f'|format(points) }}" value="{{ manual_value }}" required>
       </div>
-      <div class="form-field">
+      <div class="field">
         <label for="overrideComment">Comment</label>
-        <textarea id="overrideComment" name="comment" rows="3"
-                  maxlength="{{ max_comment }}">{{ comment_value }}</textarea>
+        <textarea id="overrideComment" name="comment" rows="3" maxlength="{{ max_comment }}">{{ comment_value }}</textarea>
       </div>
-      <button type="submit" class="override-save" id="saveOverride">Save override</button>
+      <button class="btn btn-primary" type="submit" id="saveOverride">Save override</button>
+
+      {% if history_submissions %}
+      <div class="stack-s review-history" aria-label="Submissions for this question">
+        <h3>Submissions for this question</h3>
+        <ul class="history-list">
+          {% for item in history_submissions %}
+          <li class="history-item{{ ' is-current' if item.is_current else '' }}">
+            {% if item.is_current %}
+            <span class="history-current">Current submission</span>
+            {% else %}
+            <a href="{{ url_for('teacher.submission_review', submission_id=item.id) }}">Submission #{{ item.id }}</a>
+            {% endif %}
+            {% if item.is_final %}<span class="tag">Final</span>{% endif %}
+            <span class="muted small">{{ item.submitted_at|local_time }}: {% if item.auto_score is not none %}{{ '%.2f'|format(item.auto_score|float) }} / {{ '%g'|format(points) }}{% else %}{{ item.status|capitalize }}{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
     </form>
-  </section>
+  </div>
 </div>
 {% endblock %}

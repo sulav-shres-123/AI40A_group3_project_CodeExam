@@ -106,11 +106,13 @@ def _ensure_columns(db, changes):
         ("exams", "tab_warning_after", "INT NOT NULL DEFAULT 3 AFTER instructions"),
         ("users", "must_change_password", "TINYINT(1) NOT NULL DEFAULT 0 AFTER active"),
         ("users", "profile_photo", "VARCHAR(255) NULL AFTER must_change_password"),
+        ("exams", "similarity_enabled", "TINYINT(1) NOT NULL DEFAULT 0 AFTER status"),
         ("questions", "topic", "VARCHAR(120) NOT NULL DEFAULT 'General' AFTER title"),
         ("questions", "difficulty", "VARCHAR(10) NOT NULL DEFAULT 'Medium' AFTER topic"),
         ("questions", "moderation_status",
          "VARCHAR(20) NOT NULL DEFAULT 'approved' AFTER approved_at"),
         ("questions", "rejection_reason", "VARCHAR(500) NULL AFTER moderation_status"),
+        ("questions", "similarity_enabled", "TINYINT(1) NOT NULL DEFAULT 0 AFTER approved_at"),
         ("submissions", "auto_submitted", "TINYINT(1) NOT NULL DEFAULT 0 AFTER is_final"),
         ("submissions", "attempts", "INT NOT NULL DEFAULT 0"),
         ("submissions", "claimed_at", "DATETIME NULL"),
@@ -119,6 +121,8 @@ def _ensure_columns(db, changes):
         ("submission_results", "judge0_token", "VARCHAR(80) NULL"),
         ("practice_attempts", "homework_id", "INT NULL AFTER attempted_at"),
         ("practice_attempts", "is_late", "TINYINT(1) NOT NULL DEFAULT 0 AFTER homework_id"),
+        ("discussion_posts", "parent_id", "INT NULL AFTER question_id"),
+        ("discussion_posts", "edited_at", "DATETIME NULL AFTER created_at"),
     ]
     for table, column, definition in columns:
         _ensure_column(db, table, column, definition, changes)
@@ -193,6 +197,7 @@ def _ensure_indexes(db, changes):
          "`session_id`, `question_id`, `id`"),
         ("practice_attempts", "idx_practice_attempts_homework",
          "`homework_id`, `student_id`, `question_id`"),
+        ("discussion_posts", "idx_dp_parent", "`parent_id`"),
     ]
     for table, name, columns in indexes:
         if not _index_exists(db, table, name):

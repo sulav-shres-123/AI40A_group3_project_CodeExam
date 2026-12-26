@@ -36,6 +36,7 @@ from app.models.grade_override import GradeOverride
 from app.models.homework_assignment import HomeworkAssignment
 from app.models.question import Question
 from app.models.school_class import SchoolClass
+from app.models.similarity_pair import SimilarityPair
 from app.models.user import User
 from app.routes.admin_routes import AdminRoutes
 from app.routes.api.admin_api_routes import AdminApiRoutes
@@ -60,7 +61,7 @@ CaseModel = test_case_model.TestCase      # names not starting with "Test", so p
 CaseApiController = test_case_api_module.TestCaseApiController
 CaseApiRoutes = test_case_routes_module.TestCaseApiRoutes
 ALL_MODELS = [AuditLog, DiscussionPost, Exam, ExamSession, GradeOverride, Question,
-              SchoolClass, CaseModel, User]
+              SchoolClass, SimilarityPair, CaseModel, User]
 
 TEACHER_7 = SimpleNamespace(id=7, role="teacher")
 TEACHER_8 = SimpleNamespace(id=8, role="teacher")
@@ -391,7 +392,9 @@ EXPECTED_URLS = {
     "teacher.dashboard": ("/teacher/dashboard", {"GET"}),
     "teacher.dashboard_extension": ("/teacher/dashboard/extension", {"GET"}),
     "teacher.question_bank": ("/teacher/question-bank", {"GET"}),
+    "admin.audit": ("/admin/audit", {"GET"}),
     "teacher.grading": ("/teacher/grading", {"GET"}),
+    "teacher.grade_attempt": ("/teacher/grading/sessions/<int:session_id>", {"GET"}),
     "teacher.classes": ("/teacher/classes", {"GET"}),
     "teacher.exam_monitor": ("/teacher/exams/<int:exam_id>/monitor", {"GET"}),
     "teacher.exam_results": ("/teacher/exams/<int:exam_id>/results", {"GET"}),
@@ -399,6 +402,16 @@ EXPECTED_URLS = {
     "teacher.submission_review": ("/teacher/submissions/<int:submission_id>", {"GET"}),
     "teacher.override_submission_score": (
         "/teacher/submissions/<int:submission_id>/override", {"POST"}),
+    "teacher.exam_similarity": ("/teacher/exams/<int:exam_id>/similarity", {"GET"}),
+    "teacher.toggle_exam_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/toggle", {"POST"}),
+    "teacher.refresh_exam_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/refresh", {"POST"}),
+    "teacher.toggle_question_similarity": (
+        "/teacher/exams/<int:exam_id>/similarity/questions/<int:question_id>", {"POST"}),
+    "teacher.similarity_pair": ("/teacher/similarity-pairs/<int:pair_id>", {"GET"}),
+    "teacher.review_similarity_pair": (
+        "/teacher/similarity-pairs/<int:pair_id>/review", {"POST"}),
     "student.dashboard": ("/student/dashboard", {"GET"}),
     "student.exams": ("/student/exams", {"GET"}),
     "student.practice_bank": ("/practice", {"GET"}),
@@ -422,6 +435,7 @@ EXPECTED_URLS = {
     "student.exam_workspace": ("/student/exam-workspace", {"GET"}),
     "student.exam_workspace_session": ("/student/sessions/<int:session_id>/workspace", {"GET"}),
     "student.exam_instructions": ("/student/exams/<int:exam_id>/instructions", {"GET"}),
+    "student.exam_result": ("/student/exams/<int:exam_id>/result", {"GET"}),
     "student.overview": ("/api/student/overview", {"GET"}),
     "admin.dashboard": ("/admin/dashboard", {"GET"}),
     "admin.users": ("/admin/users", {"GET"}),
@@ -444,6 +458,8 @@ EXPECTED_URLS = {
     "class_api.upload_roster": ("/api/classes/<int:class_id>/roster", {"POST"}),
     "discussion_api.list_posts": ("/api/classes/<int:class_id>/discussion", {"GET"}),
     "discussion_api.create_post": ("/api/classes/<int:class_id>/discussion", {"POST"}),
+    "discussion_api.edit_post": ("/api/discussion/posts/<int:post_id>", {"PATCH"}),
+    "discussion_api.delete_post": ("/api/discussion/posts/<int:post_id>", {"DELETE"}),
     "ai_hint_api.hint": ("/api/ai/hint", {"POST"}),
     "exam_api.list_exams": ("/api/exams", {"GET"}),
     "exam_api.create_exam": ("/api/exams", {"POST"}),
@@ -464,6 +480,12 @@ EXPECTED_URLS = {
     "question_api.create_practice": ("/api/teacher/practice/questions", {"POST"}),
     "question_api.list_practice_sets": ("/api/teacher/practice/sets", {"GET"}),
     "question_api.create_practice_set": ("/api/teacher/practice/sets", {"POST"}),
+    "question_api.update_practice": ("/api/teacher/practice/questions/<int:question_id>", {"PUT"}),
+    "question_api.delete_practice": (
+        "/api/teacher/practice/questions/<int:question_id>", {"DELETE"}),
+    "question_api.update_practice_set": ("/api/teacher/practice/sets/<int:set_id>", {"PUT"}),
+    "question_api.delete_practice_set": ("/api/teacher/practice/sets/<int:set_id>", {"DELETE"}),
+    "question_api.copy_question": ("/api/exams/<int:exam_id>/questions/copy", {"POST"}),
     "question_api.update_question": ("/api/questions/<int:question_id>", {"PATCH", "PUT"}),
     "question_api.delete_question": ("/api/questions/<int:question_id>", {"DELETE"}),
     "test_case_api.list_tests": ("/api/questions/<int:question_id>/tests", {"GET"}),
@@ -511,6 +533,7 @@ EXPECTED_URLS = {
     "student_exam_api.get_session": ("/api/sessions/<int:session_id>", {"GET"}),
     "student_exam_api.resume_session": ("/api/sessions/<int:session_id>/resume", {"GET"}),
     "session_api.extend_session": ("/api/sessions/<int:session_id>/extension", {"POST"}),
+    "session_api.plan_extra_time": ("/api/exams/<int:exam_id>/students/<int:student_id>/extra-time", {"POST"}),
     "session_question_api.list_questions": ("/api/sessions/<int:session_id>/questions", {"GET"}),
     "session_question_api.get_question": (
         "/api/sessions/<int:session_id>/questions/<int:question_id>", {"GET"}),

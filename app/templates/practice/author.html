@@ -4,130 +4,71 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/practice_author.css') }}">
 {% endblock %}
 
+{% from "partials/_test_table.html" import test_table %}
+
 {% block student_content %}
-<div class="practice-author-page">
-  <header class="practice-author-head">
-    <p class="practice-author-kicker">Practice</p>
+<a class="crumb" href="{{ url_for('student.practice_bank') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Practice &amp; Homework</a>
+<div class="page-head">
+  <div>
     <h1>Submit a practice question</h1>
-    <p class="muted">Write a question with at least one test case. A teacher reviews it before
-      it appears in the practice bank for your classmates.</p>
-    <a class="btn btn-secondary" href="{{ url_for('student.practice_bank') }}">Back to practice bank</a>
-  </header>
+    <p class="lede">Write a question with at least one test case. A teacher reviews it before it is published to the practice bank.</p>
+  </div>
+</div>
 
-  {% if errors %}
-  <div class="form-error practice-form-errors" id="authorErrors" role="alert">
-    <p>Please fix the following:</p>
-    <ul>
-      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+<div class="grid-2">
+  <form class="panel stack" id="practiceAuthorForm" method="post" action="{{ url_for('student.practice_new') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if errors %}
+    <div class="alert alert-err" id="authorErrors" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <div>Please fix the following:{% if errors|length == 1 %} {{ errors[0] }}{% else %}<ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}</div>
+    </div>
+    {% endif %}
+    <div class="form-grid">
+      <div class="field full"><label for="authorTitle">Title</label>
+        <input id="authorTitle" name="title" type="text" maxlength="255" value="{{ form.title }}" required></div>
+      <div class="field"><label for="authorTopic">Topic</label>
+        <input id="authorTopic" name="topic" type="text" maxlength="120" value="{{ form.topic }}" autocomplete="off"></div>
+      <div class="field"><label for="authorDifficulty">Difficulty</label>
+        <select id="authorDifficulty" name="difficulty">
+          {% for level in ("Easy", "Medium", "Hard") %}
+          <option value="{{ level }}"{% if form.difficulty == level %} selected{% endif %}>{{ level }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="field full"><label for="authorStatement">Problem statement</label>
+        <textarea id="authorStatement" name="statement" rows="6" required>{{ form.statement }}</textarea></div>
+      <div class="field full"><label class="section-label" for="authorStarter">Starter code <span class="muted">(optional)</span></label>
+        <div class="starter"><textarea class="code starter-input" id="authorStarter" name="starter_code" rows="8" spellcheck="false" aria-describedby="authorStarterHint">{{ form.starter_code }}</textarea></div>
+        <span class="hint" id="authorStarterHint">Classmates see this code in their editor when they open your question.</span></div>
+    </div>
+
+    <fieldset class="stack-s author-tests">
+      <legend class="section-label">Test cases</legend>
+      <p class="muted small">Classmates see visible tests when they attempt the question. Hidden tests run when they submit.</p>
+      {{ test_table(tests, "authorTestRows") }}
+    </fieldset>
+    <div class="form-actions"><button class="btn btn-primary" type="submit" id="submitPracticeQuestion">Submit for approval</button></div>
+  </form>
+
+  <section class="panel panel-flush" aria-labelledby="mine">
+    <div class="panel-head"><h2 id="mine">Your submitted questions</h2></div>
+    {% if authored %}
+    <ul class="list-rows" id="authoredList">
+      {% for question in authored %}
+      {% set status = question.moderation_status %}
+      <li>
+        <div class="main-col"><strong>{{ question.title }}</strong>
+          <span>{% if status == "rejected" %}Rejected.{% if question.rejection_reason %} Teacher's reason: {{ question.rejection_reason }}{% endif %}{% else %}{{ question.topic }}, {{ question.difficulty }}{% endif %}</span></div>
+        {% if status == "pending" %}<span class="tag tag-info">Pending review</span>
+        {% elif status == "approved" %}<span class="tag tag-ok">Published</span>
+        {% elif status == "rejected" %}<span class="tag tag-err">Not published</span>
+        {% else %}<span class="tag">{{ status|capitalize }}</span>{% endif %}
+      </li>
+      {% endfor %}
     </ul>
-  </div>
-  {% endif %}
-
-  <div class="practice-author-grid">
-    <section class="practice-author-card">
-      <h2>Your question</h2>
-      <form id="practiceAuthorForm" method="post"
-            action="{{ url_for('student.practice_new') }}" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label for="authorTitle">Title
-          <input id="authorTitle" name="title" maxlength="255" value="{{ form.title }}" required>
-        </label>
-        <div class="practice-author-row">
-          <label for="authorTopic">Topic
-            <input id="authorTopic" name="topic" maxlength="120" value="{{ form.topic }}"
-                   autocomplete="off">
-          </label>
-          <label for="authorDifficulty">Difficulty
-            <select id="authorDifficulty" name="difficulty">
-              {% for level in ("Easy", "Medium", "Hard") %}
-              <option value="{{ level }}"{% if form.difficulty == level %} selected{% endif %}>{{ level }}</option>
-              {% endfor %}
-            </select>
-          </label>
-        </div>
-        <label for="authorStatement">Problem statement
-          <textarea id="authorStatement" name="statement" rows="6" required>{{ form.statement }}</textarea>
-        </label>
-        <label for="authorStarter">Starter code (optional)
-          <textarea id="authorStarter" name="starter_code" rows="4" spellcheck="false">{{ form.starter_code }}</textarea>
-        </label>
-
-        <fieldset class="practice-tests-field">
-          <legend>Test cases</legend>
-          <p class="muted">Add at least one test case. Classmates see these when they attempt
-            your question.</p>
-          <div id="authorTestRows" data-test-rows>
-            {% for test in tests %}
-            <div class="practice-test-row test-row">
-              <label>Input
-                <textarea name="test_stdin" rows="2" class="practice-test-stdin">{{ test.stdin }}</textarea>
-              </label>
-              <label>Expected output
-                <textarea name="test_expected" rows="2" class="practice-test-output">{{ test.expected_stdout }}</textarea>
-              </label>
-              <label class="practice-test-hidden">
-                <input type="hidden" name="test_is_hidden" value="0">
-                <input type="checkbox" name="test_is_hidden" value="1"{% if test.is_hidden %} checked{% endif %}>
-                Hidden
-              </label>
-              <button type="button" class="btn btn-secondary" data-remove-test>Remove</button>
-            </div>
-            {% endfor %}
-          </div>
-          <button type="button" class="btn btn-secondary" id="addAuthorTest"
-                  data-add-test>+ Add test case</button>
-          <template data-test-template>
-            <div class="practice-test-row test-row">
-              <label>Input
-                <textarea name="test_stdin" rows="2" class="practice-test-stdin"></textarea>
-              </label>
-              <label>Expected output
-                <textarea name="test_expected" rows="2" class="practice-test-output"></textarea>
-              </label>
-              <label class="practice-test-hidden">
-                <input type="hidden" name="test_is_hidden" value="0">
-                <input type="checkbox" name="test_is_hidden" value="1">
-                Hidden
-              </label>
-              <button type="button" class="btn btn-secondary" data-remove-test>Remove</button>
-            </div>
-          </template>
-        </fieldset>
-
-        <button type="submit" class="btn btn-primary" id="submitPracticeQuestion">Submit for approval</button>
-      </form>
-    </section>
-
-    <section class="practice-author-card">
-      <h2>Your submitted questions</h2>
-      {% if authored %}
-      <div class="practice-authored-list" id="authoredList">
-        {% for question in authored %}
-        <article class="practice-authored-card">
-          <h3>{{ question.title }}</h3>
-          <p>{{ question.topic }} · {{ question.difficulty }} ·
-            {{ '%.2f'|format(question.points|float) }} points</p>
-          <span class="moderation-status is-{{ question.moderation_status }}">
-            {{ question.moderation_status|capitalize }}
-          </span>
-          {% if question.moderation_status == "pending" %}
-          <p class="moderation-note">Waiting for a teacher to review it.</p>
-          {% elif question.moderation_status == "approved" %}
-          <p class="moderation-note">Published to the practice bank.</p>
-          {% elif question.moderation_status == "rejected" %}
-          <p class="moderation-note">Not published.</p>
-          {% if question.rejection_reason %}
-          <p class="rejection-reason">Teacher's reason: {{ question.rejection_reason }}</p>
-          {% endif %}
-          {% endif %}
-        </article>
-        {% endfor %}
-      </div>
-      {% else %}
-      <p class="muted" id="authoredEmpty">You have not submitted a practice question yet.</p>
-      {% endif %}
-    </section>
-  </div>
+    {% else %}
+    <p class="muted panel-note" id="authoredEmpty">You have not submitted a practice question yet.</p>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}
 

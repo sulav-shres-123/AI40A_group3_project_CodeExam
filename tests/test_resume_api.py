@@ -219,6 +219,22 @@ def test_workspace_page_for_an_active_session_shows_the_resumed_notice(
     assert 'data-resumed="1"' in html
 
 
+def test_exam_workspace_needs_full_screen_and_submits_only_as_a_whole(
+        app, client, login, world, monkeypatch):
+    set_now(monkeypatch, NOW)
+    login(STUDENT)
+    html = client.get(f"/student/sessions/{world['session']}/workspace").get_data(as_text=True)
+    # US-25: a cover with one action until the student is in full screen
+    assert 'id="fsGate"' in html
+    assert 'id="fsGateEnter"' in html
+    assert "Continue without it" not in html
+    # US-18: no per-question submit in an exam; Submit exam sends every answer
+    assert 'id="submitSolution"' not in html
+    assert 'id="submitExam"' in html
+    # the side panes can be dragged wider or narrower
+    assert html.count('data-pane-resize=') == 2
+
+
 def test_placeholder_workspace_has_no_resumed_notice(client, login):
     login(STUDENT)
     response = client.get("/student/exam-workspace")

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{# The app shell every signed-in page sits in: the sidebar (logo and the role's links), the top bar
+   (today's date and the account menu) and the work area. student/, teacher/ and admin/_layout.html extend it
+   and fill the "sidebar" and "content" blocks. #}
+{% block body %}
+{% set home_url = url_for('main.home') %}
+<div class="shell" id="dashLayout">
+  <nav class="sidebar" id="sideNav" aria-label="Main">
+    <a class="brand" href="{{ home_url }}" aria-label="CodeExam dashboard"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam" height="34"></a>
+    {% block sidebar %}{% endblock %}
+  </nav>
+  <div class="scrim" id="scrim"></div>
+  <div class="work">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-icon menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="sideNav" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <a class="brand" href="{{ home_url }}" aria-label="CodeExam dashboard"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam" height="34"></a>
+      <span class="context" id="topContext"></span>
+      <span class="spacer"></span>
+      <details class="menu user-menu">
+        <summary class="btn btn-ghost" aria-label="Account menu, {{ current_user.name }} ({{ current_user.role }})"><img class="avatar" src="{{ url_for('main.avatar', user_id=current_user.id, v=current_user.profile_photo or 'default') }}" alt="" width="32" height="32"><span class="user-name">{{ current_user.name }}</span><svg class="icon" aria-hidden="true"><use href="#i-chev-d"/></svg></summary>
+        <div class="menu-list" role="menu">
+          <a href="{{ url_for('auth.profile_photo') }}" role="menuitem">Profile photo</a>
+          <a href="{{ url_for('auth.change_password') }}" role="menuitem">Change password</a>
+          <hr>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" role="menuitem">Log out</button>
+          </form>
+        </div>
+      </details>
+    </header>
+    <main class="main" id="main"><div class="container">
+      {% include "partials/_flash.html" %}
+      {% block content %}{% endblock %}
+    </div></main>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/sidebar.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/confirm_dialog.js') }}" defer></script>
+{% endblock %}

@@ -102,9 +102,14 @@ def start_session(exam, student_id):
     if busy:
         raise SessionRefused(ALREADY_IN_EXAM)
 
-    deadline = compute_deadline(now, exam.duration_minutes, 1, 0, exam.closes_at)
+    # Extra time the teacher set before the student started (US-09) applies from the start.
+    from app.models.exam_accommodation import ExamAccommodation
+    planned = ExamAccommodation.find_for(exam.id, student_id)
+    multiplier = float(planned.time_multiplier) if planned else 1
+    extra = int(planned.extra_minutes) if planned else 0
+    deadline = compute_deadline(now, exam.duration_minutes, multiplier, extra, exam.closes_at)
     try:
-        return ExamSession.create(exam.id, student_id, now, deadline), True
+        return ExamSession.create(exam.id, student_id, now, deadline, multiplier, extra), True
     except pymysql.err.IntegrityError as clash:
         if clash.args[0] != DUPLICATE_KEY:
             raise

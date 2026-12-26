@@ -26,7 +26,7 @@ def test_teacher_opens_the_class_discussion_board(client, login, class_id):
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert "<h1>Class discussion</h1>" in html
-    assert "CS200 – A" in html
+    assert "CS200 A" in html
     assert 'aria-current="page"' in html
     assert "discussion.css" in html
     assert "discussion.js" in html
@@ -35,7 +35,7 @@ def test_teacher_opens_the_class_discussion_board(client, login, class_id):
     assert 'id="discussionForm"' in html
     assert 'id="discussionQuestion"' in html
     assert 'id="discussionPosts"' in html
-    assert f'<option value="{class_id}">CS200 – A</option>' in html
+    assert f'<option value="{class_id}">CS200 A</option>' in html
     assert "Back to classes" in html
 
 

@@ -58,7 +58,8 @@ def test_homework_list_shows_only_the_teachers_assignments(
     assert "CS999" not in page
     assert "homework.css" in page
     assert 'id="navHomework"' in page
-    assert 'class="side-nav-link is-active" id="navHomework"' in page
+    assert 'class="nav-link" id="navHomework"' in page
+    assert 'id="navHomework" href="/teacher/homework" aria-current="page"' in page
 
 
 def test_homework_list_has_an_empty_state(client, login):

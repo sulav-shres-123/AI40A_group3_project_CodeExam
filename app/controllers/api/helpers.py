@@ -4,8 +4,15 @@ from datetime import datetime, timezone
 from flask import jsonify
 
 
+# The "error" label says what kind of refusal it is (#47, #67): a 403 is not a validation
+# problem. Bad input (400, 422) keeps "validation".
+ERROR_KINDS = {401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "not_allowed",
+               409: "conflict", 413: "too_large", 429: "rate_limited", 503: "unavailable"}
+
+
 def error(message, status=400, fields=None):
-    body = {"error": "validation", "message": message}
+    body = {"error": ERROR_KINDS.get(status, "validation" if status < 500 else "server_error"),
+            "message": message}
     if fields:
         body["fields"] = fields
     return jsonify(body), status

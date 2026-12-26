@@ -86,7 +86,7 @@ def test_teacher_assigns_a_practice_set_to_one_of_their_classes(
     assert created["class_id"] == class_id
 
     listed = client.get("/api/teacher/practice/sets").get_json()["sets"]
-    assert listed[0]["class_name"] == "CS201 - A"
+    assert listed[0]["class_name"] == "CS201 A"
 
 
 def test_create_practice_set_validates_fields(app, client, login, user_id):

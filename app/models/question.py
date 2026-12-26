@@ -11,7 +11,8 @@ class Question(BaseModel):
     TABLE = "questions"
     COLUMNS = ("id", "exam_id", "position", "title", "topic", "difficulty", "statement",
                "starter_code", "points", "cpu_limit", "memory_limit", "author_id", "source",
-               "approved_at", "moderation_status", "rejection_reason")
+               "approved_at", "moderation_status", "rejection_reason",
+               "similarity_enabled")
     EDITABLE = ("position", "title", "topic", "difficulty", "statement", "starter_code",
                 "points", "cpu_limit", "memory_limit")  # update() is inherited and uses this
     SOURCES = ("teacher", "student")
@@ -20,7 +21,8 @@ class Question(BaseModel):
 
     def __init__(self, id, exam_id, position, title, topic, difficulty, statement,
                  starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at,
-                 moderation_status=None, rejection_reason=None):
+                 moderation_status=None, rejection_reason=None,
+                 similarity_enabled=0):
         self.id = id
         self.exam_id = exam_id
         self.position = position
@@ -37,6 +39,7 @@ class Question(BaseModel):
         self.approved_at = approved_at
         self.moderation_status = moderation_status or "approved"
         self.rejection_reason = rejection_reason
+        self.similarity_enabled = bool(similarity_enabled)
 
     # from_row, find_by_id, update, delete: inherited from BaseModel
 
@@ -147,6 +150,24 @@ class Question(BaseModel):
         } for row in rows]
 
     @classmethod
+    def list_moderated_for_teacher(cls, teacher_id, limit=30):
+        """Student questions from this teacher's classes that were approved or rejected,
+        newest first, so a handled item can still be found (#65)."""
+        rows = cls.db().fetch_all(
+            """SELECT q.*, u.name AS author_name
+               FROM questions q
+               JOIN users u ON u.id = q.author_id
+               WHERE q.exam_id IS NULL AND q.source = 'student'
+                 AND q.moderation_status IN ('approved', 'rejected')
+                 AND EXISTS (
+                   SELECT 1 FROM class_students cs
+                   JOIN classes c ON c.id = cs.class_id
+                   WHERE cs.student_id = q.author_id AND c.teacher_id = %s)
+               ORDER BY q.id DESC LIMIT %s""", (teacher_id, int(limit)))
+        return [{"question": cls.from_row(row), "author_name": row["author_name"]}
+                for row in rows]
+
+    @classmethod
     def practice_topics(cls, student_id=None):
         scope, params = cls._practice_scope(student_id)
         rows = cls.db().fetch_all(
@@ -193,6 +214,10 @@ class Question(BaseModel):
                           moderation_status=moderation_status,
                           rejection_reason=rejection_reason)
 
+    def set_similarity_enabled(self, enabled):
+        """Opt this question in/out of local similarity (the exam master switch still applies)."""
+        return self.save(similarity_enabled=int(bool(enabled)))
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -211,6 +236,7 @@ class Question(BaseModel):
             "approved_at": self.iso(self.approved_at),
             "moderation_status": self.moderation_status,
             "rejection_reason": self.rejection_reason,
+            "similarity_enabled": bool(self.similarity_enabled),
         }
 
     def to_student_dict(self):

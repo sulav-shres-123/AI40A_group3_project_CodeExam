@@ -1,6 +1,5 @@
 """Home page: the public landing page for visitors, or the right dashboard for a logged-in user."""
 import os
-import zlib
 from xml.sax.saxutils import escape
 
 from flask import Response, abort, current_app, send_from_directory
@@ -8,10 +7,9 @@ from flask import Response, abort, current_app, send_from_directory
 from app.controllers.base_controller import BaseController
 from app.models.user import User
 
-AVATAR_COLORS = (
-    "#1e40af", "#0f766e", "#7c3aed", "#b45309",
-    "#be123c", "#0369a1", "#15803d", "#4338ca",
-)
+# The generated avatar: initials in the accent ink on the soft accent tint (app.css .avatar).
+AVATAR_BACKGROUND = "#e3f0ff"
+AVATAR_INK = "#0040bb"
 
 
 def _initials(name):
@@ -27,7 +25,7 @@ def _initials(name):
 DASHBOARDS = {
     "teacher": "teacher.dashboard",
     "student": "student.dashboard",
-    "admin": "admin.users",          # the admin's first job is adding teachers and students
+    "admin": "admin.dashboard",
 }
 
 
@@ -56,14 +54,12 @@ class MainController(BaseController):
                 response.headers["X-Content-Type-Options"] = "nosniff"
                 return response
 
-        color = AVATAR_COLORS[zlib.crc32((user.name or str(user.id)).encode("utf-8"))
-                              % len(AVATAR_COLORS)]
         svg = (
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img">'
-            f'<rect width="64" height="64" rx="32" fill="{color}"/>'
+            f'<rect width="64" height="64" rx="32" fill="{AVATAR_BACKGROUND}"/>'
             '<text x="32" y="41" text-anchor="middle" '
-            'font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" '
-            f'fill="#ffffff">{escape(_initials(user.name))}</text></svg>'
+            'font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="600" '
+            f'fill="{AVATAR_INK}">{escape(_initials(user.name))}</text></svg>'
         )
         response = Response(svg, mimetype="image/svg+xml")
         response.headers["Cache-Control"] = "no-cache"

@@ -2,94 +2,101 @@
 {% block title %}Users · CodeExam{% endblock %}
 {# Every value the script inserts is escaped by it. Never add |safe to user text here. #}
 {% block admin_content %}
-<h1>Users</h1>
-<p class="sub muted">Add teachers and students one at a time. To add a whole class of students, use <a href="{{ url_for('admin.roster') }}">Roster Upload</a>.</p>
-
-<section class="card c-blue">
-  <h2>Add a person</h2>
-  <form id="addUser" class="actions new-class" novalidate>
-    <label for="auName" class="muted">Full name</label>
-    <input id="auName" name="name" maxlength="120" placeholder="e.g. Sita Sharma" autocomplete="off">
-    <label for="auEmail" class="muted">Email (their username)</label>
-    <input id="auEmail" name="email" type="email" maxlength="255" placeholder="sita@school.edu" autocomplete="off">
-    <label for="auRole" class="muted">Role</label>
-    <select id="auRole" name="role">
-      <option value="student">Student</option>
-      <option value="teacher">Teacher</option>
-      <option value="admin">Admin</option>
-    </select>
-    <label for="auClass" class="muted" id="auClassLabel">Class</label>
-    <select id="auClass" name="class_id"><option value="">No class yet</option></select>
-    <button class="btn primary" id="auSave" type="submit">Create account</button>
-  </form>
-  <p class="hint">A password is generated for them. They sign in with their email and that password, then choose their own.</p>
-  <p class="err hidden" id="auErr" role="alert"></p>
-
-  <div id="created" class="hidden" aria-live="polite">
-    <div class="sumrow"><strong id="crTitle"></strong> <span class="pill" id="crMail"></span></div>
-    <div class="tw"><table>
-      <tbody>
-        <tr><th>Sign in at</th><td id="crUrl"></td></tr>
-        <tr><th>Email (username)</th><td id="crEmail"></td></tr>
-        <tr><th>Temporary password</th><td class="pw" id="crPassword"></td></tr>
-      </tbody>
-    </table></div>
-    <p class="hint">This password is shown only now. If the email was not sent, give it to them yourself.</p>
+<div class="page-head">
+  <div>
+    <h1>Users</h1>
+    <p class="lede">Add teachers and students one at a time. To add a whole class of students, use <a href="{{ url_for('admin.roster') }}">Roster Upload</a>.</p>
   </div>
-</section>
+</div>
 
-<section class="card c-green">
-  <div class="sumrow">
-    <h2 id="usersTitle">Everyone ({{ users|length }})</h2>
-    <label for="roleFilter" class="muted">Show</label>
-    <select id="roleFilter">
-      <option value="">Everyone</option>
-      <option value="student">Students</option>
-      <option value="teacher">Teachers</option>
-      <option value="admin">Admins</option>
-    </select>
-    <label for="userSearch" class="muted">Search</label>
-    <input id="userSearch" type="search" placeholder="Name, email or class" autocomplete="off">
+<div class="grid-2 users-grid">
+  <section class="panel panel-flush" aria-labelledby="usersTitle">
+    <div class="panel-head"><h2 id="usersTitle">Everyone</h2><span class="tag" id="usersCount">{{ users|length }}</span></div>
+    <div class="row users-filter">
+      <div class="field users-role"><label for="roleFilter">Show</label>
+        <select id="roleFilter">
+          <option value="">Everyone</option>
+          <option value="student">Students</option>
+          <option value="teacher">Teachers</option>
+          <option value="admin">Admins</option>
+        </select></div>
+      <div class="field users-search"><label for="userSearch">Search</label>
+        <input id="userSearch" type="search" placeholder="Name, email or class" autocomplete="off"></div>
+    </div>
+    <div class="users-alert" id="err" role="alert" hidden></div>
+    <div class="users-alert" role="status"><div class="alert alert-ok" id="ok" hidden></div></div>
+    <div class="table-wrap">
+      <table class="stack-table">
+        <thead><tr><th>Name</th><th>Role</th><th>Classes</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="users" data-me="{{ current_user.id }}">
+          {# First paint from the server; admin_users.js redraws it with the actions. #}
+          {% for user in users %}
+          <tr>
+            <td class="first"><span class="title">{{ user.name }}</span><span class="sub">{{ user.email }}</span></td>
+            <td data-label="Role">{{ user.role|capitalize }}</td>
+            <td data-label="Classes"></td>
+            <td data-label="Status"><span class="tag">{{ "Active" if user.active else "Inactive" }}</span></td>
+            <td class="cell-actions"></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="muted">Nobody here yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="stack first-on-mobile">
+    <section class="panel stack-s created-panel" id="created" aria-live="polite" hidden>
+      <div class="row"><span class="tag tag-ok" id="crMail"></span></div>
+      <h2 id="crTitle"></h2>
+      <p class="small muted">Sign in at</p><p class="mono" id="crUrl"></p>
+      <p class="small muted">Email (username)</p><p class="mono" id="crEmail"></p>
+      <p class="small muted">Temporary password, shown only now</p>
+      <div class="secret"><span class="temp-pw" id="crPassword"></span><span class="spacer"></span>
+        <button class="btn btn-sm" type="button" id="crCopy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <p class="small" id="crHint">If the email didn't arrive, give it to them yourself.</p>
+    </section>
+
+    <form class="panel stack" id="addUser" novalidate aria-labelledby="addH">
+      <h2 id="addH">Add a person</h2>
+      <div class="alert alert-err" id="auErr" role="alert" hidden></div>
+      <div class="field"><label for="auName">Full name</label>
+        <input id="auName" name="name" maxlength="120" placeholder="e.g. Sita Sharma" autocomplete="off"></div>
+      <div class="field"><label for="auEmail">Email (their username)</label>
+        <input id="auEmail" name="email" type="email" maxlength="255" placeholder="sita@school.edu" autocomplete="off"></div>
+      <div class="field"><label for="auRole">Role</label>
+        <select id="auRole" name="role">
+          <option value="student">Student</option>
+          <option value="teacher">Teacher</option>
+          <option value="admin">Admin</option>
+        </select></div>
+      <div class="field" id="auClassField"><label for="auClass" id="auClassLabel">Class</label>
+        <select id="auClass" name="class_id"><option value="">No class yet</option></select></div>
+      <div><button class="btn btn-primary" id="auSave" type="submit">Create account</button></div>
+      <p class="muted small">A password is generated for them. They sign in with their email and that password, then choose their own.</p>
+    </form>
   </div>
-  <p class="err hidden" id="err" role="alert"></p>
-  <div class="tw"><table>
-    <thead><tr><th>Name</th><th>Email (username)</th><th>Role</th><th>Classes</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody id="users">
-      {# First paint from the server; admin_users.js redraws it with the action buttons. #}
-      {% for user in users %}
-      <tr>
-        <td><span class="user-cell"><img class="avatar" src="{{ url_for('main.avatar', user_id=user.id) }}" alt="" width="28" height="28">{{ user.name }}</span></td>
-        <td>{{ user.email }}</td>
-        <td>{{ user.role|capitalize }}</td>
-        <td></td>
-        <td>{{ "Active" if user.active else "Inactive" }}</td>
-        <td></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="6" class="muted">Nobody here yet.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
-</section>
+</div>
 
 <dialog id="editDialog" class="edit-dialog" aria-labelledby="editTitle">
   <form id="editUser" novalidate>
-    <h2 id="editTitle">Edit user</h2>
-    <input type="hidden" id="euId">
-    <label for="euName" class="muted">Full name</label>
-    <input id="euName" name="name" maxlength="120" autocomplete="off">
-    <label for="euEmail" class="muted">Email (their username)</label>
-    <input id="euEmail" name="email" type="email" maxlength="255" autocomplete="off">
-    <label for="euRole" class="muted">Role</label>
-    <select id="euRole" name="role">
-      <option value="student">Student</option>
-      <option value="teacher">Teacher</option>
-      <option value="admin">Admin</option>
-    </select>
-    <p class="err hidden" id="euErr" role="alert"></p>
-    <div class="actions">
-      <button class="btn primary" id="euSave" type="submit">Save changes</button>
-      <button class="btn" id="euCancel" type="button">Cancel</button>
+    <div class="dlg-body stack">
+      <h2 id="editTitle">Edit user</h2>
+      <input type="hidden" id="euId">
+      <div class="alert alert-err" id="euErr" role="alert" hidden></div>
+      <div class="field"><label for="euName">Full name</label><input id="euName" name="name" maxlength="120" autocomplete="off"></div>
+      <div class="field"><label for="euEmail">Email (their username)</label><input id="euEmail" name="email" type="email" maxlength="255" autocomplete="off"></div>
+      <div class="field" id="euRoleField"><label for="euRole">Role</label>
+        <select id="euRole" name="role">
+          <option value="student">Student</option>
+          <option value="teacher">Teacher</option>
+          <option value="admin">Admin</option>
+        </select></div>
+    </div>
+    <div class="dlg-actions">
+      <button class="btn btn-ghost" id="euCancel" type="button">Cancel</button>
+      <button class="btn btn-primary" id="euSave" type="submit">Save changes</button>
     </div>
   </form>
 </dialog>

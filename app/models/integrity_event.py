@@ -47,6 +47,20 @@ class IntegrityEvent(BaseModel):
             counts.setdefault(row["session_id"], {})[row["event_type"]] = int(row["n"])
         return counts
 
+    @classmethod
+    def recent_for_exam(cls, exam_id, limit=20):
+        """The newest events in this exam with the student's name, newest first (read-only)."""
+        return cls.db().fetch_all(
+            """
+            SELECT ie.id, ie.event_type, ie.occurred_at, u.name AS student_name
+            FROM integrity_events ie
+            JOIN exam_sessions es ON es.id = ie.session_id
+            JOIN users u ON u.id = es.student_id
+            WHERE es.exam_id = %s
+            ORDER BY ie.occurred_at DESC, ie.id DESC
+            LIMIT %s
+            """, (exam_id, int(limit)))
+
     def to_dict(self):
         return {
             "id": self.id,

@@ -27,8 +27,9 @@ class StudentController(BaseController):
         return self.render("student/exams.html", active_page="exams")
 
     def practice_bank(self):
-        """The filterable practice bank (US-30). The page is untimed and creates no session."""
-        return self.render("practice/bank.html", active_page="practice")
+        """The filterable practice bank (US-30). The page is untimed and creates no session.
+        It is the same Practice & Homework page as /student/practice."""
+        return self._render_practice_page()
 
     def practice_history(self):
         """The student's own practice attempts and pass rate (US-30)."""
@@ -131,32 +132,32 @@ class StudentController(BaseController):
                            classes=SchoolClass.list_for_student(self.current_user.id))
 
     def practice(self):
-        """Practice & Homework: assigned homework sets, practice sets and bank links."""
-        from app.models.homework_assignment import HomeworkAssignment
+        """Practice & Homework: assigned homework sets, practice sets and the practice bank."""
+        return self._render_practice_page()
+
+    def _render_practice_page(self):
+        from app.models.practice_attempt import PracticeAttempt
         from app.models.practice_set import PracticeSet
         from app.services import clock
+        from app.services.dashboard_data import class_labels, homework_progress
 
-        now = clock.now()
-        homework = []
-        for item in HomeworkAssignment.list_for_student(self.current_user.id):
-            due = item.due_at
-            homework.append({
-                "id": item.id,
-                "title": item.title,
-                "due_at": due,
-                "due_text": due.strftime("%Y-%m-%d %H:%M UTC") if due else "No due date",
-                "is_late": item.is_late(now),
-                "question_count": len(item.question_ids()),
-            })
+        student_id = self.current_user.id
+        homework = homework_progress(student_id, clock.now())
+        sets = PracticeSet.list_for_student(student_id)
+        labels = class_labels([item.class_id for item in sets])
+        completed_ids = PracticeAttempt.completed_question_ids(student_id, practice_only=True)
         practice_sets = []
-        for item in PracticeSet.list_for_student(self.current_user.id):
+        for item in sets:
+            question_ids = item.question_ids()
             practice_sets.append({
                 "id": item.id,
                 "title": item.title,
-                "question_count": len(item.question_ids()),
+                "class_name": labels.get(item.class_id, ""),
+                "question_count": len(question_ids),
+                "completed_count": sum(1 for qid in question_ids if qid in completed_ids),
             })
         return self.render("student/practice.html", active_page="practice",
-                           homework=homework, practice_sets=practice_sets)
+                           homework=homework, practice_sets=practice_sets, now=clock.now())
 
     def homework(self, homework_id):
         """US-32: open one homework set in the untimed practice workspace."""
@@ -164,6 +165,7 @@ class StudentController(BaseController):
 
         from app.models.homework_assignment import HomeworkAssignment
         from app.services import clock
+        from app.services.dashboard_data import class_labels
 
         homework = HomeworkAssignment.find_by_id(homework_id)
         if homework is None:
@@ -177,6 +179,7 @@ class StudentController(BaseController):
             workspace_mode="homework",
             homework_id=homework.id,
             homework_title=homework.title,
+            homework_class=class_labels([homework.class_id]).get(homework.class_id, ""),
             homework_due_at=homework.due_at,
             homework_due_iso=HomeworkAssignment.iso(homework.due_at),
             homework_due_text=(homework.due_at.strftime("%Y-%m-%d %H:%M UTC")
@@ -202,38 +205,60 @@ class StudentController(BaseController):
                            discussion_classes=classes, exam_blocked=exam_blocked)
 
     def submissions(self):
-        """Submissions & Feedback: the student's final exam submissions and their results."""
-        from app.database import get_db
-        from app.services import clock
-        from app.services.results import score_text, status_label
+        """Submissions & Feedback: one row per finished exam with the whole exam's score.
+        An exam is submitted as a whole (US-18), so it is marked as a whole: the total shows
+        once every answer is graded, and an answer still grading is never counted as zero.
+        Each row opens that exam's result page."""
+        from app.models.exam import Exam
+        from app.models.exam_session import ExamSession
+        from app.services.results import build_student_result
 
-        rows = get_db().fetch_all(
-            """SELECT s.id, s.submitted_at, s.status, s.auto_score, s.tests_passed,
-                      s.tests_total, q.title AS question_title, q.points, e.title AS exam_title,
-                      o.manual_score
-               FROM submissions s
-               JOIN exam_sessions es ON es.id = s.session_id
-               JOIN questions q ON q.id = s.question_id
-               JOIN exams e ON e.id = q.exam_id
-               LEFT JOIN grade_overrides o ON o.submission_id = s.id
-               WHERE es.student_id = %s AND s.is_final = 1
-               ORDER BY s.submitted_at DESC, s.id DESC""",
-            (self.current_user.id,))
-        now = clock.now()
-        submissions = []
-        for row in rows:
-            submissions.append({
-                "exam": row["exam_title"],
-                "question": row["question_title"],
-                "submitted_at": row["submitted_at"],      # shown with |local_time
-                "status": row["status"],
-                "status_label": status_label(row["status"], row["submitted_at"], now),
-                "score_text": score_text(row["status"], row["auto_score"],
-                                         row["manual_score"], row["points"]),
-                "overridden": row["manual_score"] is not None,
+        sessions = [session for session in ExamSession.find_all_where(
+                        student_id=self.current_user.id)
+                    if session.status != "active"]
+        sessions.sort(key=lambda s: (s.submitted_at or s.deadline_at, s.id), reverse=True)
+        exams = []
+        for session in sessions:
+            exam = Exam.find_by_id(session.exam_id)
+            if exam is None:
+                continue
+            result = build_student_result(exam, session)
+            exams.append({
+                "exam_id": exam.id,
+                "title": exam.title,
+                "submitted_at": session.submitted_at or session.deadline_at,
+                "answers": result["answered"],
+                "waiting": result["waiting"],
+                "retrying": result["retrying"],
+                "score_text": result["score_text"],
+                "overridden": result["overridden"],
+                "auto_submitted": result["auto_submitted"],
+                "has_feedback": any(item["comment"] for item in result["questions"]),
             })
         return self.render("student/submissions.html", active_page="submissions",
-                           submissions=submissions)
+                           exams=exams)
+
+    def exam_result(self, exam_id):
+        """One finished exam's result for the student who sat it (#60): the whole exam's
+        score, and per question the tests passed, each test's status, the teacher's comment
+        and the code that was sent. A student with no finished session here gets the
+        instructions page, which says where they stand."""
+        from flask import abort
+
+        from app.models.exam import Exam
+        from app.models.exam_session import ExamSession
+        from app.services.results import build_student_result
+
+        exam = Exam.find_by_id(exam_id)
+        if exam is None:
+            abort(404)
+        session = ExamSession.find_for(exam.id, self.current_user.id)
+        if session is None or session.status == "active":
+            return self.redirect_to("student.exam_instructions", exam_id=exam.id)
+        return self.render("student/exam_result.html", active_page="submissions",
+                           exam=exam, session=session,
+                           submitted_at=session.submitted_at or session.deadline_at,
+                           result=build_student_result(exam, session))
 
     def exam_workspace(self):
         """The exam workspace page (US-13), opened after starting an exam.
@@ -279,13 +304,18 @@ class StudentController(BaseController):
         exam = Exam.find_by_id(session.exam_id)
         exam_classes = set(exam.class_ids()) if exam else set()
         course_name = ", ".join(
-            f"{school_class.name} – {school_class.section}"
+            f"{school_class.name} {school_class.section}"
             for school_class in SchoolClass.list_for_student(self.current_user.id)
             if school_class.id in exam_classes)
+        # The whole span of this session (start to deadline), for the time-used bar only.
+        total_seconds = None
+        if session.started_at and session.deadline_at:
+            total_seconds = max(0, int((session.deadline_at - session.started_at).total_seconds()))
         return self._workspace_page(
             course_name=course_name,
             session_id=session.id,
             seconds_left=seconds_left(session, clock.now()),
+            total_seconds=total_seconds,
             exam_title=exam.title if exam else "Exam",
             resumed=True,
             tab_warning_after=exam.tab_warning_after if exam else 3,
@@ -294,19 +324,42 @@ class StudentController(BaseController):
         )
 
     def exam_instructions(self, exam_id):
-        """Bare instructions page (US-12). The frontend team replaces the look later.
+        """The instructions page (US-12).
         Opening it never starts the exam: only POST /api/exams/<id>/start does."""
         from app.controllers.api.student_exam_api import instructions_for
         from app.models.exam import Exam
         from app.models.exam_session import ExamSession
         from app.services.exam_access import check_student_access
 
+        from app.models.user import User
+        from app.services import clock
+        from app.services.sessions import seconds_left
+
         student_id = self.current_user.id
         exam = check_student_access(Exam.find_by_id(exam_id), student_id)
         session = ExamSession.find_for(exam.id, student_id)
-        return self.render("student/exam_instructions.html", exam_id=exam.id,
-                           session_id=session.id if session else None,
-                           info=instructions_for(exam, student_id))
+        now = clock.now()
+        classes = Exam.classes_for_student(student_id).get(exam.id, [])
+        teacher = User.find_by_id(exam.teacher_id)
+        opens_in = None
+        if exam.opens_at is not None and exam.opens_at > now:
+            minutes = int((exam.opens_at - now).total_seconds() // 60)
+            days, hours, mins = minutes // 1440, (minutes % 1440) // 60, minutes % 60
+            opens_in = (f"{days}d {hours:02d}h" if days else
+                        f"{hours}h {mins:02d}m" if hours else f"{mins}m")
+        return self.render(
+            "student/exam_instructions.html", active_page="exams", exam_id=exam.id,
+            session_id=session.id if session else None,
+            info=instructions_for(exam, student_id),
+            # read-only extras for the page's wording: who set it, when it opens and closes,
+            # and where the student's own session stands
+            class_names=", ".join(f"{c['name']} {c['section']}".strip() for c in classes),
+            teacher_name=teacher.name if teacher else "",
+            opens_at=exam.opens_at, closes_at=exam.closes_at, opens_in=opens_in,
+            started_at=session.started_at if session else None,
+            submitted_at=session.submitted_at if session else None,
+            seconds_left=(seconds_left(session, now)
+                          if session is not None and session.status == "active" else None))
 
     def overview(self):
         # Shape expected by static/js/student_dashboard.js. Exams come from
@@ -332,9 +385,23 @@ class StudentController(BaseController):
             if state in ("upcoming", "open", "in_progress"):
                 upcoming.append({"code": exam.title,
                                  "label": _overview_label(exam.opens_at, state, now)})
-        courses = [{"code": f"{school_class.name} – {school_class.section}",
+        courses = [{"code": f"{school_class.name} {school_class.section}",
                     "teacher": school_class.teacher_name}
                    for school_class in SchoolClass.list_for_student(student.id)]
+        # The dashboard's "Coming up" and "Recent results" (read-only, see services/dashboard_data)
+        from app.models.base_model import BaseModel
+        from app.services.dashboard_data import (homework_progress, latest_exam_result,
+                                                 latest_practice_attempt)
+        iso = BaseModel.iso
+        homework = [dict(item, due_at=iso(item["due_at"]))
+                    for item in homework_progress(student.id, now)]
+        result = latest_exam_result(student.id)
+        if result:
+            result = dict(result, graded_at=iso(result["graded_at"]),
+                          submitted_at=iso(result["submitted_at"]))
+        attempt = latest_practice_attempt(student.id)
+        if attempt:
+            attempt = dict(attempt, attempted_at=iso(attempt["attempted_at"]))
         return self.ok({
             "student": {"name": student.name},
             "courses": courses,
@@ -343,4 +410,7 @@ class StudentController(BaseController):
                 "solved": PracticeAttempt.solved_count_for_student(student.id),
                 "total": Question.count_practice(student.id),
             },
+            "homework": homework,
+            "recentResult": result,
+            "recentPractice": attempt,
         })

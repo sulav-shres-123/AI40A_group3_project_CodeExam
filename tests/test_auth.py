@@ -40,7 +40,18 @@ def test_deactivated_user_cannot_log_in(app, client):
     with app.app_context():
         User.find_by_email(STUDENT["email"]).set_active(False)
     response = client.post("/login", data={"email": STUDENT["email"], "password": STUDENT["password"]})
+    assert response.status_code == 403
+    assert b"This account has been deactivated." in response.data
+    assert client.get("/student/dashboard").status_code == 302   # not signed in
+
+
+def test_deactivated_account_with_a_wrong_password_gets_the_generic_message(app, client):
+    # Without the right password nobody learns that the account exists and is switched off.
+    with app.app_context():
+        User.find_by_email(STUDENT["email"]).set_active(False)
+    response = client.post("/login", data={"email": STUDENT["email"], "password": "wrong"})
     assert response.status_code == 401
+    assert b"Wrong email or password." in response.data
 
 
 def test_session_cookie_is_httponly_and_samesite_lax(client, login):
