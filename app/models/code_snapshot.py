@@ -25,6 +25,19 @@ class CodeSnapshot(BaseModel):
     # from_row, find_by_id: inherited from BaseModel
 
     @classmethod
+    def count_saved_for_exam(cls, exam_id):
+        """{session_id: distinct questions with saved code} for an exam (US-27 monitor)."""
+        rows = cls.db().fetch_all(
+            """
+            SELECT cs.session_id, COUNT(DISTINCT cs.question_id) AS saved
+            FROM code_snapshots cs
+            JOIN exam_sessions es ON es.id = cs.session_id
+            WHERE es.exam_id = %s
+            GROUP BY cs.session_id
+            """, (exam_id,))
+        return {row["session_id"]: int(row["saved"]) for row in rows}
+
+    @classmethod
     def create(cls, session_id, question_id, code, saved_at):
         """Insert a new snapshot and return it."""
         return cls.insert(session_id=session_id, question_id=question_id, code=code,

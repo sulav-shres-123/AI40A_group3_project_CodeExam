@@ -182,6 +182,7 @@ def test_instructions_show_the_rules_and_no_question_content(app, client, login,
     assert body == {
         "title": "Midterm", "duration_minutes": DURATION, "question_count": 2,
         "total_points": 25.0, "opens_at": iso(OPENS), "closes_at": iso(CLOSES),
+        "instructions": "",
         "monitored": ["tab switches", "full-screen exits", "paste attempts"],
         "state": "open",
     }
@@ -604,7 +605,7 @@ def test_dashboard_lists_a_published_exam_from_my_class(client, login, world, mo
     login(STUDENT)
     data = client.get("/api/student/overview").get_json()
     assert data["upcomingExams"] == [{"code": "Midterm", "label": "open now"}]
-    assert data["courses"] == [{"code": "CS200 – A", "teacher": TEACHER["name"]}]
+    assert data["courses"] == [{"code": "CS200 A", "teacher": TEACHER["name"]}]
     assert data["practice"] == {"solved": 0, "total": 0}
 
 

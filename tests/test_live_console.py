@@ -131,9 +131,10 @@ def test_workspace_shows_the_real_class_exam_and_limits(app, client, login, user
         exam.set_classes([mine.id, not_mine.id])
     login(STUDENT)
     html = client.get(f"/student/sessions/{session_id}/workspace").get_data(as_text=True)
-    assert "AI400 – A</span>" in html and "SE300" not in html
+    assert "AI400 A</span>" in html and "SE300" not in html   # #29: "Name Section" everywhere
     assert 'id="examTitle">Midterm</span>' in html
     assert "CS204" not in html and "Spring 2026" not in html
-    for limit in ("3 s", "7.5 s", "256 MB", "12"):
-        assert f"<dd>{limit}</dd>" in html
+    # #62: one sentence states the limits (the duplicate table is gone)
+    assert ("3 s of CPU time (7.5 s in all) and 256 MB of memory, with up to 12 processes."
+            in html)
     assert 'id="examDialog"' in html

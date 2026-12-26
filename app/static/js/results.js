@@ -36,14 +36,14 @@
     buttons.forEach((button) => {
       const key = button.dataset.sort;
       const header = button.closest("th");
-      const icon = table.querySelector('[data-sort-icon="' + key + '"]');
+      if (!header) return;
       if (key === sortKey) {
-        const state = sortDir === "asc" ? "ascending" : "descending";
-        if (header) header.setAttribute("aria-sort", state);
-        if (icon) icon.textContent = sortDir === "asc" ? "↑" : "↓";
+        header.setAttribute("aria-sort", sortDir === "asc" ? "ascending" : "descending");
+        header.classList.add("is-sorted");
+        header.classList.toggle("is-asc", sortDir === "asc");
       } else {
-        if (header) header.setAttribute("aria-sort", "none");
-        if (icon) icon.textContent = "↕";
+        header.setAttribute("aria-sort", "none");
+        header.classList.remove("is-sorted", "is-asc");
       }
     });
   }

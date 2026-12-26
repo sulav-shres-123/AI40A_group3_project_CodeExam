@@ -8,6 +8,7 @@ one audit_log row with the teacher as actor, in the same transaction as the upda
 from app.controllers.api.helpers import parse_number
 from app.controllers.base_controller import BaseController
 from app.models.exam import Exam
+from app.models.exam_accommodation import ExamAccommodation
 from app.models.exam_session import ExamSession
 from app.services import clock
 from app.services.sessions import compute_deadline, seconds_left
@@ -22,23 +23,60 @@ MAX_EXTRA_MINUTES = 1440
 iso = ExamSession.iso
 
 
+def _read_extension(data, multiplier, extra_minutes):
+    """Validate time_multiplier / extra_minutes from a JSON body.
+    Returns (multiplier, extra_minutes, errors); missing values keep the given defaults."""
+    if "time_multiplier" not in data and "extra_minutes" not in data:
+        return multiplier, extra_minutes, {"_body": "Send a time_multiplier or extra_minutes."}
+    errors = {}
+    if "time_multiplier" in data:
+        value, message = parse_number(data.get("time_multiplier"), "time_multiplier",
+                                      minimum=1, maximum=MAX_MULTIPLIER)
+        if message:
+            errors["time_multiplier"] = message
+        else:
+            multiplier = round(value, 2)   # time_multiplier is DECIMAL(4, 2)
+    if "extra_minutes" in data:
+        value, message = parse_number(data.get("extra_minutes"), "extra_minutes",
+                                      integer=True, minimum=0, maximum=MAX_EXTRA_MINUTES)
+        if message:
+            errors["extra_minutes"] = message
+        else:
+            extra_minutes = value
+    return multiplier, extra_minutes, errors
+
+
 class SessionApiController(BaseController):
+    def _extension_errors(self, errors):
+        if "_body" in errors:
+            message = errors["_body"]
+            return self.error(message, fields={"time_multiplier": message,
+                                               "extra_minutes": message})
+        return self.invalid(errors)
+
     def list_for_exam(self, exam_id):
         """Students in this exam's classes with their session state and extensions (US-09).
 
         The teacher's extension panel needs each student's session_id before it can call
-        extend(); students who have not started have session_id=None and can_extend=False.
+        extend(); students who have not started have session_id=None and can_extend=False,
+        but can_plan=True: extra time set for them now applies when they press Start.
         """
         exam, failure = self.find_owned(Exam, exam_id, EXAM_NOT_FOUND, NOT_YOUR_EXAM)
         if failure:
             return failure
 
         now = clock.now()
+        planned = ExamAccommodation.for_exam(exam.id)
+        window_open = exam.closes_at is None or now < exam.closes_at
         students = []
         for row in ExamSession.list_students_for_exam(exam.id):
             deadline = row["deadline_at"]
             can_extend = (row["session_id"] is not None and row["status"] == "active"
                           and deadline is not None and now < deadline)
+            plan = planned.get(row["student_id"]) if row["session_id"] is None else None
+            if plan is not None:
+                row = dict(row, time_multiplier=plan.time_multiplier,
+                           extra_minutes=plan.extra_minutes)
             students.append({
                 "student_id": row["student_id"],
                 "name": row["name"],
@@ -54,8 +92,37 @@ class SessionApiController(BaseController):
                 "seconds_left": (max(0, int((deadline - now).total_seconds()))
                                  if can_extend else 0),
                 "can_extend": can_extend,
+                "can_plan": row["session_id"] is None and window_open,
             })
         return self.ok({"exam": exam.to_dict(), "server_now": iso(now), "students": students})
+
+    def plan(self, exam_id, student_id):
+        """Set a student's extra time before they start the exam (US-09 accommodation)."""
+        exam, failure = self.find_owned(Exam, exam_id, EXAM_NOT_FOUND, NOT_YOUR_EXAM)
+        if failure:
+            return failure
+        if not exam.is_assigned_to_student(student_id):
+            return self.error("This student isn't in a class assigned to this exam.",
+                              status=404)
+        if ExamSession.find_for(exam.id, student_id) is not None:
+            return self.error("This student has already started. Add time to their session "
+                              "instead.", status=409)
+
+        data, failure = self.json_body()
+        if failure:
+            return failure
+        multiplier, extra_minutes, errors = _read_extension(data, 1.0, 0)
+        if errors:
+            return self._extension_errors(errors)
+
+        with self.transaction():
+            plan = ExamAccommodation.set_for(exam.id, student_id, multiplier, extra_minutes)
+            self.audit("exam.extra_time_planned", "exam", exam.id, {
+                "student_id": student_id,
+                "time_multiplier": float(plan.time_multiplier),
+                "extra_minutes": int(plan.extra_minutes),
+            })
+        return self.ok(plan.to_dict())
 
     def extend(self, session_id):
         """Grant this student extra time (US-09): a 1.5x multiplier or extra minutes."""
@@ -69,31 +136,10 @@ class SessionApiController(BaseController):
         data, failure = self.json_body()
         if failure:
             return failure
-        if "time_multiplier" not in data and "extra_minutes" not in data:
-            message = "Send a time_multiplier or extra_minutes."
-            return self.error(message, fields={"time_multiplier": message,
-                                               "extra_minutes": message})
-
-        errors = {}
-        multiplier = float(session.time_multiplier)
-        if "time_multiplier" in data:
-            value, message = parse_number(data.get("time_multiplier"), "time_multiplier",
-                                          minimum=1, maximum=MAX_MULTIPLIER)
-            if message:
-                errors["time_multiplier"] = message
-            else:
-                multiplier = round(value, 2)   # time_multiplier is DECIMAL(4, 2)
-        extra_minutes = int(session.extra_minutes or 0)
-        if "extra_minutes" in data:
-            value, message = parse_number(data.get("extra_minutes"), "extra_minutes",
-                                          integer=True, minimum=0,
-                                          maximum=MAX_EXTRA_MINUTES)
-            if message:
-                errors["extra_minutes"] = message
-            else:
-                extra_minutes = value
+        multiplier, extra_minutes, errors = _read_extension(
+            data, float(session.time_multiplier), int(session.extra_minutes or 0))
         if errors:
-            return self.invalid(errors)
+            return self._extension_errors(errors)
 
         now = clock.now()
         if session.status != "active" or now >= session.deadline_at:

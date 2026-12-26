@@ -15,4 +15,6 @@ class SessionApiRoutes(BaseRoutes):
                  self.controller.list_for_exam, roles=TEACHERS, methods=["GET"])
         self.add("/sessions/<int:session_id>/extension", "extend_session",
                  self.controller.extend, roles=TEACHERS, methods=["POST"])
+        self.add("/exams/<int:exam_id>/students/<int:student_id>/extra-time",
+                 "plan_extra_time", self.controller.plan, roles=TEACHERS, methods=["POST"])
         return self.bp

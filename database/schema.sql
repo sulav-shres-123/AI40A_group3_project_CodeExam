@@ -26,6 +26,11 @@ CREATE TABLE exams (
     closes_at        DATETIME NULL,
     language         VARCHAR(50) NOT NULL,
     status           VARCHAR(20) NOT NULL,
+    -- Shown to students on the instructions page; optional.
+    instructions     TEXT NULL,
+    -- The exam screen warns the student after this many tab switches (0 = never warn).
+    -- The warning is advisory only: it never blocks, locks or changes a grade.
+    tab_warning_after INT NOT NULL DEFAULT 3,
     similarity_enabled TINYINT(1) NOT NULL DEFAULT 0,
     CONSTRAINT fk_exams_teacher FOREIGN KEY (teacher_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_exams_status CHECK (status IN ('draft', 'published', 'closed', 'archived'))
@@ -46,11 +51,16 @@ CREATE TABLE questions (
     author_id     INT NULL,
     source        VARCHAR(20) NOT NULL,
     approved_at   DATETIME NULL,
+    -- US-60/61: student-authored practice questions stay pending until a teacher approves them
+    moderation_status VARCHAR(20) NOT NULL DEFAULT 'approved',
+    rejection_reason VARCHAR(500) NULL,
     similarity_enabled TINYINT(1) NOT NULL DEFAULT 0,
     CONSTRAINT fk_questions_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
     CONSTRAINT fk_questions_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student')),
-    CONSTRAINT ck_questions_difficulty CHECK (difficulty IN ('Easy', 'Medium', 'Hard'))
+    CONSTRAINT ck_questions_difficulty CHECK (difficulty IN ('Easy', 'Medium', 'Hard')),
+    CONSTRAINT ck_questions_moderation
+        CHECK (moderation_status IN ('pending', 'approved', 'rejected'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE test_cases (
@@ -121,6 +131,20 @@ CREATE TABLE exam_sessions (
     CONSTRAINT fk_es_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE RESTRICT,
     CONSTRAINT fk_es_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_es_status CHECK (status IN ('active', 'submitted', 'expired'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-09 (25 Dec): extra time a teacher sets for a student BEFORE they start, e.g. a known
+-- accommodation. start_session() copies it onto the new session's multiplier/extra minutes.
+CREATE TABLE exam_accommodations (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    exam_id         INT NOT NULL,
+    student_id      INT NOT NULL,
+    time_multiplier DECIMAL(4, 2) NOT NULL DEFAULT 1.00,
+    extra_minutes   INT NOT NULL DEFAULT 0,
+    updated_at      DATETIME NOT NULL,
+    CONSTRAINT uq_accommodation UNIQUE (exam_id, student_id),
+    CONSTRAINT fk_acc_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
+    CONSTRAINT fk_acc_student FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- US-18/US-20: every submission keeps its code. The latest row per session/question is the
@@ -318,15 +342,37 @@ CREATE TABLE discussion_posts (
     class_id    INT NOT NULL,
     author_id   INT NOT NULL,
     question_id INT NULL,
+    parent_id   INT NULL,
     body        TEXT NOT NULL,
     created_at  DATETIME NOT NULL,
+    edited_at   DATETIME NULL,
     KEY idx_dp_class_created (class_id, created_at, id),
+    KEY idx_dp_parent (parent_id),
     CONSTRAINT fk_dp_class FOREIGN KEY (class_id)
         REFERENCES classes (id) ON DELETE CASCADE,
     CONSTRAINT fk_dp_author FOREIGN KEY (author_id)
         REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_dp_question FOREIGN KEY (question_id)
         REFERENCES questions (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- US-35: every AI hint a student received, in practice or homework (never in an exam).
+-- code_hash and code_lines say which version of the code a hint was about; the rows also
+-- count towards the per-student hint limit. created_at comes from the server clock.
+CREATE TABLE ai_hints (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    student_id  INT NOT NULL,
+    question_id INT NOT NULL,
+    homework_id INT NULL,
+    code_hash   CHAR(64) NOT NULL,
+    code_lines  INT NOT NULL,
+    hint        TEXT NOT NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_ah_student_created (student_id, created_at),
+    CONSTRAINT fk_ah_student FOREIGN KEY (student_id)
+        REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ah_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Local token-based code similarity (advisory teacher review only). A fresh snapshot

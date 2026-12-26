@@ -12,12 +12,22 @@ class TeacherRoutes(BaseRoutes):
                  roles=("teacher",))
         self.add("/teacher/practice", "practice_bank", self.controller.practice_bank,
                  roles=("teacher",))
+        self.add("/teacher/practice/moderation", "practice_moderation",
+                 self.controller.practice_moderation, roles=("teacher",))
+        self.add("/teacher/practice/moderation/<int:question_id>", "moderate_question",
+                 self.controller.moderate_question, roles=("teacher",), methods=["POST"])
+        self.add("/homework/new", "homework_new", self.controller.homework_new,
+                 roles=("teacher",), methods=["GET", "POST"])
+        self.add("/homework/<int:homework_id>/edit", "homework_edit",
+                 self.controller.homework_edit, roles=("teacher",), methods=["GET", "POST"])
         self.add("/teacher/dashboard/extension", "dashboard_extension",
                  self.controller.dashboard_extension, roles=("teacher",))
         self.add("/teacher/question-bank", "question_bank",
                  self.controller.question_bank, roles=("teacher",))
         self.add("/teacher/grading", "grading",
                  self.controller.grading, roles=("teacher",))
+        self.add("/teacher/grading/sessions/<int:session_id>", "grade_attempt",
+                 self.controller.grade_attempt, roles=("teacher",))
         self.add("/teacher/classes", "classes",
                  self.controller.classes, roles=("teacher",))
         self.add("/teacher/exams/<int:exam_id>/monitor", "exam_monitor",

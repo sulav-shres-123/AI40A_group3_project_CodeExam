@@ -43,7 +43,7 @@ def login_url():
 
 
 def class_label(school_class):
-    return f"{school_class.name} – {school_class.section}"
+    return f"{school_class.name} {school_class.section}"
 
 
 def _one_line(text):

@@ -1,46 +1,39 @@
-<section class="profile-page card">
-  <a class="back-link" href="{{ dashboard_url }}">← Back to dashboard</a>
-  <h1>Profile photo</h1>
-  <p class="muted">This photo appears next to your name across CodeExam.</p>
-
-  <div class="profile-preview">
-    <img class="profile-avatar"
-         src="{{ url_for('main.avatar', user_id=current_user.id, v=current_user.profile_photo or 'default') }}"
-         alt="Your profile photo">
-    <div>
-      <strong>{{ current_user.name }}</strong>
-      <span class="muted">{{ current_user.email }} · {{ current_user.role }}</span>
-    </div>
+<a class="crumb" href="{{ dashboard_url }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Back to dashboard</a>
+<div class="page-head">
+  <div>
+    <h1>Profile photo</h1>
+    <p class="lede">Shown next to your name in CodeExam. PNG, JPG, GIF, WebP or BMP, any size: crop it, then save. Saved photos are under 1 MB.</p>
   </div>
+</div>
 
-  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
-  <p class="form-error" id="cropError" role="alert"></p>
+<form class="panel profile-panel" method="post" action="{{ url_for('auth.profile_photo') }}" enctype="multipart/form-data" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if error %}<div class="alert alert-err profile-alert" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ error }}</div></div>{% endif %}
+  <div class="alert alert-err profile-alert" id="cropError" role="alert"></div>
 
-  <form method="post" action="{{ url_for('auth.profile_photo') }}" enctype="multipart/form-data" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="photo">Choose a photo</label>
-    <input id="photo" name="photo" type="file"
-           accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" required>
-    <p class="hint">PNG, JPG, GIF, WebP or BMP. Any file size — crop it below, then save under 1 MB.</p>
-
+  <div class="row profile-row">
+    <div class="crop" id="cropPreview">
+      <img class="circle profile-avatar" src="{{ url_for('main.avatar', user_id=current_user.id, v=current_user.profile_photo or 'default') }}" alt="Your current profile photo">
+    </div>
     <div class="crop-box" id="cropBox" hidden>
-      <div class="crop-stage" id="cropStage" tabindex="0"
-           role="application" aria-label="Crop photo: drag to move, arrow keys also move">
+      <div class="crop-stage" id="cropStage" tabindex="0" role="application" aria-label="Crop photo: drag to move, arrow keys also move, plus and minus zoom">
         <img id="cropImage" alt="" draggable="false">
         <span class="crop-guide" aria-hidden="true"></span>
       </div>
-      <div class="crop-controls">
-        <label for="cropZoom">Zoom</label>
-        <input id="cropZoom" type="range" min="1" max="3" step="0.01" value="1">
-      </div>
-      <p class="hint crop-help">Drag the photo to move it and use the slider to zoom. The circle shows how your avatar will look.</p>
     </div>
 
-    <div class="profile-actions">
-      <button type="submit" class="btn btn-primary">Save photo</button>
-      {% if current_user.profile_photo %}
-      <button type="submit" name="action" value="remove" class="btn btn-secondary" formnovalidate>Remove photo</button>
-      {% endif %}
+    <div class="stack profile-fields">
+      <div class="field"><label for="photo">Photo</label>
+        <input id="photo" name="photo" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" required></div>
+      <div class="field"><label for="cropZoom">Zoom</label>
+        <input id="cropZoom" type="range" min="1" max="3" step="0.01" value="1" disabled aria-describedby="cropHelp"></div>
+      <p class="hint" id="cropHelp">Choose a photo, then drag it to move and use the slider to zoom. The circle shows how your avatar will look.</p>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="savePhoto">Save photo</button>
+        {% if current_user.profile_photo %}
+        <button type="submit" name="action" value="remove" class="btn btn-danger" formnovalidate>Remove photo</button>
+        {% endif %}
+      </div>
     </div>
-  </form>
-</section>
+  </div>
+</form>

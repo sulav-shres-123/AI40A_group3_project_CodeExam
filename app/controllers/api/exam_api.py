@@ -13,9 +13,12 @@ from app.controllers.api.helpers import parse_datetime, parse_number
 from app.models.exam import Exam
 from app.models.question import Question
 from app.models.school_class import SchoolClass
+from app.services import clock
 
 MAX_TITLE = 255
 MAX_LANGUAGE = 50
+MAX_INSTRUCTIONS = 2000
+TAB_WARNING_CHOICES = (0, 2, 3, 5)     # the teacher form's options; 0 means never warn
 
 # Once a student has started the exam these can no longer change; only the title can.
 LOCKED_AFTER_START = ("duration_minutes", "opens_at", "closes_at")
@@ -75,6 +78,25 @@ def _read_exam_fields(data, *, partial=False, current=None):
             return _invalid(message, "closes_at")
         values["closes_at"] = closes_at
 
+    if not partial or "instructions" in data:
+        instructions = data.get("instructions")
+        if instructions is None:
+            instructions = ""
+        if not isinstance(instructions, str):
+            return _invalid("instructions must be text.", "instructions")
+        instructions = instructions.strip()
+        if len(instructions) > MAX_INSTRUCTIONS:
+            return _invalid(f"Instructions must be {MAX_INSTRUCTIONS} characters or fewer.",
+                            "instructions", "Too long.")
+        values["instructions"] = instructions or None
+
+    if not partial or "tab_warning_after" in data:
+        raw = data.get("tab_warning_after", 3)
+        if isinstance(raw, bool) or raw not in TAB_WARNING_CHOICES:
+            message = "tab_warning_after must be one of 0, 2, 3 or 5."
+            return _invalid(message, "tab_warning_after")
+        values["tab_warning_after"] = raw
+
     if not partial or "opens_at" in values or "closes_at" in values:
         opens_at = values.get("opens_at", current.opens_at if current else None)
         closes_at = values.get("closes_at", current.closes_at if current else None)
@@ -96,8 +118,12 @@ class ExamApiController(ExamContentController):
         is_admin = self.is_admin
         items = Exam.list_overview(teacher_id=None if is_admin else self.current_user.id,
                                    status=status)
-        if not is_admin:
-            for item in items:
+        # Read-only figures for the list: students in the exam's classes, started, submitted.
+        from app.services.dashboard_data import exam_session_counts
+        counts = exam_session_counts([item["id"] for item in items])
+        for item in items:
+            item["sessions"] = counts.get(item["id"], {"students": 0, "started": 0, "submitted": 0})
+            if not is_admin:
                 item.pop("teacher_name", None)
         return self.ok(items)
 
@@ -130,6 +156,8 @@ class ExamApiController(ExamContentController):
             opens_at=values["opens_at"],
             closes_at=values["closes_at"],
             status="draft",          # US-02: new exams are drafts until published
+            instructions=values["instructions"],
+            tab_warning_after=values["tab_warning_after"],
         )
         return self.created(exam.to_dict())
 
@@ -176,14 +204,31 @@ class ExamApiController(ExamContentController):
         exam, failure = self.owned_exam(exam_id)
         if failure:
             return failure
-        return self.ok(exam.set_status("archived").to_dict())
+        previous = exam.status
+        with self.transaction():
+            exam = exam.set_status("archived")
+            self.audit("exam.archived", "exam", exam.id,
+                       {"status": "archived", "previous_status": previous})
+        return self.ok(exam.to_dict())
 
     def unarchive(self, exam_id):
+        """Bring an archived exam back. Once students have started it goes back to published
+        while its window is still open, so an archive by mistake doesn't end it for those who
+        haven't started; after the window it is closed. Untouched exams go back to drafts."""
         exam, failure = self.owned_exam(exam_id)
         if failure:
             return failure
-        status = "closed" if exam.has_started() else "draft"
-        return self.ok(exam.set_status(status).to_dict())
+        if exam.status != "archived":
+            return self.error("Only an archived exam can be unarchived.", status=409)
+        if exam.has_started():
+            window_open = exam.closes_at is None or clock.now() < exam.closes_at
+            status = "published" if window_open else "closed"
+        else:
+            status = "draft"
+        with self.transaction():
+            exam = exam.set_status(status)
+            self.audit("exam.unarchived", "exam", exam.id, {"status": status})
+        return self.ok(exam.to_dict())
 
     def set_classes(self, exam_id):
         """Replace the classes this exam is assigned to (US-08)."""
@@ -243,7 +288,7 @@ class ExamApiController(ExamContentController):
         if problems:
             message = "This exam can't be published yet."
             return self.ok({
-                "error": "validation",
+                "error": "conflict",
                 "message": message,
                 "fields": {"publish": message},
                 "problems": problems,

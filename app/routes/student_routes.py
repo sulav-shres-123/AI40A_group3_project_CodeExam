@@ -14,6 +14,8 @@ class StudentRoutes(BaseRoutes):
         self.add("/student/dashboard", "dashboard", c.dashboard, roles=STUDENTS)
         self.add("/student/exams", "exams", c.exams, roles=STUDENTS)
         self.add("/practice", "practice_bank", c.practice_bank, roles=STUDENTS)
+        self.add("/practice/new", "practice_new", c.practice_new, roles=STUDENTS,
+                 methods=["GET", "POST"])
         self.add("/practice/history", "practice_history", c.practice_history, roles=STUDENTS)
         self.add("/practice/sets/<int:set_id>", "practice_set", c.practice_set,
                  roles=STUDENTS)
@@ -29,5 +31,7 @@ class StudentRoutes(BaseRoutes):
                  c.exam_workspace_session, roles=STUDENTS)
         self.add("/student/exams/<int:exam_id>/instructions", "exam_instructions",
                  c.exam_instructions, roles=STUDENTS)
+        self.add("/student/exams/<int:exam_id>/result", "exam_result", c.exam_result,
+                 roles=STUDENTS)
         self.add("/api/student/overview", "overview", c.overview, roles=STUDENTS)
         return self.bp

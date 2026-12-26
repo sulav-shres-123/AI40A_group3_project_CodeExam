@@ -1,30 +1,43 @@
 {% extends "student/_layout.html" %}
 {% block title %}Submissions &amp; Feedback · CodeExam{% endblock %}
 {% block student_content %}
-<div class="subpage-head">
-  <h1>Submissions &amp; Feedback</h1>
-  <p class="muted">Your submitted exam answers and their grading results.</p>
+<div class="page-head head-band field-host" data-field="right" data-calm data-motion="tests" data-field-scale="0.3" data-field-cell="s">
+  <div data-field-clear>
+    <h1>Submissions &amp; Feedback</h1>
+    <p class="lede">Your finished exams and their scores.</p>
+  </div>
 </div>
-{% if submissions %}
-<div class="data-table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr><th>Exam</th><th>Question</th><th>Submitted</th><th>Status</th><th>Score</th></tr>
-    </thead>
-    <tbody>
-      {% for item in submissions %}
-      <tr>
-        <td>{{ item.exam }}</td>
-        <td>{{ item.question }}</td>
-        <td>{{ item.submitted_at }}</td>
-        <td><span class="status-pill status-{{ item.status }}">{{ item.status_label }}</span></td>
-        <td>{{ item.score_text }}{% if item.overridden %} <span class="muted">(set by your teacher)</span>{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% else %}
-<div class="card"><p class="muted">You haven't submitted any answers yet.</p></div>
-{% endif %}
+<section class="panel panel-flush" aria-label="Your exams">
+  {% if exams %}
+  <div class="table-wrap">
+    <table class="stack-table">
+      <thead><tr><th>Exam</th><th>Submitted</th><th>Grading</th><th class="num">Score</th><th><span class="sr-only">Result</span></th></tr></thead>
+      <tbody>
+        {% for item in exams %}
+        <tr>
+          <td class="first"><span class="title">{{ item.title }}</span><span class="sub">{{ item.answers }} answer{{ "" if item.answers == 1 else "s" }} submitted{% if item.has_feedback %}, with feedback from your teacher{% endif %}</span></td>
+          <td data-label="Submitted">{{ item.submitted_at|local_time }}{% if item.auto_submitted %}<span class="sub">Time ran out</span>{% endif %}</td>
+          <td data-label="Grading">
+            {% if item.retrying %}<span class="tag tag-warn">Grader retrying</span>
+            {% elif item.waiting %}<span class="tag tag-info">Grading in progress</span>
+            {% else %}<span class="tag tag-ok">Graded</span>{% endif %}
+          </td>
+          <td class="num" data-label="Score">
+            {% if item.score_text %}<strong>{{ item.score_text }}</strong>{% else %}<span class="muted">Waiting</span>{% endif %}
+            {% if item.overridden %}<span class="sub">Includes a score set by your teacher</span>{% endif %}
+          </td>
+          <td class="row-action"><a class="btn btn-sm" href="{{ url_for('student.exam_result', exam_id=item.exam_id) }}">View result<span class="sr-only"> for {{ item.title }}</span></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg></span>
+    <p class="empty-title">You haven't finished an exam yet</p>
+    <p>Each exam you submit appears here with its score once it is graded.</p>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

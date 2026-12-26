@@ -1,83 +1,37 @@
 {% extends "admin/_layout.html" %}
+{% from "admin/_audit_table.html" import audit_table with context %}
 {% block title %}Admin Dashboard · CodeExam{% endblock %}
 {% block admin_content %}
-<div class="dash-head">
-  <div>
-    <h1>Admin Overview</h1>
-    <p class="muted">Manage users, classes and rosters across CodeExam.</p>
+<div class="page-head head-band field-host" data-field="right" data-calm>
+  <div data-field-clear>
+    <h1>Overview</h1>
+    <p class="lede">Users, classes and rosters across CodeExam.</p>
   </div>
-  <a class="btn primary" href="{{ url_for('admin.users') }}">+ Add a user</a>
+  <div class="actions" data-field-stop>
+    <a class="btn" href="{{ url_for('admin.roster') }}"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload roster</a>
+    <a class="btn btn-primary" href="{{ url_for('admin.users') }}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add a person</a>
+  </div>
 </div>
 
-<div class="stats">
-  <article class="card" aria-label="Total users">
-    <div class="top">
-      <h3>Total users</h3>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.7 14.7A4.5 4.5 0 0 1 20.5 19"/></svg>
-    </div>
-    <div class="big-row">
-      <p class="big">{{ stats.users }}</p>
-      <span class="tag">All accounts</span>
-    </div>
-    <div class="foot"><span>{{ stats.inactive }} inactive</span><span>{{ stats.admins }} admin</span></div>
-  </article>
-
-  <article class="card" aria-label="Teachers">
-    <div class="top">
-      <h3>Teachers</h3>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="M6 10v5c3 2 9 2 12 0v-5"/></svg>
-    </div>
-    <div class="big-row">
-      <p class="big">{{ stats.teachers }}</p>
-      <span class="tag plain">Staff</span>
-    </div>
-    <div class="foot"><span>Create and publish exams</span></div>
-  </article>
-
-  <article class="card" aria-label="Students">
-    <div class="top">
-      <h3>Students</h3>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
-    </div>
-    <div class="big-row">
-      <p class="big">{{ stats.students }}</p>
-      <span class="tag plain">Learners</span>
-    </div>
-    <div class="foot"><span>Enrolled through classes and rosters</span></div>
-  </article>
-
-  <article class="card" aria-label="Classes">
-    <div class="top">
-      <h3>Classes</h3>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v17H6a2 2 0 0 0-2 1.5z"/><path d="M6 19h13"/><path d="M9 7h6M9 11h6"/></svg>
-    </div>
-    <div class="big-row">
-      <p class="big">{{ stats.classes }}</p>
-      <span class="tag plain">Sections</span>
-    </div>
-    <div class="foot"><span><a href="{{ url_for('admin.classes') }}">Manage classes</a></span></div>
-  </article>
+<div class="panel admin-facts">
+  <dl class="facts big">
+    <div><dt>Users</dt><dd>{{ stats.users }}{% if stats.inactive %}<small>{{ stats.inactive }} inactive</small>{% endif %}</dd></div>
+    <div><dt>Students</dt><dd>{{ stats.students }}</dd></div>
+    <div><dt>Teachers</dt><dd>{{ stats.teachers }}</dd></div>
+    <div><dt>Classes</dt><dd>{{ stats.classes }}</dd></div>
+  </dl>
 </div>
 
-<section class="admin-section" id="audit" aria-labelledby="auditTitle">
-  <div class="exams-head">
-    <h2 id="auditTitle">Recent activity</h2>
-    <p class="muted">The latest changes recorded in the audit log: user, class and roster actions.</p>
+<section class="panel panel-flush" id="audit" aria-labelledby="auditTitle">
+  <div class="panel-head audit-head"><h2 id="auditTitle">Recent activity</h2>{% if recent_audit %}<a class="btn btn-sm" href="{{ url_for('admin.audit') }}">Open the audit log</a>{% endif %}</div>
+  {% if recent_audit %}
+  {{ audit_table(recent_audit) }}
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg></span>
+    <p class="empty-title">No activity yet</p>
+    <p>Changes to users, classes and rosters show up here.</p>
   </div>
-  <div class="tw"><table>
-    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th></tr></thead>
-    <tbody>
-      {% for row in recent_audit %}
-      <tr>
-        <td>{{ row.when }}</td>
-        <td>{{ row.actor }}</td>
-        <td><code>{{ row.action }}</code></td>
-        <td>{{ row.target }}</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="4" class="muted">No activity recorded yet.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
+  {% endif %}
 </section>
 {% endblock %}

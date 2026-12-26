@@ -15,6 +15,7 @@ from app.controllers.api.class_api import ClassApiController
 from app.controllers.api.discussion_api import DiscussionApiController
 from app.controllers.api.exam_api import ExamApiController
 from app.controllers.api.exam_content_controller import ExamContentController
+from app.controllers.api.homework_api import HomeworkApiController
 from app.controllers.api.monitoring_api import MonitoringApiController
 from app.controllers.api.question_api import QuestionApiController
 from app.controllers.api.run_api import RunApiController
@@ -32,6 +33,7 @@ from app.models.discussion_post import DiscussionPost
 from app.models.exam import Exam
 from app.models.exam_session import ExamSession
 from app.models.grade_override import GradeOverride
+from app.models.homework_assignment import HomeworkAssignment
 from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.similarity_pair import SimilarityPair
@@ -41,6 +43,7 @@ from app.routes.api.admin_api_routes import AdminApiRoutes
 from app.routes.api.class_api_routes import ClassApiRoutes
 from app.routes.api.discussion_api_routes import DiscussionApiRoutes
 from app.routes.api.exam_api_routes import ExamApiRoutes
+from app.routes.api.homework_api_routes import HomeworkApiRoutes
 from app.routes.api.monitoring_api_routes import MonitoringApiRoutes
 from app.routes.api.question_api_routes import QuestionApiRoutes
 from app.routes.api.run_api_routes import RunApiRoutes
@@ -326,7 +329,7 @@ def test_exam_content_controllers_are_three_levels_deep(controller):
 
 
 @pytest.mark.parametrize("controller", [RunApiController, SessionApiController,
-                                        SessionQuestionApiController,
+                                        SessionQuestionApiController, HomeworkApiController,
                                         StudentExamApiController, MonitoringApiController])
 def test_other_api_controllers_inherit_base_controller(controller):
     assert controller.__mro__[1] is BaseController
@@ -389,7 +392,9 @@ EXPECTED_URLS = {
     "teacher.dashboard": ("/teacher/dashboard", {"GET"}),
     "teacher.dashboard_extension": ("/teacher/dashboard/extension", {"GET"}),
     "teacher.question_bank": ("/teacher/question-bank", {"GET"}),
+    "admin.audit": ("/admin/audit", {"GET"}),
     "teacher.grading": ("/teacher/grading", {"GET"}),
+    "teacher.grade_attempt": ("/teacher/grading/sessions/<int:session_id>", {"GET"}),
     "teacher.classes": ("/teacher/classes", {"GET"}),
     "teacher.exam_monitor": ("/teacher/exams/<int:exam_id>/monitor", {"GET"}),
     "teacher.exam_results": ("/teacher/exams/<int:exam_id>/results", {"GET"}),
@@ -415,6 +420,11 @@ EXPECTED_URLS = {
     "student.practice_set": ("/practice/sets/<int:set_id>", {"GET"}),
     "student.homework": ("/homework/<int:homework_id>", {"GET"}),
     "teacher.practice_bank": ("/teacher/practice", {"GET"}),
+    "teacher.practice_moderation": ("/teacher/practice/moderation", {"GET"}),
+    "teacher.moderate_question": ("/teacher/practice/moderation/<int:question_id>", {"POST"}),
+    "teacher.homework_new": ("/homework/new", {"GET", "POST"}),
+    "teacher.homework_edit": ("/homework/<int:homework_id>/edit", {"GET", "POST"}),
+    "student.practice_new": ("/practice/new", {"GET", "POST"}),
     "student.classes": ("/student/classes", {"GET"}),
     "student.practice": ("/student/practice", {"GET"}),
     "student.submissions": ("/student/submissions", {"GET"}),
@@ -422,6 +432,7 @@ EXPECTED_URLS = {
     "student.exam_workspace": ("/student/exam-workspace", {"GET"}),
     "student.exam_workspace_session": ("/student/sessions/<int:session_id>/workspace", {"GET"}),
     "student.exam_instructions": ("/student/exams/<int:exam_id>/instructions", {"GET"}),
+    "student.exam_result": ("/student/exams/<int:exam_id>/result", {"GET"}),
     "student.overview": ("/api/student/overview", {"GET"}),
     "admin.dashboard": ("/admin/dashboard", {"GET"}),
     "admin.users": ("/admin/users", {"GET"}),
@@ -444,6 +455,9 @@ EXPECTED_URLS = {
     "class_api.upload_roster": ("/api/classes/<int:class_id>/roster", {"POST"}),
     "discussion_api.list_posts": ("/api/classes/<int:class_id>/discussion", {"GET"}),
     "discussion_api.create_post": ("/api/classes/<int:class_id>/discussion", {"POST"}),
+    "discussion_api.edit_post": ("/api/discussion/posts/<int:post_id>", {"PATCH"}),
+    "discussion_api.delete_post": ("/api/discussion/posts/<int:post_id>", {"DELETE"}),
+    "ai_hint_api.hint": ("/api/ai/hint", {"POST"}),
     "exam_api.list_exams": ("/api/exams", {"GET"}),
     "exam_api.create_exam": ("/api/exams", {"POST"}),
     "exam_api.get_exam": ("/api/exams/<int:exam_id>", {"GET"}),
@@ -463,6 +477,12 @@ EXPECTED_URLS = {
     "question_api.create_practice": ("/api/teacher/practice/questions", {"POST"}),
     "question_api.list_practice_sets": ("/api/teacher/practice/sets", {"GET"}),
     "question_api.create_practice_set": ("/api/teacher/practice/sets", {"POST"}),
+    "question_api.update_practice": ("/api/teacher/practice/questions/<int:question_id>", {"PUT"}),
+    "question_api.delete_practice": (
+        "/api/teacher/practice/questions/<int:question_id>", {"DELETE"}),
+    "question_api.update_practice_set": ("/api/teacher/practice/sets/<int:set_id>", {"PUT"}),
+    "question_api.delete_practice_set": ("/api/teacher/practice/sets/<int:set_id>", {"DELETE"}),
+    "question_api.copy_question": ("/api/exams/<int:exam_id>/questions/copy", {"POST"}),
     "question_api.update_question": ("/api/questions/<int:question_id>", {"PATCH", "PUT"}),
     "question_api.delete_question": ("/api/questions/<int:question_id>", {"DELETE"}),
     "test_case_api.list_tests": ("/api/questions/<int:question_id>/tests", {"GET"}),
@@ -510,6 +530,7 @@ EXPECTED_URLS = {
     "student_exam_api.get_session": ("/api/sessions/<int:session_id>", {"GET"}),
     "student_exam_api.resume_session": ("/api/sessions/<int:session_id>/resume", {"GET"}),
     "session_api.extend_session": ("/api/sessions/<int:session_id>/extension", {"POST"}),
+    "session_api.plan_extra_time": ("/api/exams/<int:exam_id>/students/<int:student_id>/extra-time", {"POST"}),
     "session_question_api.list_questions": ("/api/sessions/<int:session_id>/questions", {"GET"}),
     "session_question_api.get_question": (
         "/api/sessions/<int:session_id>/questions/<int:question_id>", {"GET"}),

@@ -78,6 +78,17 @@ MAIL_OUTBOX_DIR = os.getenv("MAIL_OUTBOX_DIR",
                             os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                          "instance", "mail_outbox"))
 
+# AI hint assistant (US-35): practice and homework only, never during an exam.
+# Hints come from OpenRouter (https://openrouter.ai) through app/services/ai_hint.py.
+# With no key or no model the assistant is off and students are told it isn't set up.
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_URL = os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")
+AI_HINT_MODEL = os.getenv("AI_HINT_MODEL", "")            # an OpenRouter model id, vendor/model
+AI_HINT_LIMIT = int(os.getenv("AI_HINT_LIMIT", "5"))      # hints each student may ask for ...
+AI_HINT_WINDOW_MINUTES = int(os.getenv("AI_HINT_WINDOW_MINUTES", "10"))  # ... in this window
+AI_HINT_TIMEOUT = float(os.getenv("AI_HINT_TIMEOUT", "30"))       # seconds to wait for a reply
+AI_HINT_MAX_TOKENS = int(os.getenv("AI_HINT_MAX_TOKENS", "600"))  # longest reply allowed
+
 # Uploads: profile photos can be large before the server compresses them, so the request
 # limit is 32 MB. The roster API still enforces its own 1 MB cap (ROSTER_MAX_BYTES).
 MAX_CONTENT_LENGTH = 32 * 1024 * 1024

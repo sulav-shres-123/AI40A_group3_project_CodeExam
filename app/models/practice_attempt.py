@@ -71,15 +71,23 @@ class PracticeAttempt(BaseModel):
         return int(row["n"])
 
     @classmethod
-    def completed_question_ids(cls, student_id):
-        """Question ids the student has fully passed at least once."""
+    def completed_question_ids(cls, student_id, homework_id=None, practice_only=False):
+        """Question ids the student has fully passed at least once.
+
+        homework_id: only attempts made in that homework. practice_only: only practice
+        attempts (the bank and practice sets), so homework never marks practice as done.
+        """
+        scope, params = "", (student_id,)
+        if homework_id is not None:
+            scope, params = " AND homework_id = %s", (student_id, homework_id)
+        elif practice_only:
+            scope = " AND homework_id IS NULL"
         rows = cls.db().fetch_all(
             """
             SELECT DISTINCT question_id
             FROM practice_attempts
             WHERE student_id = %s AND status = 'completed'
-              AND tests_total > 0 AND tests_passed = tests_total
-            """, (student_id,))
+              AND tests_total > 0 AND tests_passed = tests_total""" + scope, params)
         return {row["question_id"] for row in rows}
 
     @classmethod
@@ -88,7 +96,7 @@ class PracticeAttempt(BaseModel):
         rows = cls.db().fetch_all(
             """
             SELECT pa.id, pa.question_id, pa.status, pa.tests_passed, pa.tests_total,
-                   pa.attempted_at, pa.homework_id, pa.is_late, q.title, q.topic, q.difficulty
+                   pa.attempted_at, pa.code, pa.homework_id, pa.is_late, q.title, q.topic, q.difficulty
             FROM practice_attempts pa
             JOIN questions q ON q.id = pa.question_id
             WHERE pa.student_id = %s
@@ -108,6 +116,7 @@ class PracticeAttempt(BaseModel):
                 "passed": cls.is_full_pass(row["status"], row["tests_passed"],
                                            row["tests_total"]),
                 "attempted_at": cls.iso(row["attempted_at"]),
+                "code": row["code"],   # #49: the student's own code, shown in their history
             }
             # Only homework attempts carry the homework/late markers; ordinary practice
             # history keeps its existing shape for existing clients/tests.

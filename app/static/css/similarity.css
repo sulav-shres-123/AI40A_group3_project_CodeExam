@@ -29,7 +29,7 @@
   display: inline-flex;
   align-items: center;
   margin-bottom: 10px;
-  color: var(--blue);
+  color: var(--accent);
   font-size: .88rem;
   font-weight: 600;
   text-decoration: none;
@@ -39,7 +39,7 @@
 
 .similarity-kicker {
   margin: 0 0 4px;
-  color: var(--blue);
+  color: var(--accent);
   font-size: .7rem;
   font-weight: 700;
   letter-spacing: .09em;
@@ -55,7 +55,7 @@
 
 .similarity-sub {
   margin: 5px 0 0;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .9rem;
   overflow-wrap: anywhere;
 }
@@ -103,19 +103,19 @@
 .similarity-state-badge.is-on {
   border-color: #bfe5ce;
   background: #e3f6ea;
-  color: var(--green);
+  color: var(--ok);
 }
 
 .similarity-state-badge.is-off {
   border-color: var(--line);
   background: #eef1f6;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .similarity-state-badge.is-advisory {
   border-color: #f1d49a;
   background: #fff8e8;
-  color: var(--amber);
+  color: var(--warn);
 }
 
 .similarity-page .btn {
@@ -125,21 +125,21 @@
 }
 
 .similarity-page .btn.primary {
-  border-color: var(--blue);
-  background: var(--blue);
+  border-color: var(--accent);
+  background: var(--accent);
   color: #fff;
 }
 
-.similarity-page .btn.primary:hover { background: #17338a; }
+.similarity-page .btn.primary:hover { background: var(--accent-hover); }
 
 .similarity-page .btn.danger {
   border-color: #efc0c0;
   background: #fff;
-  color: var(--red);
+  color: var(--err);
 }
 
 .similarity-page .btn.danger:hover {
-  border-color: var(--red);
+  border-color: var(--err);
   background: #fdecec;
 }
 
@@ -178,20 +178,20 @@
 }
 
 .similarity-panel-icon.is-on {
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .similarity-panel-icon.is-off {
   background: #eef1f6;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .similarity-panel-body { min-width: 0; }
 
 .similarity-eyebrow {
   margin: 0 0 4px;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .7rem;
   font-weight: 700;
   letter-spacing: .08em;
@@ -211,7 +211,7 @@
 }
 
 .similarity-threshold {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .86rem !important;
 }
 
@@ -235,12 +235,12 @@
   width: 18px;
   height: 18px;
   margin-top: 1px;
-  color: var(--blue);
+  color: var(--accent);
 }
 
 .similarity-notice div { display: grid; gap: 2px; }
 .similarity-notice strong { color: var(--text); font-weight: 700; }
-.similarity-notice span { color: var(--muted); }
+.similarity-notice span { color: var(--text-3); }
 
 .similarity-privacy-note,
 .similarity-advisory {
@@ -257,7 +257,7 @@
 .similarity-privacy-note {
   border: 1px dashed #cbd5e1;
   background: #f8fafc;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .similarity-privacy-note svg {
@@ -265,7 +265,7 @@
   width: 17px;
   height: 17px;
   margin-top: 2px;
-  color: var(--blue);
+  color: var(--accent);
 }
 
 .similarity-privacy-note p { margin: 0; }
@@ -316,8 +316,8 @@
   height: 34px;
   margin-bottom: 2px;
   border-radius: 8px;
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .similarity-info-icon svg {
@@ -333,7 +333,7 @@
 
 .similarity-info-card p {
   margin: 0;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .84rem;
   line-height: 1.5;
 }
@@ -355,7 +355,7 @@
 }
 
 .similarity-stat-label {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .7rem;
   font-weight: 700;
   letter-spacing: .06em;
@@ -439,8 +439,8 @@
   height: 28px;
   padding: 0 8px;
   border-radius: 7px;
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: .76rem;
   font-weight: 700;
 }
@@ -454,7 +454,7 @@
 
 .similarity-question-kicker {
   margin: 2px 0 0;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .78rem;
 }
 
@@ -495,7 +495,7 @@
   padding: 3px 9px;
   border-radius: 999px;
   background: #eef1f6;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .74rem;
   font-weight: 700;
   line-height: 1.4;
@@ -503,16 +503,16 @@
 
 .similarity-pill.is-done {
   background: #e3f6ea;
-  color: var(--green);
+  color: var(--ok);
 }
 
 .similarity-pill.is-not_enough_submissions {
   background: #fff3d6;
-  color: var(--amber);
+  color: var(--warn);
 }
 
 .similarity-meta-item {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .84rem;
 }
 
@@ -525,7 +525,7 @@
   border: 1px dashed var(--line);
   border-radius: 8px;
   background: #fafbfd;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .86rem;
   line-height: 1.45;
 }
@@ -539,7 +539,7 @@
 .similarity-empty-state.is-clear {
   border-color: #bfe5ce;
   background: #f3fbf6;
-  color: var(--green);
+  color: var(--ok);
 }
 
 .similarity-table-wrap {
@@ -567,7 +567,7 @@
 
 .similarity-table th {
   background: #f8fafc;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .7rem;
   font-weight: 700;
   letter-spacing: .04em;
@@ -594,7 +594,7 @@
   padding: 1px 6px;
   border-radius: 999px;
   background: #eef1f6;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .66rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -614,7 +614,7 @@
   padding: 3px 9px;
   border-radius: 999px;
   background: #eef1f6;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .72rem;
   font-weight: 700;
   line-height: 1.4;
@@ -623,13 +623,13 @@
 
 .similarity-review-badge.is-dismissed {
   background: #eef1f6;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 .similarity-review-badge.is-follow-up,
 .similarity-review-badge.is-pending {
   background: #fff3d6;
-  color: var(--amber);
+  color: var(--warn);
 }
 
 .similarity-page .similarity-open-link {
@@ -638,8 +638,8 @@
   padding: 5px 10px;
   border: 1px solid #c7d6ff;
   border-radius: 6px;
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: .78rem;
   font-weight: 600;
   text-decoration: none;
@@ -705,7 +705,7 @@
 
 .similarity-big-score {
   margin: 2px 0 0;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 2.25rem;
   font-weight: 800;
   line-height: 1;
@@ -715,7 +715,7 @@
 
 .similarity-score-caption {
   margin: 4px 0 0;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .8rem;
   line-height: 1.45;
 }
@@ -743,7 +743,7 @@
 }
 
 .similarity-count {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .76rem;
   font-weight: 600;
 }
@@ -897,7 +897,7 @@
   border: 1px solid #f3b8b2;
   border-radius: 8px;
   background: #fdecea;
-  color: var(--red);
+  color: var(--err);
   font-size: .86rem;
   font-weight: 600;
 }
@@ -948,9 +948,9 @@
 }
 
 .similarity-page .similarity-decision-option:has(input:checked) {
-  border-color: var(--blue);
-  background: var(--blue-soft);
-  box-shadow: inset 0 0 0 1px var(--blue);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .similarity-decision-option input[type="radio"] {
@@ -958,7 +958,7 @@
   width: auto;
   margin: 2px 0 0;
   padding: 0;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
 }
 
 .similarity-decision-option span { display: grid; gap: 2px; min-width: 0; }
@@ -969,7 +969,7 @@
 }
 
 .similarity-decision-option small {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .77rem;
   font-weight: 400;
   line-height: 1.4;
@@ -999,14 +999,14 @@
 }
 
 .similarity-page .similarity-field textarea:focus {
-  border-color: var(--blue);
+  border-color: var(--accent);
   outline: 3px solid #bfd4ff;
   outline-offset: 1px;
 }
 
 .similarity-hint {
   margin: 6px 0 0;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: .77rem;
 }
 

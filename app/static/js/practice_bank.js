@@ -1,16 +1,21 @@
-/* US-30: practice bank filters and cards. Every server value is set with textContent. */
+/* US-30: practice bank filters and table. Every server value is set with textContent. */
 (function () {
   "use strict";
 
   var API = "/api/practice/questions";
   var DIFFICULTIES = ["Easy", "Medium", "Hard"];
+  var STRIP_MAX = 10;
 
   var topicSelect = document.getElementById("topicFilter");
   var difficultySelect = document.getElementById("difficultyFilter");
   var clearButton = document.getElementById("clearFilters");
+  var emptyClear = document.getElementById("bankEmptyClear");
   var loading = document.getElementById("bankLoading");
   var errorBox = document.getElementById("bankError");
+  var errorText = document.getElementById("bankErrorText");
   var empty = document.getElementById("bankEmpty");
+  var emptyTitle = document.getElementById("bankEmptyTitle");
+  var emptyText = document.getElementById("bankEmptyText");
   var list = document.getElementById("practiceList");
 
   function element(tag, className, text) {
@@ -41,71 +46,87 @@
     clearButton.disabled = !hasFilters();
   }
 
-  function renderRow(question) {
-    var row = element("article", "practice-row");
-    var level = question.difficulty.toLowerCase();
-    var done = question.completed === true;
-    row.dataset.difficulty = level;
-    if (done) row.classList.add("is-completed");
-
-    var main = element("div", "practice-row-main");
-    main.appendChild(element("h3", null, question.title));
-    var meta = element("p", "practice-meta");
-    meta.appendChild(element("span", "practice-pill is-" + level, question.difficulty));
-    meta.appendChild(element("span", "practice-points", question.points + " points"));
-    if (done) meta.appendChild(element("span", "practice-done", "✓ Completed"));
-    main.appendChild(meta);
-    row.appendChild(main);
-
-    var link = element("a", "btn " + (done ? "btn-secondary" : "btn-primary"),
-      done ? "Practice again" : "Practice");
-    link.href = "/practice/" + question.id;
-    row.appendChild(link);
+  /* The best attempt as one cell per test (passed / failed), then a short word. */
+  function bestCell(best) {
+    if (!best || !best.total) return element("span", "muted", "Not tried");
+    var row = element("span", "strip-row");
+    if (best.total <= STRIP_MAX) {
+      var strip = element("span", "strip");
+      strip.setAttribute("role", "img");
+      strip.setAttribute("aria-label", best.passed + " of " + best.total + " tests");
+      for (var i = 0; i < best.total; i += 1) {
+        strip.appendChild(element("i", i < best.passed ? "p" : "f"));
+      }
+      row.appendChild(strip);
+    }
+    row.appendChild(element("span", "small",
+      best.passed === best.total ? "Passed" : best.passed + " of " + best.total));
     return row;
   }
 
-  function renderChapters(questions) {
-    var chapters = [];
-    var byTopic = {};
+  function cell(label, content) {
+    var td = element("td");
+    td.dataset.label = label;
+    if (typeof content === "string") td.textContent = content;
+    else td.appendChild(content);
+    return td;
+  }
+
+  function renderRow(question) {
+    var tr = element("tr");
+    tr.dataset.difficulty = question.difficulty.toLowerCase();
+
+    var first = element("td", "first");
+    first.appendChild(element("span", "title", question.title));
+    tr.appendChild(first);
+    tr.appendChild(cell("Topic", question.topic || "General"));
+    tr.appendChild(cell("Difficulty", question.difficulty));
+    tr.appendChild(cell("Your best", bestCell(question.best)));
+
+    var actions = element("td", "cell-actions");
+    var link = element("a", "btn btn-sm", question.completed ? "Practice again" : "Open");
+    link.href = "/practice/" + question.id;
+    link.setAttribute("aria-label", (question.completed ? "Practice again: " : "Open ") + question.title);
+    actions.appendChild(link);
+    tr.appendChild(actions);
+    return tr;
+  }
+
+  function renderTable(questions) {
+    var table = element("table", "stack-table");
+    var head = element("tr");
+    ["Question", "Topic", "Difficulty", "Your best"].forEach(function (label) {
+      head.appendChild(element("th", null, label));
+    });
+    var actionHead = element("th");
+    actionHead.appendChild(element("span", "sr-only", "Action"));
+    head.appendChild(actionHead);
+    table.appendChild(element("thead")).appendChild(head);
+
+    var body = element("tbody");
     questions.forEach(function (question) {
-      var topic = question.topic || "General";
-      if (!byTopic[topic]) {
-        byTopic[topic] = { title: topic, questions: [] };
-        chapters.push(byTopic[topic]);
-      }
-      byTopic[topic].questions.push(question);
+      body.appendChild(renderRow(question));
     });
-
-    var fragment = document.createDocumentFragment();
-    chapters.forEach(function (chapter) {
-      var section = element("section", "practice-chapter");
-      var head = element("div", "practice-chapter-head");
-      head.appendChild(element("h2", null, chapter.title));
-      head.appendChild(element("span", "practice-chapter-count",
-        chapter.questions.length + (chapter.questions.length === 1 ? " question" : " questions")));
-      section.appendChild(head);
-
-      var rows = element("div", "practice-chapter-list");
-      chapter.questions.forEach(function (question) {
-        rows.appendChild(renderRow(question));
-      });
-      section.appendChild(rows);
-      fragment.appendChild(section);
-    });
-    list.appendChild(fragment);
+    table.appendChild(body);
+    list.appendChild(table);
   }
 
   function render(questions) {
     list.replaceChildren();
     if (!questions.length) {
-      empty.textContent = hasFilters()
+      var filtered = hasFilters();
+      emptyTitle.textContent = filtered
         ? "No practice questions match these filters."
         : "No practice questions are available yet.";
+      emptyText.textContent = filtered
+        ? "Try another chapter or difficulty."
+        : "Questions your teachers approve for practice will appear here.";
+      emptyClear.hidden = !filtered;
       empty.hidden = false;
       return;
     }
     empty.hidden = true;
-    renderChapters(questions);
+    renderTable(questions);
   }
 
   function queryString() {
@@ -116,6 +137,22 @@
     return text ? "?" + text : "";
   }
 
+  function getJson(url, fallback) {
+    return fetch(url, {
+      headers: { "Accept": "application/json" },
+      credentials: "same-origin"
+    }).then(function (response) {
+      if (response.status === 401) {
+        location.href = "/login?next=" + encodeURIComponent(location.pathname);
+        return null;
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) throw new Error(body.message || fallback);
+        return body;
+      });
+    });
+  }
+
   function load() {
     syncClearButton();
     errorBox.hidden = true;
@@ -123,114 +160,60 @@
     loading.hidden = false;
     list.replaceChildren();
 
-    fetch(API + queryString(), {
-      headers: { "Accept": "application/json" },
-      credentials: "same-origin"
-    }).then(function (response) {
-      if (response.status === 401) {
-        location.href = "/login?next=" + encodeURIComponent(location.pathname);
-        return null;
-      }
-      return response.json().then(function (body) {
-        if (!response.ok) throw new Error(body.message || "Could not load practice questions.");
-        return body;
-      });
-    }).then(function (body) {
+    getJson(API + queryString(), "Could not load practice questions.").then(function (body) {
       if (!body) return;
       loading.hidden = true;
       setOptions(topicSelect, body.topics || [], "All chapters");
-      setOptions(difficultySelect, body.difficulties || DIFFICULTIES, "All difficulties");
+      setOptions(difficultySelect, body.difficulties || DIFFICULTIES, "Any");
       syncClearButton();
       render(body.questions || []);
     }).catch(function (err) {
       loading.hidden = true;
       errorBox.hidden = false;
-      errorBox.textContent = err.message || "Could not load practice questions.";
+      errorText.textContent = err.message || "Could not load practice questions.";
     });
   }
 
+  /* The page lists the sets already; this keeps each "Done" mark current. */
   function loadSets() {
     var section = document.getElementById("practiceSetsSection");
     if (!section) return;
     var setsList = document.getElementById("practiceSetsList");
-    var setsCount = document.getElementById("practiceSetsCount");
     var setsError = document.getElementById("practiceSetsError");
 
-    fetch("/api/practice/sets", {
-      headers: { "Accept": "application/json" },
-      credentials: "same-origin"
-    }).then(function (response) {
-      if (response.status === 401) {
-        location.href = "/login?next=" + encodeURIComponent(location.pathname);
-        return null;
-      }
-      return response.json().then(function (body) {
-        if (!response.ok) throw new Error(body.message || "Could not load practice sets.");
-        return body;
-      });
-    }).then(function (body) {
+    getJson("/api/practice/sets", "Could not load practice sets.").then(function (body) {
       if (!body) return;
-      var sets = body.sets || [];
-      setsList.replaceChildren();
-      if (!sets.length) {
-        section.hidden = true;
-        return;
-      }
-      section.hidden = false;
       setsError.hidden = true;
-      setsCount.textContent = sets.length + (sets.length === 1 ? " set" : " sets");
-      sets.forEach(function (practiceSet) {
-        var card = element("article", "practice-set-card");
-        var main = element("div", "practice-set-main");
-        main.appendChild(element("h3", null, practiceSet.title));
-        var meta = element("p", "practice-meta");
+      (body.sets || []).forEach(function (practiceSet) {
+        var row = setsList.querySelector('[data-set-id="' + Number(practiceSet.id) + '"]');
+        if (!row) return;
         var count = practiceSet.question_count || 0;
-        meta.appendChild(element("span", "practice-points",
-          count + (count === 1 ? " question" : " questions")));
-        if (practiceSet.class_id) {
-          meta.appendChild(element("span", "practice-pill is-medium", "Class set"));
-        }
-        if (practiceSet.completed_count > 0) {
-          meta.appendChild(element("span", "practice-done",
-            practiceSet.completed_count + " of " + count + " completed"));
-        }
-        main.appendChild(meta);
-
-        var titles = (practiceSet.questions || []).map(function (question) {
-          return question.title;
-        });
-        if (titles.length) {
-          main.appendChild(element("p", "practice-set-questions", titles.join(" · ")));
-        }
-        card.appendChild(main);
-
         var allDone = count > 0 && practiceSet.completed_count >= count;
-        var link = element("a", "btn " + (allDone ? "btn-secondary" : "btn-primary"),
-          allDone ? "Practice again" : "Open set");
-        link.href = "/practice/sets/" + practiceSet.id;
-        card.appendChild(link);
-        setsList.appendChild(card);
+        row.querySelector("[data-set-done]").hidden = !allDone;
+        row.querySelector("a.btn").textContent = allDone ? "Practice again" : "Open set";
       });
     }).catch(function (err) {
-      section.hidden = false;
       setsError.textContent = err.message || "Could not load practice sets.";
       setsError.hidden = false;
     });
   }
 
-  topicSelect.addEventListener("change", load);
-  difficultySelect.addEventListener("change", load);
-  clearButton.addEventListener("click", function () {
+  function clearFilters() {
     topicSelect.value = "";
     difficultySelect.value = "";
     load();
-  });
+  }
+
+  topicSelect.addEventListener("change", load);
+  difficultySelect.addEventListener("change", load);
+  clearButton.addEventListener("click", clearFilters);
+  emptyClear.addEventListener("click", clearFilters);
   document.getElementById("practiceFilters").addEventListener("submit", function (event) {
     event.preventDefault();
     load();
   });
 
-  setOptions(difficultySelect, DIFFICULTIES, "All difficulties");
+  setOptions(difficultySelect, DIFFICULTIES, "Any");
   load();
   loadSets();
 })();
