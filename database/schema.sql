@@ -1,7 +1,6 @@
 -- CodeExam schema. Every table is created here.
--- Load into an EMPTY database (see SKELETON_SETUP.md). Later changes go in database/patches/.
--- The rest of the tables are added by the stories that need them, once the team has
--- chosen between the README section 10 schema and the proposal's ERD.
+-- Load into an EMPTY database. Later changes also go in database/patches/, for databases that
+-- already exist. What each table is for: docs/database.md
 
 CREATE TABLE users (
     id            INT AUTO_INCREMENT PRIMARY KEY,

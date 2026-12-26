@@ -40,7 +40,7 @@ flowchart LR
 Submitting an answer only adds it to a queue, so a whole class can submit together. A separate worker
 runs each answer in a sandbox with no network and strict limits, then saves the score.
 
-**[Read the full design →](docs/README.md)**
+**[Read the full design →](docs/architecture.md)**
 
 ## Run it on your computer
 
@@ -82,7 +82,7 @@ You need Python 3.11 or newer and MySQL 8.
    python -m worker.run
    ```
 
-   Everything except grading and "Run tests" works without this step.
+   Everything except grading and **Run sample tests** works without this step.
 
 To run it as a real HTTPS site, see [docs/deployment.md](docs/deployment.md).
 
@@ -109,7 +109,18 @@ when Judge0 is off. The load test's results are in [docs/results](docs/results/R
 | `worker` | The grading worker |
 | `database` | `schema.sql`, later changes in `patches/`, and demo data |
 | `judge0`, `deploy` | Sandbox and HTTPS settings |
-| `docs` | Design, measurements and deployment |
+| `docs` | Design, guides, measurements and legal documents |
+
+## Documentation
+
+| I want to | Read |
+|---|---|
+| Use the site | [User guide](docs/user-guide.md) |
+| Understand the design | [System design](docs/architecture.md) and [computer architecture](docs/computer-architecture.md) |
+| Look up an endpoint or a table | [API](docs/api.md) and [database](docs/database.md) |
+| Change the code | [Contributing](CONTRIBUTING.md) and [testing](docs/testing.md) |
+| Run it for other people | [Deployment](docs/deployment.md) and [security policy](SECURITY.md) |
+| See what changed | [Changelog](CHANGELOG.md) |
 
 ## What the exam checks can and can't do
 
@@ -130,10 +141,10 @@ at `/accessibility`.
 
 | Document | What it covers |
 |---|---|
-| [DATA_INVENTORY.md](DATA_INVENTORY.md) | What data we keep, why, and for how long |
-| [DATA_SUBJECT_REQUESTS.md](DATA_SUBJECT_REQUESTS.md) | How someone sees, corrects or deletes their data |
-| [IMPACT_ASSESSMENT.md](IMPACT_ASSESSMENT.md) | Who could be harmed, how likely it is, and what we do about it |
-| [ACCESSIBILITY.md](ACCESSIBILITY.md) | Our WCAG 2.2 AA target, how we test, and known gaps |
-| [PROFESSIONAL_CONDUCT.md](PROFESSIONAL_CONDUCT.md) | How the ACM and BCS codes apply to our work |
-| [REFERENCES.md](REFERENCES.md) | Our sources |
-| [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Our licence, and those of the software we use |
+| [Data inventory](docs/legal/data-inventory.md) | What data we keep, why, and for how long |
+| [Data requests](docs/legal/data-requests.md) | How someone sees, corrects or deletes their data |
+| [Impact assessment](docs/legal/impact-assessment.md) | Who could be harmed, how likely it is, and what we do about it |
+| [Accessibility](docs/legal/accessibility.md) | Our WCAG 2.2 AA target, how we test, and known gaps |
+| [Professional conduct](docs/legal/professional-conduct.md) | How the ACM and BCS codes apply to our work |
+| [References](docs/legal/references.md) | Our sources |
+| [Licence](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md) | Our licence, and those of the software we use |

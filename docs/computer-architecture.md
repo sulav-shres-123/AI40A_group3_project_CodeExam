@@ -75,12 +75,12 @@ saved work.
 | Website | 1 process, 8 threads | Waiting for MySQL (input/output) | Use threads: while one waits, another works |
 | Worker | 1 process, 1 thread | Waiting for Judge0 | Keep it separate, so a slow grade never slows a page |
 | Judge0 | Virtual machine, 1 CPU | Calculating | Treat it as the scarce resource and queue the work |
-| Run code | The student's own browser | Calculating | Use the student's CPU instead of ours |
+| **Run** | The student's own browser | Calculating | Use the student's CPU instead of ours |
 
 Python lets only one thread run Python code at a time (the global interpreter lock). That is acceptable
 for the website, which mostly waits, and it is why student programs are kept out of it.
 
-**Run code uses the student's computer.** Pyodide is Python compiled to WebAssembly. It runs in a web
+**Run uses the student's computer.** Pyodide is Python compiled to WebAssembly. It runs in a web
 worker, a separate thread, so an endless loop can't freeze the page. For `input()`, that thread sleeps on
 shared memory (`SharedArrayBuffer`) until the student presses Enter. Browsers allow shared memory only on
 isolated pages, because of the Spectre processor flaw, so the exam page sends two extra headers

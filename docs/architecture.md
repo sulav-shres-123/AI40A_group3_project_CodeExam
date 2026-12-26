@@ -1,7 +1,7 @@
 # System design
 
 How CodeExam is built, and why it is built that way. The hardware, network and performance side is
-in [computer-architecture.md](computer-architecture.md).
+in [computer-architecture.md](computer-architecture.md). Every endpoint is listed in [api.md](api.md).
 
 **Contents:** [1 The parts](#1-the-parts) · [2 Layers](#2-the-layers-inside-flask) ·
 [3 Submission to grade](#3-from-submit-to-grade) · [4 Database](#4-database) ·
@@ -15,7 +15,7 @@ CodeExam is five programs. Only Caddy accepts connections from other computers.
 
 ```mermaid
 flowchart LR
-    B["Browser<br/>Jinja pages, Monaco editor,<br/>Pyodide for Run code"]
+    B["Browser<br/>Jinja pages, Monaco editor,<br/>Pyodide for Run"]
     C["Caddy<br/>HTTPS"]
     W["Flask in Waitress<br/>pages and JSON API"]
     DB[("MySQL 8<br/>data and grading queue")]
@@ -26,13 +26,16 @@ flowchart LR
     W -- SQL --> DB
     G -- "claim a job, save results" --> DB
     G -- "run code against tests" --> J
-    W -. "Run tests: visible samples only" .-> J
+    W -. "Run sample tests: visible ones only" .-> J
+    W -. "Hints, in practice only" .-> O["OpenRouter<br/>outside AI service"]
 ```
 
 - **Flask never runs a student's program itself.** Submitting only adds a row to a table. A separate
   worker does the slow, risky part.
 - **The website and the worker never talk to each other.** They share only the database, so either can
   be restarted without the other.
+- **The AI hint service is optional and outside our system.** Without it only hints stop working. It never
+  receives a hidden test, a name or an email.
 - **Both start from the same `create_app()`**, so they always use the same settings and models.
 
 ## 2. The layers inside Flask
@@ -101,7 +104,8 @@ What happens when something fails:
 
 ## 4. Database
 
-There are 24 tables, all defined in [`database/schema.sql`](../database/schema.sql).
+There are 24 tables, all defined in [`database/schema.sql`](../database/schema.sql). What each one is for
+is in [database.md](database.md).
 
 **Exams and grading**
 
@@ -252,7 +256,7 @@ laptop's clock has no effect.
 | **MySQL 8** | PostgreSQL, as in our proposal | The module requires it, and version 8 has `SKIP LOCKED`, the one feature we wanted PostgreSQL for | Its default isolation level caused a deadlock, which we [found and fixed](results/README.md#1-the-deadlock-the-load-test-found) |
 | **A queue in MySQL** | Redis with Celery | Saving the answer and queueing it are one transaction, so an answer can't be saved but forgotten. There is one less server to run | The worker checks every 2 seconds, so grading can start up to 2 seconds late |
 | **Judge0** | Our own Docker sandbox | Running untrusted code safely is a specialist job, and a mistake would expose the server | It needs a Linux virtual machine with cgroup v1 |
-| **Pyodide for Run code, Judge0 for grading** | Judge0 for everything | Judge0 can't pause for `input()`. Running in the browser feels like a real terminal and costs the server nothing | Two Python versions, 3.12 in the browser and 3.8 in Judge0. The Judge0 result is the one that counts |
+| **Pyodide for Run, Judge0 for grading** | Judge0 for everything | Judge0 can't pause for `input()`. Running in the browser feels like a real terminal and costs the server nothing | Two Python versions, 3.12 in the browser and 3.8 in Judge0. The Judge0 result is the one that counts |
 | **Polling every few seconds** | WebSockets, as in NFR-04 | A teacher's monitor that is 5 seconds old is still useful. Polling uses ordinary requests and recovers by itself after a network drop | More requests, and updates are a few seconds late |
 | **Jinja pages with JavaScript where needed** | React | Every member can work on every page and there is no build step. Only the exam screen is a rich application | The exam screen's JavaScript file is large |
 | **Admins own accounts and class lists** | Teachers sign up by themselves | Class lists decide who sees an exam, so only one audited role should change them | Teachers must ask an admin |
@@ -300,10 +304,10 @@ page. The threats we considered are in
   the exam screen is the riskiest part to break.
 - **Python is the only language switched on**, as our proposal set for the first version. Judge0 already has
   others installed and each exam stores its language, but the worker always sends Python. Adding one
-  needs a language choice for teachers, the matching Judge0 id in the worker, editor support, and Run
-  code through Judge0, because the browser console is Python only.
-- **Run tests holds a web thread** while Judge0 runs the visible samples. With 8 threads, 8 students
-  doing it together would make others wait. Run code uses the browser and has no such limit, and each
+  needs a language choice for teachers, the matching Judge0 id in the worker, editor support, and
+  **Run** through Judge0, because the browser console is Python only.
+- **Run sample tests holds a web thread** while Judge0 runs the visible samples. With 8 threads, 8 students
+  doing it together would make others wait. **Run** uses the browser and has no such limit, and each
   student is limited to 10 runs a minute. Moving sample runs to the queue would remove this limit.
 - **The rate limiter lives in memory**, so it is correct for one web process only. With several, it
   would have to move to the database or Redis.

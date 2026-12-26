@@ -1,6 +1,6 @@
 > **This is the plan we started with, kept as a record.** It is not how the system works today: for
 > example, it describes SQLAlchemy, 18 tables and a 21-week schedule. For the current system see the
-> [README](../README.md) and [architecture.md](architecture.md), which also explains what changed and why.
+> [README](../../README.md) and [architecture.md](../architecture.md), which also explains what changed and why.
 
 # CodeExam — Project Plan
 
