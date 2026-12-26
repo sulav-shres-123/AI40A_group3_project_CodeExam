@@ -11,6 +11,19 @@ Sources used for the design, testing and legal work, in APA style.
 - *The Privacy Act, 2075 (2018)* (Nepal). [English translation](https://lpr.adb.org/sites/default/files/resource/%5Bnid%5D/nepal-the-privacy-act-2075-2018-english.pdf)
 - World Wide Web Consortium. (2023). *Web content accessibility guidelines (WCAG) 2.2*. https://www.w3.org/TR/WCAG22/
 
+## Ethics and fairness
+
+- Coghlan, S., Miller, T., & Paterson, J. (2021). Good proctor or "Big Brother"? Ethics of online exam supervision
+  technologies. *Philosophy & Technology, 34*(4), 1581–1606. https://doi.org/10.1007/s13347-021-00476-1
+- Gernsbacher, M. A., Soicher, R. N., & Becker-Blease, K. A. (2020). Four empirically based reasons not to administer
+  time-limited tests. *Translational Issues in Psychological Science, 6*(2), 175–190.
+  https://doi.org/10.1037/tps0000232
+- Goddard, K., Roudsari, A., & Wyatt, J. C. (2012). Automation bias: A systematic review of frequency, effect
+  mediators, and mitigators. *Journal of the American Medical Informatics Association, 19*(1), 121–127.
+  https://doi.org/10.1136/amiajnl-2011-000089
+- Novak, M., Joy, M., & Kermek, D. (2019). Source-code similarity detection and detection tools used in academia: A
+  systematic review. *ACM Transactions on Computing Education, 19*(3), Article 27. https://doi.org/10.1145/3313290
+
 ## Design and security
 
 - Došilović, H. Z., & Mekterović, I. (2020). Robust and scalable online code execution system. In *2020 43rd

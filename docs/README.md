@@ -28,6 +28,7 @@
 |---|---|
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to make a change, and the rules for the code |
 | [testing.md](testing.md) | Running and writing tests |
+| [results/test-report.md](results/test-report.md) | **Test results:** coverage, defects found and what we learned |
 | [deployment.md](deployment.md) | Running the site with HTTPS |
 | [../judge0/README.md](../judge0/README.md) | Setting up the code sandbox |
 | [../SECURITY.md](../SECURITY.md) | Reporting a security problem |

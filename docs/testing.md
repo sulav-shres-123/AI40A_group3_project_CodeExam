@@ -8,8 +8,20 @@ pytest -m judge0                                                # only the real 
 pytest --cov=app --cov=worker                                   # with coverage
 ```
 
-MySQL must be running. The tests use the `codeexam_test` database and rebuild it for every test, so they never
-touch your development data. They refuse to run on a database whose name doesn't end in `_test`.
+MySQL must be running. The tests use their own `codeexam_test` database, so they never touch your development data. They
+refuse to run on a database whose name doesn't end in `_test`. The tables are built once in each run and emptied before
+every test. Don't start two runs at once, because they would share that database.
+
+The latest results, coverage and the defects we found are in the [test report](results/test-report.md).
+
+## Automatic runs on GitHub
+
+GitHub runs every test for each pull request, and again when it is merged into `dev` or `main`. The steps are in
+`.github/workflows/tests.yml`. A green tick on the pull request means they passed. For a red cross, open **Details** to
+see which test failed. The coverage report can be downloaded from the run's page.
+
+GitHub has no Judge0, so the real sandbox tests are skipped there. After changing the sandbox or the worker, run
+`pytest -m judge0` on a computer that has it.
 
 ## The kinds of test
 
@@ -36,6 +48,7 @@ depend on how it behaves. The sandbox tests use the real Judge0 and are skipped 
 | An exam is submitted even if the browser is closed | `test_auto_submit_sweep.py`, `test_auto_submit_flow.py` |
 | No answer is graded twice | `test_worker_claim.py` |
 | A fault never loses an answer or scores it 0 | `test_worker_recovery.py` |
+| The worker's log never contains a student's code | `test_worker_logging.py` |
 | A whole class can submit together | `test_simultaneous_submit.py` |
 | Questions are locked once an exam starts | `test_lock_after_start.py` |
 | Hints can't be used during an exam | `test_ai_hints.py`, `test_ai_hint_pages.py` |
@@ -63,6 +76,8 @@ def test_students_cannot_create_exams(client, login):
     assert client.post("/api/exams", json={"title": "Mine"}).status_code == 403
 ```
 
+A test that alters the tables needs `@pytest.mark.changes_schema`, so that they are built again afterwards.
+
 To test a deadline, replace the clock instead of waiting:
 
 ```python
@@ -73,4 +88,4 @@ monkeypatch.setattr("app.services.clock.now", lambda: datetime(2026, 12, 10, 10,
 
 - JavaScript is checked only for the parts the server relies on. The editor and countdown are tested by hand.
 - Screen readers and phones are tested by hand.
-- There is no automatic run on GitHub yet, so whoever opens a pull request runs `pytest` first.
+- The automatic run on GitHub doesn't include the real sandbox.

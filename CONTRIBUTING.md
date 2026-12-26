@@ -23,7 +23,8 @@ To understand the design first, read [docs/architecture.md](docs/architecture.md
    ```
 
 5. Push, and open a pull request **into `dev`**. Name the user story and say how you tested it.
-6. Someone who didn't write the code reviews it, then it is merged.
+6. GitHub runs every test on the pull request. Fix anything that fails.
+7. Someone who didn't write the code reviews it, then it is merged.
 
 `main` receives a release from `dev` at the end of each sprint. Nobody commits to it directly.
 

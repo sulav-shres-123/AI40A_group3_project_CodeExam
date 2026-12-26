@@ -16,10 +16,15 @@ The main changes in each sprint. The format follows [Keep a Changelog](https://k
 - A pool of reusable database connections, which made pages more than twice as fast
 - Running the site over HTTPS with Caddy and Waitress
 - Load, page-speed and index measurements, with their results
+- GitHub runs every test for each pull request
+- A [test report](docs/results/test-report.md) with coverage and the defects we fixed
+- The impact assessment covers bias and fairness, with sources
 
 ### Changed
 
 - New design across every page
+- The grading worker writes a proper log with times and levels
+- The tests run faster, because the database is built once instead of for every test
 - The front page explains that Python is the first language and that others can be added
 - **Live Monitor** opens the last exam when none is live, instead of returning to the dashboard
 
