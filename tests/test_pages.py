@@ -20,6 +20,19 @@ def test_landing_page_links_to_privacy_notice(client):
     assert b'href="/privacy"' in page.data
 
 
+def test_accessibility_statement_is_public(client):
+    page = client.get("/accessibility")
+    assert page.status_code == 200
+    assert b"Accessibility statement" in page.data
+    assert b"WCAG 2.2 Level AA" in page.data
+
+
+def test_landing_page_links_to_accessibility_statement(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert b'href="/accessibility"' in page.data
+
+
 @pytest.mark.parametrize("role", (STUDENT, TEACHER, ADMIN))
 def test_signed_in_roles_can_read_privacy_notice(client, login, role):
     login(role)
