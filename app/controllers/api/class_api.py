@@ -22,6 +22,8 @@ from app.services.roster import RosterError, enroll, parse_roster
 MAX_NAME = 120
 MAX_SECTION = 40
 HAS_EXAMS = "This class has exams assigned."
+HAS_HOMEWORK = "This class has homework assigned."
+CLASS_IN_USE = "This class has exams or homework assigned."
 CLASS_NOT_FOUND = "Class not found."
 
 
@@ -101,14 +103,16 @@ class ClassApiController(BaseController):
             return failure
         if school_class.has_exams():
             return self.error(HAS_EXAMS, status=409)
+        if school_class.has_homework():
+            return self.error(HAS_HOMEWORK, status=409)
         try:
             with self.transaction():
                 SchoolClass.delete(school_class.id)
                 self.audit("class.deleted", "class", school_class.id,
                            {"name": school_class.name, "section": school_class.section})
         except pymysql.err.IntegrityError:
-            # An exam was assigned between the check and the delete (exam_classes is RESTRICT).
-            return self.error(HAS_EXAMS, status=409)
+            # An exam or homework was assigned between the check and the delete (RESTRICT).
+            return self.error(CLASS_IN_USE, status=409)
         return self.no_content()
 
     def add_student(self, class_id):

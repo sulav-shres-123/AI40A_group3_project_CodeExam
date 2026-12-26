@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title }}CodeExam – Privacy notice{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/privacy.css') }}">
+{% endblock %}
+{% block content %}
+<article class="privacy">
+  <header class="privacy-head">
+    <h1>Privacy notice</h1>
+    <p class="muted">CodeExam is operated by Softwarica College of IT &amp; E-Commerce
+    ("the College", "we", "us"). This notice explains what personal data we collect when
+    you use CodeExam, why we collect it, how long we keep it, and your rights over it.</p>
+  </header>
+
+  <section>
+    <h2>1. Who is responsible</h2>
+    <p>The controller is <strong>Softwarica College of IT &amp; E-Commerce</strong>.
+    Accounts are created by a College administrator; there is no public sign-up. If you
+    have questions about this notice or want to exercise a right below, contact the
+    College's IT administrator using the contact details given to you at enrolment.</p>
+  </section>
+
+  <section>
+    <h2>2. Personal data we collect</h2>
+    <p>CodeExam is an exam and practice platform. The following personal data is stored:</p>
+    <table class="privacy-table">
+      <thead>
+        <tr><th scope="col">Category</th><th scope="col">Examples</th><th scope="col">Why we collect it</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td scope="row">Account identity</td>
+          <td>Name, email address, role (student / teacher / administrator)</td>
+          <td>To create and manage your account and control what you can see and do.</td>
+        </tr>
+        <tr>
+          <td scope="row">Authentication</td>
+          <td>Password hash (never the password itself)</td>
+          <td>To verify your identity when you sign in.</td>
+        </tr>
+        <tr>
+          <td scope="row">Profile</td>
+          <td>Optional profile photo</td>
+          <td>So teachers and classmates can recognise you in discussions and results.</td>
+        </tr>
+        <tr>
+          <td scope="row">Course work</td>
+          <td>Code you write and submit, autosave snapshots, test results, scores, teacher overrides, feedback comments</td>
+          <td>To run, grade and record your exam, practice and homework submissions.</td>
+        </tr>
+        <tr>
+          <td scope="row">Integrity events</td>
+          <td>Tab switches, leaving full screen, paste attempts, reconnects — each with the server's timestamp</td>
+          <td>To help teachers judge whether an exam attempt was conducted under the stated conditions. No camera or microphone is ever used.</td>
+        </tr>
+        <tr>
+          <td scope="row">Similarity records</td>
+          <td>Similarity scores between submissions, flagged pairs, teacher review decisions</td>
+          <td>To surface possible copying for a teacher to review. Scores are advisory only; they never change a grade automatically.</td>
+        </tr>
+        <tr>
+          <td scope="row">Audit log</td>
+          <td>Administrator actions such as account creation, password resets, extra-time grants</td>
+          <td>To keep a record of who changed what in the system.</td>
+        </tr>
+        <tr>
+          <td scope="row">Discussion posts</td>
+          <td>Messages you post to a class discussion, with your name and timestamp</td>
+          <td>To let students and teachers ask questions and share tips for a class.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>3. Lawful basis</h2>
+    <p>The College processes your data to perform its educational contract with you and to
+    meet its obligations as an education provider (article 6(1)(b) and (e) of the UK GDPR
+    / applicable data-protection law). Similarity flags and integrity events are processed
+    on the basis of the College's legitimate interest in maintaining academic integrity,
+    always with a human teacher making the final decision.</p>
+  </section>
+
+  <section>
+    <h2>4. How long we keep your data</h2>
+    <ul>
+      <li>Account and course-work records are kept for as long as your enrolment at the
+        College requires them, and for the retention period the College sets for student
+        records.</li>
+      <li>Integrity events and similarity records are kept for one academic year so they
+        are available if a grade is questioned.</li>
+      <li>Audit-log entries are kept for two years.</li>
+      <li>When you leave the College, your account is disabled and your personal data is
+        anonymised or deleted in line with the College's retention schedule.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>5. Who receives your data</h2>
+    <ul>
+      <li>Your teachers and classmates see the course work, scores and discussion posts
+        you share within a class.</li>
+      <li>College administrators see accounts, classes and the audit log.</li>
+      <li>CodeExam sends temporary passwords and account email through the College's SMTP
+        mail provider. The mail provider only handles message delivery.</li>
+      <li>The landing page loads fonts from Google Fonts and the Monaco editor from the
+        jsDelivr content delivery network. Those third parties may see technical data such
+        as your IP address when those resources load; they do not receive your personal
+        data from CodeExam.</li>
+      <li>A hosted large-language-model provider may be used for optional practice hints
+        in future. No code or personal data is sent to any LLM provider today.</li>
+      <li>We do not sell your data, and we do not share it with advertisers.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>6. Cookies and local storage</h2>
+    <ul>
+      <li>A session cookie identifies you while you are signed in. It is
+        <code>HttpOnly</code> (JavaScript cannot read it), <code>SameSite=Lax</code>, and
+        <code>Secure</code> in production (HTTPS only).</li>
+      <li>Your draft code is saved to your browser's local storage so you do not lose it
+        if the page reloads. It never leaves your device unless you submit it.</li>
+      <li>We do not use analytics or advertising cookies.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>7. Your rights</h2>
+    <p>You may ask the College, at any time, to:</p>
+    <ul>
+      <li>confirm what personal data we hold about you and give you a copy (access);</li>
+      <li>correct inaccurate data (rectification);</li>
+      <li>export your data in a portable format (data portability);</li>
+      <li>delete your data where the law allows (erasure / "right to be forgotten");</li>
+      <li>object to processing, including similarity profiling, on grounds relating to your
+        situation.</li>
+    </ul>
+    <p>Contact the College's IT administrator using the details you were given at
+    enrolment. We will respond within one month.</p>
+  </section>
+
+  <section>
+    <h2>8. Automated decisions and fairness</h2>
+    <ul>
+      <li>Similarity scores are <strong>advisory only</strong>. They never notify a
+        student and never change a grade automatically.</li>
+      <li>Only a teacher's reviewed decision can change a grade, and that decision is
+        recorded in the audit log beside the automatic score.</li>
+      <li>Students never see similarity flags.</li>
+      <li>No camera or microphone is used during an exam.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>9. Security</h2>
+    <p>Passwords are hashed, the session cookie is protected, all database queries are
+    parameterised, and code is executed in a network-free sandbox. The full threat model
+    is summarised in the project documentation. No system is risk-free; if you believe
+    your data has been compromised, contact the College's IT administrator immediately.</p>
+  </section>
+
+  <section>
+    <h2>10. Changes to this notice</h2>
+    <p>The College may update this notice from time to time. The current version is
+    always available at this URL, and material changes will be communicated to account
+    holders.</p>
+  </section>
+
+  <section>
+    <h2>11. Project data inventory</h2>
+    <p>For administrators, the full data inventory is maintained in
+    <code>DATA_INVENTORY.md</code>. This notice is the user-facing summary; the inventory
+    adds implementation details such as third-party recipients and export/deletion process.</p>
+  </section>
+</article>
+{% endblock %}

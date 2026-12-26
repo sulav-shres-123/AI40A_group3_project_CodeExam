@@ -4,6 +4,43 @@ import pytest
 from tests.conftest import ADMIN, STUDENT, TEACHER
 
 
+def test_privacy_notice_is_public_and_lists_real_data_practice(client):
+    page = client.get("/privacy")
+    assert page.status_code == 200
+    assert b"Privacy notice" in page.data
+    assert b"Account identity" in page.data
+    assert b"Integrity events" in page.data
+    assert b"Similarity records" in page.data
+    assert b"Your rights" in page.data
+
+
+def test_landing_page_links_to_privacy_notice(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert b'href="/privacy"' in page.data
+
+
+def test_accessibility_statement_is_public(client):
+    page = client.get("/accessibility")
+    assert page.status_code == 200
+    assert b"Accessibility statement" in page.data
+    assert b"WCAG 2.2 Level AA" in page.data
+
+
+def test_landing_page_links_to_accessibility_statement(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert b'href="/accessibility"' in page.data
+
+
+@pytest.mark.parametrize("role", (STUDENT, TEACHER, ADMIN))
+def test_signed_in_roles_can_read_privacy_notice(client, login, role):
+    login(role)
+    page = client.get("/privacy")
+    assert page.status_code == 200
+    assert b'href="/privacy"' in page.data
+
+
 def test_login_form_posts_real_fields(client):
     page = client.get("/login").data
     assert b'method="post"' in page
@@ -26,7 +63,7 @@ def test_teacher_dashboard_sidebar_lists_teacher_sections(client, login):
     login(TEACHER)
     page = client.get("/teacher/dashboard").data
     for label in (b"Dashboard", b"Question Bank", b"Live Monitor",
-                  b"Grading &amp; Overrides", b"Classes &amp; Roster"):
+                  b"Grading &amp; Overrides", b"Classes &amp; Roster", b"Homework"):
         assert label in page
     assert b"My Exams" not in page
     assert b'id="navExams"' not in page
@@ -56,7 +93,7 @@ def test_teacher_sidebar_links_to_the_teacher_pages(client, login):
     page = client.get("/teacher/dashboard").data
     for href in (b'href="/teacher/dashboard"',
                  b'href="/teacher/question-bank"', b'href="/teacher/grading"',
-                 b'href="/teacher/classes"'):
+                 b'href="/teacher/classes"', b'href="/teacher/homework"'):
         assert href in page
     assert b'href="/teacher/dashboard#exams"' not in page
     assert b'href="#"' not in page
@@ -318,6 +355,7 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/css/practice_bank.css",
     "/static/css/practice_history.css",
     "/static/css/teacher_practice.css",
+    "/static/css/homework.css",
     "/static/css/exam_instructions.css",
     "/static/css/discussion.css",
     "/static/css/roster.css",
@@ -336,6 +374,7 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/js/practice_bank.js",
     "/static/js/practice_history.js",
     "/static/js/teacher_practice.js",
+    "/static/js/homework_form.js",
     "/static/js/exam_instructions.js",
     "/static/js/discussion.js",
     "/static/js/admin_roster.js",

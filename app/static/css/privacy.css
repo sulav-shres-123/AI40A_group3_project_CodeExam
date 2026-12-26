@@ -1,0 +1,62 @@
+.privacy {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: var(--s8);
+  color: var(--text);
+}
+
+.privacy-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--s6);
+  margin-bottom: var(--s6);
+}
+
+.privacy section {
+  margin-bottom: var(--s6);
+}
+
+.privacy h2 {
+  font-size: var(--fs-20);
+  margin-bottom: var(--s3);
+}
+
+.privacy p,
+.privacy li {
+  line-height: 1.65;
+}
+
+.privacy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-14);
+}
+
+.privacy-table th,
+.privacy-table td {
+  border: 1px solid var(--line);
+  padding: var(--s3);
+  text-align: left;
+  vertical-align: top;
+}
+
+.privacy-table th {
+  background: var(--surface-2);
+}
+
+@media (max-width: 640px) {
+  .privacy { padding: var(--s4); }
+
+  .privacy-table,
+  .privacy-table tbody,
+  .privacy-table tr,
+  .privacy-table th,
+  .privacy-table td {
+    display: block;
+  }
+
+  .privacy-table thead { display: none; }
+
+  .privacy-table tr {
+    margin-bottom: var(--s4);
+  }
+}

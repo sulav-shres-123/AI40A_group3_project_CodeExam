@@ -1,5 +1,265 @@
+/* Teacher homework pages (US-31) and teacher homework form (US-58). */
+.homework-page {
+  display: grid;
+  gap: var(--s4);
+}
+
+.homework-list {
+  display: grid;
+  gap: var(--s3);
+}
+
+.homework-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+}
+
+.homework-card-main {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.homework-card-top {
+  display: grid;
+  gap: 2px;
+}
+
+.homework-class {
+  color: var(--accent);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.homework-card h2 {
+  margin: 0;
+  font-size: var(--fs-16);
+  overflow-wrap: anywhere;
+}
+
+.homework-meta {
+  display: flex;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.homework-meta div {
+  display: flex;
+  gap: var(--s1);
+  align-items: baseline;
+  font-size: var(--fs-12);
+}
+
+.homework-meta dt {
+  color: var(--text-3);
+}
+
+.homework-meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.homework-view-link {
+  flex: 0 0 auto;
+}
+
+.homework-panel {
+  padding: var(--s6);
+}
+
+.homework-questions {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.homework-question-list {
+  display: grid;
+  gap: var(--s2);
+  max-height: 390px;
+  overflow-y: auto;
+  padding-right: var(--s1);
+}
+
+.homework-question-option {
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  font-weight: 400;
+}
+
+.homework-question-option:hover {
+  background: var(--surface-2);
+  border-color: var(--accent-line);
+}
+
+.homework-question-option:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.homework-question-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.homework-question-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.homework-question-meta {
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}
+
+.homework-note {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-control);
+  background: var(--warn-soft);
+  font-size: var(--fs-14);
+}
+
+.homework-detail-card {
+  display: grid;
+  gap: var(--s4);
+}
+
+.homework-summary {
+  display: flex;
+  gap: var(--s5);
+  flex-wrap: wrap;
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+}
+
+.homework-summary div {
+  display: grid;
+  gap: 2px;
+}
+
+.homework-summary dt {
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}
+
+.homework-summary dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--fs-14);
+}
+
+.homework-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-14);
+}
+
+.homework-table th,
+.homework-table td {
+  padding: var(--s3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.homework-table th {
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+
+.homework-table th:not(:first-child),
+.homework-table td:not(:first-child) {
+  text-align: center;
+}
+
+.homework-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.homework-student {
+  display: grid;
+  gap: 1px;
+}
+
+.homework-student-name {
+  font-weight: 600;
+}
+
+.homework-student-email {
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}
+
+.homework-q-head {
+  display: grid;
+  gap: 2px;
+  min-width: 84px;
+}
+
+.homework-q-title {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.homework-status {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: var(--fs-12);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.homework-status.is-done {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.homework-status.is-todo {
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+
+.homework-back-link {
+  justify-self: start;
+}
+
 /* Teacher homework form. Panels, fields, checks and list rows come from app.css. */
 .homework-grid { align-items: start; }
-.homework-questions { border: 0; padding: 0; margin: 0; min-width: 0; }
 .homework-questions .check .muted { margin-left: var(--s1); }
 .homework-list .main-col span { display: block; font-size: var(--fs-12); color: var(--text-3); }
+
+@media (max-width: 760px) {
+  .homework-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

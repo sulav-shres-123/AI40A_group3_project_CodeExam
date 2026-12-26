@@ -20,6 +20,12 @@ class TeacherRoutes(BaseRoutes):
                  roles=("teacher",), methods=["GET", "POST"])
         self.add("/homework/<int:homework_id>/edit", "homework_edit",
                  self.controller.homework_edit, roles=("teacher",), methods=["GET", "POST"])
+        self.add("/teacher/homework", "homework_list", self.controller.homework_list,
+                 roles=("teacher",))
+        self.add("/teacher/homework/new", "assign_homework",
+                 self.controller.assign_homework, roles=("teacher",))
+        self.add("/teacher/homework/<int:homework_id>", "homework_detail",
+                 self.controller.homework_detail, roles=("teacher",))
         self.add("/teacher/dashboard/extension", "dashboard_extension",
                  self.controller.dashboard_extension, roles=("teacher",))
         self.add("/teacher/question-bank", "question_bank",
