@@ -1,4 +1,6 @@
 """Local development bootstrap tests: repair older schemas and seed demo data (opt-in only)."""
+import pytest
+
 from app.database import get_db
 from database.local_setup import ensure_local_schema
 from app.models.exam import Exam
@@ -13,6 +15,7 @@ def test_local_schema_sync_is_a_noop_on_the_current_schema(app):
         assert ensure_local_schema() == []
 
 
+@pytest.mark.changes_schema
 def test_local_schema_sync_repairs_an_older_database(app):
     with app.app_context():
         db = get_db()
@@ -44,6 +47,7 @@ def test_local_schema_sync_repairs_an_older_database(app):
         assert ensure_local_schema() == []
 
 
+@pytest.mark.changes_schema
 def test_local_schema_sync_adds_missing_foreign_keys_and_clears_orphans(app, user_id):
     """An older database can hold rows the new keys forbid; they are cleaned, valid ones stay."""
     with app.app_context():
