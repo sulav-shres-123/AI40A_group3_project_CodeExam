@@ -1,0 +1,277 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Token similarity detection · {{ exam.title }} · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/similarity.css') }}">
+{% endblock %}
+{% block teacher_content %}
+<div class="similarity-page" id="similarityRoot" data-enabled="{{ 'true' if enabled else 'false' }}">
+  <header class="similarity-head">
+    <div class="similarity-head-main">
+      <a class="similarity-back" href="{{ url_for('teacher.exam_results', exam_id=exam.id) }}">← Back to results</a>
+      <p class="similarity-kicker">Final exam integrity</p>
+      <h1>Token similarity detection</h1>
+      <p class="similarity-sub">{{ exam.title }}</p>
+    </div>
+    <div class="similarity-head-side">
+      <span class="similarity-state-badge {{ 'is-on' if enabled else 'is-off' }}" id="similarityStateBadge">
+        <span class="similarity-state-dot" aria-hidden="true"></span>
+        {{ "On" if enabled else "Off" }}
+      </span>
+      {% if enabled %}
+      <div class="similarity-head-actions">
+        <form method="post"
+              action="{{ url_for('teacher.refresh_exam_similarity', exam_id=exam.id) }}"
+              class="similarity-action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn primary" id="refreshSimilarity">Refresh analysis</button>
+        </form>
+        <form method="post"
+              action="{{ url_for('teacher.toggle_exam_similarity', exam_id=exam.id) }}"
+              class="similarity-action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="enabled" value="0">
+          <button type="submit" class="btn danger" id="disableSimilarity">Disable</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if not enabled %}
+  <section class="similarity-panel similarity-off-panel" id="similarityOff">
+    <div class="similarity-panel-icon is-off" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 2.8 8.2 7 10 4.2-1.8 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+    </div>
+    <div class="similarity-panel-body">
+      <p class="similarity-eyebrow">Feature status · Off</p>
+      <h2>Token similarity detection: Off for this exam</h2>
+      <p>
+        Enabling this feature compares final student code for selected questions using
+        local Python token analysis and flags the most similar pairs for your review.
+        Flags are advisory only and never change any grade or student access.
+      </p>
+      <div class="similarity-notice">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+        <div>
+          <strong>No code is being analysed while the feature is off.</strong>
+          <span>Nothing is compared or flagged until you switch the feature on.</span>
+        </div>
+      </div>
+      <div class="similarity-privacy-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <p>{{ privacy_note }}</p>
+      </div>
+      <form method="post"
+            action="{{ url_for('teacher.toggle_exam_similarity', exam_id=exam.id) }}"
+            class="similarity-enable-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="enabled" value="1">
+        <button type="submit" class="btn primary similarity-enable-btn" id="enableSimilarity">Enable token similarity detection</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="similarity-info-grid" aria-label="How token similarity detection works">
+    <article class="similarity-info-card">
+      <span class="similarity-info-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>
+      </span>
+      <h3>Runs locally on this server</h3>
+      <p>Uses Python token analysis on final submissions only. No code leaves the server.</p>
+    </article>
+    <article class="similarity-info-card">
+      <span class="similarity-info-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h11l-2 4 2 4H5"/></svg>
+      </span>
+      <h3>Flags are advisory only</h3>
+      <p>A high score highlights a pair for review. It is not proof of misconduct and never changes a grade.</p>
+    </article>
+    <article class="similarity-info-card">
+      <span class="similarity-info-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+      </span>
+      <h3>Teacher-controlled review</h3>
+      <p>You choose the questions to compare and decide whether to dismiss a pair or follow up.</p>
+    </article>
+  </section>
+  {% else %}
+  <section class="similarity-panel similarity-on-panel" id="similarityOn">
+    <div class="similarity-panel-icon is-on" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+    </div>
+    <div class="similarity-panel-body">
+      <p class="similarity-eyebrow">Feature status · On</p>
+      <h2>Token similarity detection: On for this exam</h2>
+      <p class="similarity-threshold">
+        Local token comparison · Flag threshold: <strong>{{ '%.2f'|format(threshold) }}</strong>
+      </p>
+      <div class="similarity-privacy-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <p>{{ privacy_note }}</p>
+      </div>
+      <div class="similarity-advisory">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4M12 17h.01"/></svg>
+        <p>
+          A high similarity score is not proof of misconduct. Review the code and evidence
+          yourself and decide whether to dismiss it or follow up.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {% set ns = namespace(opted_in=0, flagged=0, pending=0) %}
+  {% for question in questions %}
+    {% if question.similarity_enabled %}
+      {% set ns.opted_in = ns.opted_in + 1 %}
+      {% set ns.flagged = ns.flagged + question.flagged_pairs|length %}
+      {% for pair in question.flagged_pairs %}
+        {% if not pair.review_decision %}
+          {% set ns.pending = ns.pending + 1 %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+  {% endfor %}
+  <section class="similarity-summary" aria-label="Similarity analysis summary">
+    <div class="similarity-stat">
+      <span class="similarity-stat-label">Questions opted in</span>
+      <strong class="similarity-stat-value">{{ ns.opted_in }} / {{ questions|length }}</strong>
+    </div>
+    <div class="similarity-stat">
+      <span class="similarity-stat-label">Flagged pairs</span>
+      <strong class="similarity-stat-value">{{ ns.flagged }}</strong>
+    </div>
+    <div class="similarity-stat">
+      <span class="similarity-stat-label">Pending review</span>
+      <strong class="similarity-stat-value">{{ ns.pending }}</strong>
+    </div>
+    <div class="similarity-stat">
+      <span class="similarity-stat-label">Flag threshold</span>
+      <strong class="similarity-stat-value">{{ '%.2f'|format(threshold) }}</strong>
+    </div>
+  </section>
+
+  <section class="similarity-section" id="similarityQuestions" aria-labelledby="similarityQuestionsTitle">
+    <div class="similarity-section-head">
+      <div>
+        <h2 id="similarityQuestionsTitle">Questions</h2>
+        <p class="muted">Choose which questions are compared. Questions are never compared until you opt them in.</p>
+      </div>
+    </div>
+
+    {% if questions %}
+    <div class="similarity-question-list">
+      {% for question in questions %}
+      <article class="similarity-question-card{{ ' is-off' if not question.similarity_enabled else '' }}" id="similarityQuestion{{ question.id }}">
+        <header class="similarity-question-head">
+          <div class="similarity-question-title">
+            <span class="similarity-qnum">Q{{ question.position }}</span>
+            <div>
+              <h3>{{ question.title }}</h3>
+              {% if question.similarity_enabled %}
+              <p class="similarity-question-kicker">Opted in for local comparison</p>
+              {% else %}
+              <p class="similarity-question-kicker">Not included in comparison</p>
+              {% endif %}
+            </div>
+          </div>
+          {% if question.similarity_enabled %}
+          <form method="post"
+                action="{{ url_for('teacher.toggle_question_similarity', exam_id=exam.id, question_id=question.id) }}"
+                class="similarity-action-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="enabled" value="0">
+            <button type="submit" class="btn small similarity-question-toggle">Turn off for this question</button>
+          </form>
+          {% endif %}
+        </header>
+
+        {% if not question.similarity_enabled %}
+        <div class="similarity-question-off">
+          <div>
+            <p class="similarity-off-title">Not opted in for similarity detection.</p>
+            <p class="muted">Turn it on to compare final submissions for this question.</p>
+          </div>
+          <form method="post"
+                action="{{ url_for('teacher.toggle_question_similarity', exam_id=exam.id, question_id=question.id) }}"
+                class="similarity-action-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="enabled" value="1">
+            <button type="submit" class="btn small primary">Turn on for this question</button>
+          </form>
+        </div>
+        {% else %}
+        <div class="similarity-question-meta">
+          <span class="similarity-pill is-{{ question.status }}"
+                id="questionStatus{{ question.id }}"
+                data-status="{{ question.status }}">{{ question.status_label }}</span>
+          <span class="similarity-meta-item">
+            {{ question.eligible_count }} eligible final submission{{ '' if question.eligible_count == 1 else 's' }}
+          </span>
+        </div>
+
+        {% if question.status == "not_enough_submissions" %}
+        <div class="similarity-empty-state">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span>At least two eligible final submissions are needed before comparing.</span>
+        </div>
+        {% elif question.flagged_pairs %}
+        <div class="similarity-table-wrap">
+          <table class="similarity-table">
+            <thead>
+              <tr>
+                <th scope="col">Students</th>
+                <th scope="col">Local score</th>
+                <th scope="col">Review</th>
+                <th scope="col">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for pair in question.flagged_pairs %}
+              <tr>
+                <td class="similarity-students-cell">
+                  <span class="similarity-pair-names">
+                    {{ pair.student_a }}
+                    <span class="similarity-vs">vs</span>
+                    {{ pair.student_b }}
+                  </span>
+                </td>
+                <td>
+                  <span class="similarity-score">{{ '%.4f'|format(pair.local_score) }}</span>
+                </td>
+                <td>
+                  {% if pair.review_decision == "dismissed" %}
+                  <span class="similarity-review-badge is-dismissed">Dismissed</span>
+                  {% elif pair.review_decision == "follow_up" %}
+                  <span class="similarity-review-badge is-follow-up">Follow up</span>
+                  {% else %}
+                  <span class="similarity-review-badge is-pending">Pending review</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <a class="btn small similarity-open-link"
+                     href="{{ url_for('teacher.similarity_pair', pair_id=pair.id) }}">Open pair</a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% elif question.status == "done" %}
+        <div class="similarity-empty-state is-clear">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+          <span>No flagged pairs for this question.</span>
+        </div>
+        {% endif %}
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="similarity-empty-state is-clear">
+      <span>This exam has no questions.</span>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,4 +1,26 @@
 /* Results grid (teacher and admin). Shared table, tag and button styles come from app.css. */
+.results-similarity-link { gap: var(--s2); }
+.similarity-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px var(--s2);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.similarity-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.similarity-state.is-on { color: var(--ok); background: var(--ok-soft); }
+.similarity-state.is-off { color: var(--text-3); background: var(--surface-2); border-color: var(--line); }
+
 .results-table .student-cell .title { display: block; font-weight: 600; }
 .results-table .student-cell .sub { display: block; font-size: var(--fs-12); color: var(--text-3); }
 .results-table .total-cell .sub { display: block; font-size: var(--fs-12); color: var(--text-3); font-weight: 400; }

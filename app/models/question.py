@@ -11,7 +11,8 @@ class Question(BaseModel):
     TABLE = "questions"
     COLUMNS = ("id", "exam_id", "position", "title", "topic", "difficulty", "statement",
                "starter_code", "points", "cpu_limit", "memory_limit", "author_id", "source",
-               "approved_at", "moderation_status", "rejection_reason")
+               "approved_at", "moderation_status", "rejection_reason",
+               "similarity_enabled")
     EDITABLE = ("position", "title", "topic", "difficulty", "statement", "starter_code",
                 "points", "cpu_limit", "memory_limit")  # update() is inherited and uses this
     SOURCES = ("teacher", "student")
@@ -20,7 +21,8 @@ class Question(BaseModel):
 
     def __init__(self, id, exam_id, position, title, topic, difficulty, statement,
                  starter_code, points, cpu_limit, memory_limit, author_id, source, approved_at,
-                 moderation_status=None, rejection_reason=None):
+                 moderation_status=None, rejection_reason=None,
+                 similarity_enabled=0):
         self.id = id
         self.exam_id = exam_id
         self.position = position
@@ -37,6 +39,7 @@ class Question(BaseModel):
         self.approved_at = approved_at
         self.moderation_status = moderation_status or "approved"
         self.rejection_reason = rejection_reason
+        self.similarity_enabled = bool(similarity_enabled)
 
     # from_row, find_by_id, update, delete: inherited from BaseModel
 
@@ -211,6 +214,10 @@ class Question(BaseModel):
                           moderation_status=moderation_status,
                           rejection_reason=rejection_reason)
 
+    def set_similarity_enabled(self, enabled):
+        """Opt this question in/out of local similarity (the exam master switch still applies)."""
+        return self.save(similarity_enabled=int(bool(enabled)))
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -229,6 +236,7 @@ class Question(BaseModel):
             "approved_at": self.iso(self.approved_at),
             "moderation_status": self.moderation_status,
             "rejection_reason": self.rejection_reason,
+            "similarity_enabled": bool(self.similarity_enabled),
         }
 
     def to_student_dict(self):

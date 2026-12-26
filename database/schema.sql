@@ -31,6 +31,7 @@ CREATE TABLE exams (
     -- The exam screen warns the student after this many tab switches (0 = never warn).
     -- The warning is advisory only: it never blocks, locks or changes a grade.
     tab_warning_after INT NOT NULL DEFAULT 3,
+    similarity_enabled TINYINT(1) NOT NULL DEFAULT 0,
     CONSTRAINT fk_exams_teacher FOREIGN KEY (teacher_id) REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_exams_status CHECK (status IN ('draft', 'published', 'closed', 'archived'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -53,6 +54,7 @@ CREATE TABLE questions (
     -- US-60/61: student-authored practice questions stay pending until a teacher approves them
     moderation_status VARCHAR(20) NOT NULL DEFAULT 'approved',
     rejection_reason VARCHAR(500) NULL,
+    similarity_enabled TINYINT(1) NOT NULL DEFAULT 0,
     CONSTRAINT fk_questions_exam FOREIGN KEY (exam_id) REFERENCES exams (id) ON DELETE CASCADE,
     CONSTRAINT fk_questions_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT ck_questions_source CHECK (source IN ('teacher', 'student')),
@@ -371,4 +373,42 @@ CREATE TABLE ai_hints (
         REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_ah_question FOREIGN KEY (question_id)
         REFERENCES questions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Local token-based code similarity (advisory teacher review only). A fresh snapshot
+-- replaces a question's rows atomically, and review decisions never change grades.
+CREATE TABLE similarity_pairs (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    exam_id         INT NOT NULL,
+    question_id     INT NOT NULL,
+    submission_a_id INT NOT NULL,
+    submission_b_id INT NOT NULL,
+    local_score     DECIMAL(5, 4) NOT NULL,
+    shared_features JSON NOT NULL,
+    flagged         TINYINT(1) NOT NULL DEFAULT 0,
+    snapshot_hash   CHAR(64) NOT NULL,
+    review_decision VARCHAR(20) NULL,
+    reviewed_by     INT NULL,
+    reviewed_at     DATETIME NULL,
+    review_note     TEXT NULL,
+    created_at      DATETIME NOT NULL,
+    UNIQUE KEY uq_similarity_pair (question_id, submission_a_id, submission_b_id),
+    KEY idx_similarity_pairs_exam_question (exam_id, question_id),
+    KEY idx_similarity_pairs_flagged (exam_id, question_id, flagged),
+    KEY idx_similarity_pairs_question_snapshot (question_id, snapshot_hash),
+    CONSTRAINT fk_similarity_pairs_exam FOREIGN KEY (exam_id)
+        REFERENCES exams (id) ON DELETE CASCADE,
+    CONSTRAINT fk_similarity_pairs_question FOREIGN KEY (question_id)
+        REFERENCES questions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_similarity_pairs_a FOREIGN KEY (submission_a_id)
+        REFERENCES submissions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_similarity_pairs_b FOREIGN KEY (submission_b_id)
+        REFERENCES submissions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_similarity_pairs_reviewer FOREIGN KEY (reviewed_by)
+        REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT ck_similarity_pairs_order CHECK (submission_a_id < submission_b_id),
+    CONSTRAINT ck_similarity_pairs_local_score CHECK (local_score >= 0 AND local_score <= 1),
+    CONSTRAINT ck_similarity_pairs_flagged CHECK (flagged IN (0, 1)),
+    CONSTRAINT ck_similarity_pairs_review
+        CHECK (review_decision IS NULL OR review_decision IN ('dismissed', 'follow_up'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
