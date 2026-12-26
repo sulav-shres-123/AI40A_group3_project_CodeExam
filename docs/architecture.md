@@ -56,7 +56,7 @@ flowchart TD
 | `routes/` | Connect a URL to a controller method and state its roles | Contain logic |
 | `controllers/` | Check input and ownership, call a service or model, answer with a page or JSON | Decide exam rules |
 | `services/` | Rules used in several places, such as `compute_deadline()` and `partial_score()` | Know about HTML or HTTP status pages |
-| `models/` | Read and write one table | Know who is asking |
+| `models/` | Read and write one table. Queries that join several tables may be in a service | Know who is asking |
 | `worker/` | Claim, grade and score queued work | Be imported by a controller |
 
 The benefit shows in the deadline rule. `compute_deadline()` is a plain function used when a student
@@ -248,6 +248,7 @@ laptop's clock has no effect.
 | We chose | Instead of | Because | What it costs us |
 |---|---|---|---|
 | **PyMySQL and our own SQL** | SQLAlchemy | The module teaches it, every query can be read and explained, and the queue needs `FOR UPDATE SKIP LOCKED` | We write more code and must remember `%s` placeholders and transactions, so `BaseModel` does both |
+| **Our own small connection pool** (`app/connection_pool.py`) | SQLAlchemy's pool, or a new connection for every request | The module allows only PyMySQL, and opening a connection was the slowest part of every page. The pool made pages [more than twice as fast](results/README.md#4-the-connection-pool) | About 70 lines we must test ourselves, for example when MySQL restarts |
 | **MySQL 8** | PostgreSQL, as in our proposal | The module requires it, and version 8 has `SKIP LOCKED`, the one feature we wanted PostgreSQL for | Its default isolation level caused a deadlock, which we [found and fixed](results/README.md#1-the-deadlock-the-load-test-found) |
 | **A queue in MySQL** | Redis with Celery | Saving the answer and queueing it are one transaction, so an answer can't be saved but forgotten. There is one less server to run | The worker checks every 2 seconds, so grading can start up to 2 seconds late |
 | **Judge0** | Our own Docker sandbox | Running untrusted code safely is a specialist job, and a mistake would expose the server | It needs a Linux virtual machine with cgroup v1 |
@@ -270,6 +271,7 @@ requirement behind the choice is still met: safe concurrent grading, and a live 
 | Polymorphism | `BaseController.find_owned(model, ...)` | One method does the 404 and 403 checks for every kind of record |
 | Decorator | `role_required("teacher", "admin")` | Access rules are visible next to the URL |
 | Encapsulation | `Database.__connection` is private | Nobody can skip the transaction rules |
+| Object pool | `ConnectionPool` | Slow-to-open database connections are reused |
 | Producer and consumer | `submissions` table and `worker/` | A burst of submissions waits instead of overloading the site |
 
 **Nested transactions.** `with db.transaction():` inside another one joins it, and only the outermost
@@ -293,11 +295,8 @@ page. The threats we considered are in
 
 ## 9. Known limits
 
-- **The layers aren't perfectly separate.** Most SQL is in `models/`, and services hold the queries that
-  join several tables, but 7 report queries are still in controllers (5 of them in
-  `teacher_controller.py`). The next refactor would move them into services.
 - **Two files are too large:** `exam_workspace.js` (about 3,000 lines) and `teacher_controller.py` (about
-  970). Each grew one story at a time. We chose not to split them just before the deadline, because
+  900). Each grew one story at a time. We chose not to split them just before the deadline, because
   the exam screen is the riskiest part to break.
 - **Python is the only language switched on**, as our proposal set for the first version. Judge0 already has
   others installed and each exam stores its language, but the worker always sends Python. Adding one
@@ -308,7 +307,5 @@ page. The threats we considered are in
   student is limited to 10 runs a minute. Moving sample runs to the queue would remove this limit.
 - **The rate limiter lives in memory**, so it is correct for one web process only. With several, it
   would have to move to the database or Redis.
-- **Each request opens a new database connection.** This is simple and safe, but a connection pool
-  would save a few milliseconds per request.
 - **The full-screen, paste and tab-switch checks can be bypassed**, for example with a phone. They are
   signals for a teacher to look at and never change a grade.

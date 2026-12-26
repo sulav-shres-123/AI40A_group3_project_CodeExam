@@ -9,6 +9,7 @@ Measured on 26 December 2026 on the laptop described in
 | Can 30 students submit at the same moment (NFR-02)? | **Yes.** All were accepted, each within 0.7 s |
 | Is any answer lost or graded twice? | **No**, in 6 rounds of 30 |
 | How long until the whole class is graded? | About 2 to 3 minutes, with 5 tests per answer |
+| How fast are the pages? | 13 to 19 ms on the server |
 | What limits the speed? | Judge0, not the website, the database or the number of workers |
 
 ## 1. The deadlock the load test found
@@ -81,7 +82,33 @@ matter.
 python -m scripts.index_test --json docs/results/index-test.json
 ```
 
-## 4. How far to trust these numbers
+## 4. The connection pool
+
+Every page used to open its own database connection. We measured six pages with a class of 30 graded
+students, 100 requests each, with the pool off, on, off and on again. The table shows the median of
+both runs.
+
+| Page | Pool off | Pool on |
+|---|---|---|
+| Student: my exams | 38.9 and 34.5 ms | **15.0 and 14.4 ms** |
+| Student: dashboard | 35.1 and 35.4 ms | **15.2 and 13.9 ms** |
+| Teacher: dashboard | 35.3 and 37.4 ms | **15.8 and 12.8 ms** |
+| Teacher: results of 30 students | 39.9 and 41.1 ms | **19.1 and 19.0 ms** |
+| Teacher: live monitor (polled) | 37.9 and 36.1 ms | **16.9 and 16.6 ms** |
+| Teacher: question bank | 38.4 and 38.2 ms | **16.8 and 16.1 ms** |
+
+The web server used 65 to 66 MB of memory in all four runs.
+
+We then repeated the 30-student load test with the pool on. The slowest reply to a student fell from
+0.58–0.66 s to **0.25 s**, and all 30 answers were again graded once with the right score. Grading took as
+long as before (140 s), as expected, because Judge0 is what limits it. The rounds in section 2 were
+measured before the pool was added.
+
+```
+python -m scripts.page_test --json docs/results/page-test.json
+```
+
+## 5. How far to trust these numbers
 
 - The website, the database, Judge0 and the simulated students shared one laptop, so a separate server
   would give different times.

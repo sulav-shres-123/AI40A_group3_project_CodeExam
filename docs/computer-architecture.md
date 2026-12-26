@@ -101,6 +101,16 @@ A student is told "submitted" only **after** the commit, so that message is a pr
 processes, and we keep at most 64 KB of its output. CPU time and total time are both needed: an endless
 loop uses CPU, but `sleep(1000)` uses almost none, so only the total time stops it.
 
+**Database connections are reused.** Opening one takes a network handshake and a password check, about
+22 ms, while most of our queries take less than 1 ms. `app/connection_pool.py` keeps up to 8 open, one for
+each web thread. A request borrows one and gives it back. Three rules keep this safe:
+
+1. Only one request can hold a connection at a time.
+2. It is rolled back before it goes back, so nobody sees another request's unsaved changes.
+3. It is checked before it is reused, so a MySQL restart doesn't break the next page.
+
+The cost is up to 8 idle connections held open in MySQL, which allows 151 by default.
+
 ## 5. Concurrency
 
 Four cases where two things happen at once, and what makes each one safe:
@@ -140,7 +150,9 @@ Full numbers and how to repeat them: [results](results/README.md).
 
 | Measured | Result | What it told us |
 |---|---|---|
-| 30 students submit together | All accepted within 0.7 s | The queue separates a fast reply from slow grading |
+| Main pages, without and with the connection pool | 35 to 41 ms, then 13 to 19 ms | Opening connections was more than half the time of every page |
+| Memory of the web server | about 65 MB, with or without the pool | Memory isn't a limit on this laptop |
+| 30 students submit together | All accepted within 0.7 s, and within 0.3 s with the pool | The queue separates a fast reply from slow grading |
 | Whole class graded | 2 to 3 minutes | Acceptable for an exam, too slow for instant feedback |
 | 1 worker or 2 | 146 s or 139 s on average | Workers are not the bottleneck |
 | One test in Judge0 | 0.87 s, of which the program is 0.03 s | The cost is creating the sandbox |
@@ -179,5 +191,4 @@ of failure: if it sleeps or loses power, the site stops. Submitted and auto-save
 |---|---|
 | Grading is slow | More virtual CPUs or a second Judge0, then more workers. The queue already supports several |
 | Pages are slow | More Waitress processes on more machines, with the rate limiter moved to shared storage |
-| Opening database connections is slow | A connection pool |
 | One laptop isn't reliable enough | A server, with a copy of the database on a second one |

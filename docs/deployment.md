@@ -34,6 +34,7 @@ APP_ENV=production                              # secure cookies, no debug pages
 APP_BASE_URL=https://codeexam.duckdns.org       # used for links in emails
 WEB_PORT=8000
 WEB_THREADS=8
+DB_POOL_SIZE=8                                  # database connections kept open, one per thread
 ```
 
 `serve.py` refuses to start unless `APP_ENV=production`.
