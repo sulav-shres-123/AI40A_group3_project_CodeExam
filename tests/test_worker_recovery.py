@@ -11,6 +11,7 @@ from app.services.judge0_client import Judge0Unavailable
 from tests.conftest import STUDENT, TEACHER
 from worker.grading import TOO_MANY_ATTEMPTS, grade
 from worker.queue import claim_one, reclaim_stale
+from worker import run as worker_run
 from worker.run import tick
 
 
@@ -79,6 +80,44 @@ def test_outage_at_the_limit_stops_retrying(app, user_id, monkeypatch):
         assert claim_one() is None
 
 
+def test_nothing_is_claimed_while_judge0_is_down(app, user_id, monkeypatch):
+    ids = seed(app, user_id, count=3)
+    monkeypatch.setattr(worker_run, "sandbox_is_up", lambda: False)
+    monkeypatch.setattr("worker.grading.run_tests", outage)
+
+    with app.app_context():
+        for _ in range(20):                  # far more passes than WORKER_MAX_ATTEMPTS
+            assert tick() is False           # False makes the worker sleep between passes
+        rows = [Submission.find_by_id(i) for i in ids]
+        assert [(row.status, row.attempts) for row in rows] == [("queued", 0)] * 3
+
+        # Judge0 comes back: the same rows are graded with no one resubmitting.
+        monkeypatch.setattr(worker_run, "sandbox_is_up", lambda: True)
+        monkeypatch.setattr("worker.grading.run_tests", accepts_all)
+        assert [tick() for _ in range(4)] == [True, True, True, False]
+        rows = [Submission.find_by_id(i) for i in ids]
+        assert [(row.status, row.attempts) for row in rows] == [("graded", 1)] * 3
+
+
+def test_worker_pauses_after_putting_a_submission_back(app, user_id, monkeypatch):
+    submission_id = seed(app, user_id)[0]
+    monkeypatch.setattr(worker_run, "sandbox_is_up", lambda: True)   # answers, then fails
+    monkeypatch.setattr("worker.grading.run_tests", outage)
+
+    with app.app_context():
+        assert tick() is False
+        row = Submission.find_by_id(submission_id)
+        assert (row.status, row.attempts) == ("queued", 1)
+
+
+def test_empty_queue_does_not_call_judge0(app, monkeypatch):
+    def unexpected():
+        raise AssertionError("asked Judge0 with nothing to grade")
+    monkeypatch.setattr(worker_run, "sandbox_is_up", unexpected)
+    with app.app_context():
+        assert tick() is False
+
+
 def test_reclaim_stale_requeues_only_old_claims(app, user_id):
     old, fresh = seed(app, user_id, count=2)
 
@@ -99,6 +138,7 @@ def test_reclaim_stale_requeues_only_old_claims(app, user_id):
 
 def test_burst_is_graded_exactly_once(app, user_id, monkeypatch):
     seed(app, user_id, count=20)
+    monkeypatch.setattr(worker_run, "sandbox_is_up", lambda: True)
     monkeypatch.setattr("worker.grading.run_tests", accepts_all)
 
     with app.app_context():
