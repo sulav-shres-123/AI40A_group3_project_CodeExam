@@ -17,5 +17,9 @@ class AuthRoutes(BaseRoutes):
                  methods=["GET", "POST"])
         self.add("/account/privacy", "privacy_acknowledgement",
                  c.privacy_acknowledgement, login=True, methods=["GET", "POST"])
+        self.add("/account/data", "personal_data", c.personal_data, login=True,
+                 methods=["GET", "POST"])
+        self.add("/account/data/export.json", "personal_data_export",
+                 c.personal_data_export, login=True, methods=["GET"])
         # There is deliberately no /register: only admins create accounts (changed 1 Dec).
         return self.bp

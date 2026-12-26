@@ -1,0 +1,27 @@
+{% extends "app_shell.html" %}
+{% block title %}Personal data · CodeExam{% endblock %}
+{% block content %}
+<h1>Personal data and privacy</h1>
+<p>Download the data stored for your account or request account erasure.</p>
+{% if error %}<p class="form-error error-text" role="alert">{{ error }}</p>{% endif %}
+
+<section class="panel" aria-labelledby="export-title">
+  <h2 id="export-title">Export your data</h2>
+  <p>The JSON download includes account details, exam history, submissions, code, practice history, AI hints, posts and privacy/audit references. Password hashes and other people's data are excluded.</p>
+  <a class="btn btn-primary" href="{{ url_for('auth.personal_data_export') }}" download>Download personal data (JSON)</a>
+</section>
+
+<section class="panel" aria-labelledby="delete-title">
+  <h2 id="delete-title">Request deletion</h2>
+  <p>Requesting deletion deactivates this account immediately. Protected academic records, such as grades, may need to remain for College policy and legal review. The request is recorded in the audit log.</p>
+  <form method="post" action="{{ url_for('auth.personal_data') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="request_deletion">
+    <div class="form-group field">
+      <label for="confirmDeletion">Type <strong>DELETE MY ACCOUNT</strong> to confirm</label>
+      <input id="confirmDeletion" name="confirm_deletion" type="text" autocomplete="off" required>
+    </div>
+    <button class="btn btn-danger" type="submit">Deactivate account and request deletion</button>
+  </form>
+</section>
+{% endblock %}

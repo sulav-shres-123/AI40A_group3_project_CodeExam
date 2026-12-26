@@ -38,11 +38,16 @@ input, and has no network access.
 
 A student could type personal details into their code or a hint request, so the hint panel asks them not to.
 
-## Not built yet
+## Implemented privacy controls
 
-- **Automatic deletion.** Nothing is deleted when a retention period ends. An administrator has to do it.
-- **A personal data export.** Teachers can export exam results as CSV, but there is no button that exports
-  everything about one person. Requests are handled by hand, as described in [data-requests.md](data-requests.md).
+- **Personal data export.** Signed-in users can download a JSON export of account-owned data from
+  `/account/data`. Password hashes and other users' personal data are excluded.
+- **Deletion requests.** `/account/data` lets a user request deletion with exact-text confirmation.
+  It immediately deactivates the account and records the request for review; protected academic records
+  are not silently destroyed.
+- **Automatic retention deletion remains not built.** Nothing is deleted when a proposed period ends.
+  An administrator still has to apply approved retention policy, as described in
+  [data-requests.md](data-requests.md).
 
 ## Which law applies
 
