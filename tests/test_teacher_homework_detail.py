@@ -59,6 +59,8 @@ def test_homework_detail_renders_attempt_matrix_for_class_students(
     assert "Second question" in page
     assert f'data-homework-cell="{first_id}-{first_question_id}"' in page
     assert f'data-homework-cell="{first_id}-{second_question_id}"' in page
+    assert f'href="/homework/{homework_id}/edit"' in page
+    assert "Edit homework" in page
 
     first_cell = page.split(f'data-homework-cell="{first_id}-{first_question_id}">', 1)[1].split("</td>", 1)[0]
     second_cell = page.split(f'data-homework-cell="{first_id}-{second_question_id}">', 1)[1].split("</td>", 1)[0]

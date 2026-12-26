@@ -67,6 +67,8 @@ def test_homework_list_has_an_empty_state(client, login):
     response = client.get("/teacher/homework")
     assert response.status_code == 200
     page = response.get_data(as_text=True)
+    assert 'class="page-head"' in page
+    assert 'class="panel empty"' in page
     assert 'id="homeworkEmpty"' in page
     assert "No homework assigned yet" in page
     assert 'href="/teacher/homework/new"' in page
