@@ -1,0 +1,155 @@
+[
+  {
+    "workers": 1,
+    "students": 30,
+    "tests_per_submission": 5,
+    "accepted_responses": 30,
+    "submit_seconds": {
+      "median": 0.41,
+      "p95": 0.593,
+      "max": 0.595
+    },
+    "queued_before_grading": 30,
+    "graded": 30,
+    "graded_with_full_marks_first_time": 30,
+    "claimed_per_worker": [
+      30
+    ],
+    "claimed_twice": 0,
+    "result_rows": 150,
+    "seconds_until_graded": {
+      "median": 59.337,
+      "p95": 156.707,
+      "max": 162.927
+    },
+    "submissions_per_minute": 11.0
+  },
+  {
+    "workers": 2,
+    "students": 30,
+    "tests_per_submission": 5,
+    "accepted_responses": 30,
+    "submit_seconds": {
+      "median": 0.433,
+      "p95": 0.58,
+      "max": 0.585
+    },
+    "queued_before_grading": 30,
+    "graded": 30,
+    "graded_with_full_marks_first_time": 30,
+    "claimed_per_worker": [
+      15,
+      15
+    ],
+    "claimed_twice": 0,
+    "result_rows": 150,
+    "seconds_until_graded": {
+      "median": 93.864,
+      "p95": 145.568,
+      "max": 148.297
+    },
+    "submissions_per_minute": 12.1
+  },
+  {
+    "workers": 1,
+    "students": 30,
+    "tests_per_submission": 5,
+    "accepted_responses": 30,
+    "submit_seconds": {
+      "median": 0.45,
+      "p95": 0.625,
+      "max": 0.625
+    },
+    "queued_before_grading": 30,
+    "graded": 30,
+    "graded_with_full_marks_first_time": 30,
+    "claimed_per_worker": [
+      30
+    ],
+    "claimed_twice": 0,
+    "result_rows": 150,
+    "seconds_until_graded": {
+      "median": 57.182,
+      "p95": 119.939,
+      "max": 123.138
+    },
+    "submissions_per_minute": 14.6
+  },
+  {
+    "workers": 2,
+    "students": 30,
+    "tests_per_submission": 5,
+    "accepted_responses": 30,
+    "submit_seconds": {
+      "median": 0.416,
+      "p95": 0.575,
+      "max": 0.576
+    },
+    "queued_before_grading": 30,
+    "graded": 30,
+    "graded_with_full_marks_first_time": 30,
+    "claimed_per_worker": [
+      15,
+      15
+    ],
+    "claimed_twice": 0,
+    "result_rows": 150,
+    "seconds_until_graded": {
+      "median": 67.216,
+      "p95": 128.165,
+      "max": 130.919
+    },
+    "submissions_per_minute": 13.7
+  },
+  {
+    "workers": 1,
+    "students": 30,
+    "tests_per_submission": 5,
+    "accepted_responses": 30,
+    "submit_seconds": {
+      "median": 0.42,
+      "p95": 0.659,
+      "max": 0.66
+    },
+    "queued_before_grading": 30,
+    "graded": 30,
+    "graded_with_full_marks_first_time": 30,
+    "claimed_per_worker": [
+      30
+    ],
+    "claimed_twice": 0,
+    "result_rows": 150,
+    "seconds_until_graded": {
+      "median": 80.381,
+      "p95": 144.514,
+      "max": 150.407
+    },
+    "submissions_per_minute": 12.0
+  },
+  {
+    "workers": 2,
+    "students": 30,
+    "tests_per_submission": 5,
+    "accepted_responses": 30,
+    "submit_seconds": {
+      "median": 0.395,
+      "p95": 0.651,
+      "max": 0.652
+    },
+    "queued_before_grading": 30,
+    "graded": 30,
+    "graded_with_full_marks_first_time": 30,
+    "claimed_per_worker": [
+      15,
+      15
+    ],
+    "claimed_twice": 0,
+    "result_rows": 150,
+    "seconds_until_graded": {
+      "median": 76.035,
+      "p95": 134.727,
+      "max": 138.356
+    },
+    "submissions_per_minute": 13.0
+  }
+]
