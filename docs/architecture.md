@@ -293,6 +293,10 @@ page. The threats we considered are in
 
 ## 9. Known limits
 
+- **Python is the only language switched on**, as our proposal set for the first version. Judge0 already has
+  others installed and each exam stores its language, but the worker always sends Python. Adding one
+  needs a language choice for teachers, the matching Judge0 id in the worker, editor support, and Run
+  code through Judge0, because the browser console is Python only.
 - **Run tests holds a web thread** while Judge0 runs the visible samples. With 8 threads, 8 students
   doing it together would make others wait. Run code uses the browser and has no such limit, and each
   student is limited to 10 runs a minute. Moving sample runs to the queue would remove this limit.

@@ -346,3 +346,11 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
 ])
 def test_static_files_exist(client, path):
     assert client.get(path).status_code == 200
+
+
+def test_landing_page_is_not_python_only_but_says_what_works_today(client):
+    page = client.get("/").get_data(as_text=True)
+    assert "<h1>Coding exams that grade fairly</h1>" in page
+    available = page.split("<dt>Available now</dt>")[1].split("</div>")[0]
+    assert "Python 3" in available
+    assert "Java" not in available      # installed in Judge0, but CodeExam can't grade it yet

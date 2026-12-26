@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}CodeExam – Python exams on Sandboxed Code execution{% endblock %}
+{% block title %}CodeExam – Coding exams, run and graded in a sandbox{% endblock %}
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
@@ -15,8 +15,8 @@
   </header>
   <div class="land-hero">
     <div data-field-clear>
-      <h1>Python coding exams that grade fairly</h1>
-      <p class="lede">Teachers write problems with sample and hidden tests. Students write and run Python in the browser, then submit. Every answer is checked against the hidden tests and given partial credit.</p>
+      <h1>Coding exams that grade fairly</h1>
+      <p class="lede">Teachers write problems with sample and hidden tests. Students write and run real code in the browser, then submit. Every answer is checked against the hidden tests and given partial credit.</p>
       <div class="hero-actions">
         <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">Log in</a>
         <span class="note">Your administrator creates your account.</span>
@@ -73,6 +73,16 @@
         <li class="st st-ok">Accepted</li><li class="st st-err">Wrong answer</li><li class="st st-warn">Time limit</li><li class="st st-warn">Memory limit</li><li class="st st-err">Compile error</li><li class="st st-err">Runtime error</li><li class="st st-info">Internal error, retried and never scored as zero</li>
       </ul>
     </div>
+  </section>
+
+  {# Keep this true: "Available now" lists only languages students can really be graded in. #}
+  <section class="land-section" aria-labelledby="l-lang">
+    <div><h2 id="l-lang">Built for more than one language</h2><p class="muted">A test gives a program some input and checks what it prints. That works the same way in any language.</p></div>
+    <dl class="roles">
+      <div><dt>Available now</dt><dd>Python 3, with the editor, a live console and sandbox grading.</dd></div>
+      <div><dt>In the sandbox, not switched on yet</dt><dd>Java, C, C++, C#, JavaScript, TypeScript, Go, Rust, Kotlin, PHP and Ruby.</dd></div>
+      <div><dt>The same for every language</dt><dd>The exam clock, hidden tests, partial credit, teacher review and the audit log.</dd></div>
+    </dl>
   </section>
 
   <section class="land-section" aria-labelledby="l-fair">

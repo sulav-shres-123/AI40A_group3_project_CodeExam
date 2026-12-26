@@ -1,8 +1,12 @@
 # CodeExam
 
-A coding exam platform that runs in the browser. Students write and run real Python during an exam, and
+A coding exam platform that runs in the browser. Students write and run real code during an exam, and
 the system grades it against hidden tests, so teachers no longer read handwritten code on paper. The
-same editor and grading are used for practice, homework and class discussion.
+same editor and grading are used for practice and homework.
+
+**Languages:** Python 3 today. Grading compares a program's output with the expected output, and Judge0
+already has Java, C, C++, JavaScript and others installed, so more can be added (see
+[known limits](docs/architecture.md#9-known-limits)).
 
 **Stack:** Python · Flask · Jinja · MySQL 8 (PyMySQL) · Monaco editor · Pyodide · Judge0 · Waitress · Caddy
 
