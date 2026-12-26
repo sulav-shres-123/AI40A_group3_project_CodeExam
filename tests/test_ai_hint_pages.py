@@ -57,6 +57,8 @@ def test_practice_and_homework_pages_have_the_hint_panel(client, login, world, w
     assert "ai_hint.js" in html
     assert "ai_hint.css" in html
     assert "never give the full solution" in html
+    assert 'id="aiHintConsent"' in html
+    assert "I consent to sending this attempt" in html
 
 
 def test_exam_page_has_no_hint_panel_or_script(client, login, world):
@@ -86,5 +88,7 @@ def test_hint_script_posts_to_the_route_and_shows_text_safely(client):
     assert "X-CSRFToken" in js
     assert "Retry-After" in js
     assert "Your code has changed since this hint." in js
+    assert "ai_transfer_consent" in js
+    assert "consentBox.checked" in js
     assert "innerHTML" not in js            # hints are only ever set with textContent
     assert "textContent = item.hint" in js

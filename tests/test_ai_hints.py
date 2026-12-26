@@ -88,7 +88,8 @@ def set_now(monkeypatch, moment):
 
 
 def ask(client, question_id, **extra):
-    body = {"question_id": question_id, "code": STUDENT_CODE}
+    body = {"question_id": question_id, "code": STUDENT_CODE,
+            "ai_transfer_consent": True}
     body.update(extra)
     return client.post(URL, json=body)
 
@@ -99,6 +100,19 @@ def hint_count(app):
 
 
 # ---------------------------------------------------------------- success
+
+
+def test_hint_requires_explicit_ai_transfer_consent(client, login, world,
+                                                    fake_openrouter):
+    login(STUDENT)
+    response = client.post(URL, json={
+        "question_id": world["practice"],
+        "code": STUDENT_CODE,
+    })
+
+    assert response.status_code == 400
+    assert "Consent is required" in response.get_json()["message"]
+    assert fake_openrouter.calls == []
 
 
 def test_student_gets_a_hint_with_its_code_version(client, login, app, world,
