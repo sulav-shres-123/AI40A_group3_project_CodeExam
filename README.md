@@ -19,6 +19,14 @@ added: Judge0 already supports them, and grading only compares a program's outpu
 | Sees results with partial credit | Reviews code, overrides marks and exports CSV | Reads the audit log |
 | Does practice and homework, with AI hints | Sets homework and practice, and checks similar submissions | |
 
+**The editor, in practice mode**
+
+![A question on the left, the code editor with Run and Submit in the middle, and the hint assistant on the right](docs/images/practice-editor.png)
+
+**A teacher's exams** (demo data)
+
+![A teacher's exam list with a live exam, its countdown, and how many students have started](docs/images/teacher-exams.png)
+
 ## How it works
 
 ```mermaid
@@ -84,6 +92,7 @@ To run it as a real HTTPS site, see [docs/deployment.md](docs/deployment.md).
 pytest                                   # everything
 pytest tests/test_auth.py                # one file
 python -m scripts.load_test              # 30 students submitting together (needs Judge0)
+python -m scripts.page_test              # page speed, with and without the connection pool
 ```
 
 Tests use only the `codeexam_test` database, which is emptied each time. The sandbox tests are skipped

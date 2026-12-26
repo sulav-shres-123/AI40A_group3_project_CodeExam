@@ -102,7 +102,7 @@ processes, and we keep at most 64 KB of its output. CPU time and total time are 
 loop uses CPU, but `sleep(1000)` uses almost none, so only the total time stops it.
 
 **Database connections are reused.** Opening one takes a network handshake and a password check, about
-22 ms, while most of our queries take less than 1 ms. `app/connection_pool.py` keeps up to 8 open, one for
+22 ms, while a query that uses an index takes about 0.2 ms. `app/connection_pool.py` keeps up to 8 open, one for
 each web thread. A request borrows one and gives it back. Three rules keep this safe:
 
 1. Only one request can hold a connection at a time.
