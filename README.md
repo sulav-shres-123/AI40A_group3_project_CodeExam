@@ -4,9 +4,9 @@ A coding exam platform that runs in the browser. Students write and run real cod
 the system grades it against hidden tests, so teachers no longer read handwritten code on paper. The
 same editor and grading are used for practice and homework.
 
-**Languages:** Python 3 today. Grading compares a program's output with the expected output, and Judge0
-already has Java, C, C++, JavaScript and others installed, so more can be added (see
-[known limits](docs/architecture.md#9-known-limits)).
+**Languages:** we built it with Python first. Other languages, such as Java, C, C++ and JavaScript, can be
+added: Judge0 already supports them, and grading only compares a program's output with the expected output
+(see [what adding one needs](docs/architecture.md#9-known-limits)).
 
 **Stack:** Python · Flask · Jinja · MySQL 8 (PyMySQL) · Monaco editor · Pyodide · Judge0 · Waitress · Caddy
 
