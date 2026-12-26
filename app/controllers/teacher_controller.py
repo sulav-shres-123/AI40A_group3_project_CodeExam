@@ -28,6 +28,16 @@ MAX_COMMENT = 2000
 SCORE_STEP = Decimal("0.01")
 
 
+def _csv_text(value):
+    """Text that a spreadsheet will show, not run.
+
+    Excel treats a cell starting with = + - @ (or a tab or return) as a formula, so a student
+    named "=HYPERLINK(...)" could act on the teacher's computer. A leading ' makes it text.
+    """
+    text = str(value or "")
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
 def _csv_filename(title):
     """Exam title + UTC server date, with characters unsafe in filenames removed."""
     date_text = clock.now().strftime("%Y-%m-%d")
@@ -361,7 +371,7 @@ class TeacherController(BaseController):
             started = row["session_id"] is not None
             overridden = [f"Q{cell['position']}" for cell in row["cells"] if cell["overridden"]]
             writer.writerow(
-                [row["name"], row["email"]]
+                [_csv_text(row["name"]), _csv_text(row["email"])]
                 + ["" if cell["score"] is None else f"{cell['score']:.2f}"
                    for cell in row["cells"]]
                 # A student who never started has no total, which is not a zero (US-26).

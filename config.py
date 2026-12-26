@@ -106,6 +106,14 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = APP_ENV == "production"   # HTTPS only on the real server
 
+# Password guessing: failed logins allowed in the window before the login page says to wait.
+# The first limit is for one email from one address, so nobody can lock a student out of an
+# exam from another computer. The second covers one address trying many emails; it is higher
+# because a whole class can share one address.
+LOGIN_FAIL_LIMIT = int(os.getenv("LOGIN_FAIL_LIMIT", "5"))
+LOGIN_FAIL_LIMIT_PER_ADDRESS = int(os.getenv("LOGIN_FAIL_LIMIT_PER_ADDRESS", "50"))
+LOGIN_FAIL_WINDOW_SECONDS = float(os.getenv("LOGIN_FAIL_WINDOW_SECONDS", "300"))
+
 # CSRF protection (Flask-WTF). Tests switch it off.
 WTF_CSRF_ENABLED = True
 # The token lasts as long as the login session instead of Flask-WTF's default of one hour,

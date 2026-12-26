@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">  {# JavaScript reads this for fetch() calls #}
   <title>{% block title %}CodeExam{% endblock %}</title>
-  <script>document.documentElement.classList.add('js');</script>
+  <script nonce="{{ csp_nonce() }}">document.documentElement.classList.add('js');</script>
   {# Pages with their own full design (landing, login, workspace) replace this block with their own CSS #}
   {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">{% endblock %}
   <script src="{{ url_for('static', filename='js/local_time.js') }}" defer></script>
