@@ -4,6 +4,22 @@ import pytest
 from tests.conftest import ADMIN, STUDENT, TEACHER
 
 
+def test_privacy_notice_is_public_and_lists_real_data_practice(client):
+    page = client.get("/privacy")
+    assert page.status_code == 200
+    assert b"Privacy notice" in page.data
+    assert b"Account identity" in page.data
+    assert b"Integrity events" in page.data
+    assert b"Similarity records" in page.data
+    assert b"Your rights" in page.data
+
+
+def test_landing_page_links_to_privacy_notice(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert b'href="/privacy"' in page.data
+
+
 def test_login_form_posts_real_fields(client):
     page = client.get("/login").data
     assert b'method="post"' in page
