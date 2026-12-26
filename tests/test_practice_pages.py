@@ -201,7 +201,7 @@ def test_practice_workspace_js_uses_practice_apis_only(client):
     assert "startAutosave" not in boot
     assert "startSessionTimer" not in boot
     submit = js.split("async function onSubmitAttempt()", 1)[1].split(
-        "// ── Event: Submit solution", 1)[0]
+        "// ── Event: Submit exam", 1)[0]
     assert "/api/practice/questions/" in submit
     assert "/api/sessions" not in submit
     assert "textContent" in js

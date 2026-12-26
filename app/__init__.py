@@ -20,10 +20,20 @@ def create_app(test_config=None):
     app.before_request(require_password_change)   # temporary password -> set your own first
     app.teardown_appcontext(close_db)       # always close the DB connection
 
+    from app.services.timefmt import local_time
+    app.add_template_filter(local_time)     # {{ when|local_time }}: UTC -> viewer's time
+
     @app.context_processor
     def inject_current_user():
         # Every template can use {{ current_user }}
         return {"current_user": g.get("user")}
+
+    from app.services.nav_counts import nav_counts
+
+    @app.context_processor
+    def inject_nav_counts():
+        # The sidebar badges, worked out only when a template asks for them
+        return {"nav_counts": lambda: nav_counts(g.get("user"))}
 
     _register_routes(app)
     _register_error_pages(app)
@@ -36,6 +46,7 @@ def create_app(test_config=None):
 def _register_routes(app):
     from app.routes.admin_routes import AdminRoutes
     from app.routes.api.admin_api_routes import AdminApiRoutes
+    from app.routes.api.ai_hint_api_routes import AiHintApiRoutes
     from app.routes.api.class_api_routes import ClassApiRoutes
     from app.routes.api.discussion_api_routes import DiscussionApiRoutes
     from app.routes.api.exam_api_routes import ExamApiRoutes
@@ -60,7 +71,7 @@ def _register_routes(app):
                    ExamApiRoutes(), QuestionApiRoutes(), TestCaseApiRoutes(),
                    AdminApiRoutes(), ClassApiRoutes(), DiscussionApiRoutes(), RunApiRoutes(),
                    PracticeApiRoutes(),
-                   HomeworkApiRoutes(),
+                   HomeworkApiRoutes(), AiHintApiRoutes(),
                    StudentExamApiRoutes(), SessionQuestionApiRoutes(),
                    SessionSubmissionApiRoutes(), SessionApiRoutes(),
                    MonitoringApiRoutes(), SubmissionsApiRoutes()):

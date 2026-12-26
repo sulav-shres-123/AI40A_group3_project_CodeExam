@@ -50,6 +50,7 @@ def app(tmp_path):
         "MAIL_BACKEND": "memory",       # emails land in app.extensions["mail_outbox"]
         "APP_BASE_URL": "http://codeexam.test",
         "AVATAR_UPLOAD_DIR": str(tmp_path / "avatars"),
+        "OPENROUTER_API_KEY": "",       # tests never call the real AI service
     })
     with app.app_context():
         User.create(TEACHER["name"], TEACHER["email"], TEACHER["password"], "teacher")

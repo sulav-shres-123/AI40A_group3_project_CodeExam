@@ -1,61 +1,98 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
 {# US-12 instructions page. Every value is escaped by Jinja: never add |safe here.
    Reading this page never starts the exam; only the ticked Start button POSTs. #}
 {% block title %}{{ info.title }} · Instructions · CodeExam{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/student_exams.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/exam_instructions.css') }}">
 {% endblock %}
 
-{% block content %}
+{% block student_content %}
 {% set can_start = info.state == "open" %}
 {% set can_resume = info.state == "in_progress" and session_id %}
-<div class="instructions-page">
-  <a class="link" href="{{ url_for('student.exams') }}">‹ Back to my exams</a>
+{% macro clock_slot(running=false) %}<div class="clock-slot field-host"{% if running %} data-running{% endif %} data-field="fill" data-motion="clock" data-field-scale="0.29" data-field-cell="s" aria-hidden="true"></div>{% endmacro %}
+<a class="crumb" href="{{ url_for('student.exams') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>My exams</a>
+<div class="page-head">
+  <div>
+    <h1>{{ info.title }}</h1>
+    <p class="lede">{% if class_names %}{{ class_names }}{% if teacher_name %}, set by {{ teacher_name }}{% endif %}{% elif teacher_name %}Set by {{ teacher_name }}{% else %}Read the instructions below. Your timer starts only when you press Start.{% endif %}</p>
+  </div>
+</div>
 
-  <h1>{{ info.title }}</h1>
-  <p class="sub">Read the instructions below. Your timer starts only when you press Start.</p>
+<div class="grid-2">
+  <div class="stack">
+    <dl class="facts big panel">
+      <div><dt>Duration</dt><dd>{{ info.duration_minutes }}<small>min</small></dd></div>
+      <div><dt>Questions</dt><dd>{{ info.question_count }}</dd></div>
+      <div><dt>Points</dt><dd>{{ '%g' | format(info.total_points) }}</dd></div>
+      <div><dt>Exam closes</dt><dd class="facts-date">{% if closes_at %}<time class="local-time" data-format="short" datetime="{{ closes_at.isoformat() }}Z">{{ closes_at.strftime("%Y-%m-%d %H:%M") }} UTC</time>{% else %}No close time{% endif %}</dd></div>
+    </dl>
 
-  <div class="stats">
-    <div><b>{{ info.question_count }}</b><span>questions</span></div>
-    <div><b>{{ '%g' | format(info.total_points) }}</b><span>total points</span></div>
-    <div><b>{{ info.duration_minutes }} min</b><span>time allowed</span></div>
+    {% if info.instructions %}
+    <section class="panel stack-s" aria-labelledby="teacherTitle">
+      <h2 id="teacherTitle">From your teacher</h2>
+      <p class="teacher-instructions" id="teacherInstructions">{{ info.instructions }}</p>
+    </section>
+    {% endif %}
+
+    <section class="panel stack-s" aria-labelledby="beforeTitle">
+      <h2 id="beforeTitle">Before you start</h2>
+      <ul class="stack-s">
+        <li>Your timer starts only when you press Start, and the server keeps the time. Changing your computer's clock has no effect.</li>
+        <li>Your deadline is {{ info.duration_minutes }} minutes after you start{% if closes_at %}, or {{ closes_at|local_time }} when the exam closes, whichever comes first{% endif %}. You can start only once.</li>
+        <li>Your code is saved automatically. When time is up, your saved code is submitted, even if you close the tab.</li>
+        <li>You can run your code against the sample tests as often as you like. Hidden tests run when you submit.</li>
+        <li>The hint assistant is not available during exams.</li>
+      </ul>
+    </section>
+
+    <section class="panel stack-s" aria-labelledby="loggedTitle">
+      <h2 id="loggedTitle">What is logged</h2>
+      <p>Your teacher sees these events with the server time: {{ info.monitored | join(", ") }}, and reconnecting. There is no webcam or screen recording. These checks are best effort; logging never stops your exam.</p>
+    </section>
   </div>
 
-  <h3>What is logged</h3>
-  <ul class="monitored">
-    {% for item in info.monitored %}<li>{{ item }}</li>{% endfor %}
-  </ul>
-
-  <p class="note">Your deadline is the earlier of your time allowed and the exam closing time.
-    You can start only once.</p>
-
-  {% if can_start %}
-  <label class="confirm" for="confirm-start">
-    <input type="checkbox" id="confirm-start">
-    <span>I have read the instructions and understand the timer starts when I press Start.</span>
-  </label>
-  <button type="button" class="btn" id="start-exam"
-          data-exam-id="{{ exam_id }}" disabled>Start exam</button>
-  <div class="start-result" id="start-result" role="status" hidden>
-    <p id="start-deadline"></p>
-    <p id="time-left"></p>
-  </div>
-  {% elif can_resume %}
-  <p class="notice">You have already started this exam. Your timer is running.</p>
-  <a class="btn" id="resume-exam"
-     href="{{ url_for('student.exam_workspace_session', session_id=session_id) }}">Resume exam</a>
-  {% elif info.state == "in_progress" %}
-  <p class="notice">You have already started this exam. Open it from your exams page to
-    resume.</p>
-  {% elif info.state == "upcoming" %}
-  <p class="notice">This exam has not opened yet. Come back when it opens to start your
-    session.</p>
-  {% elif info.state == "submitted" %}
-  <p class="notice">You have already submitted this exam.</p>
-  {% else %}
-  <p class="notice">This exam has closed, so it can no longer be started.</p>
-  {% endif %}
+  <aside class="panel stack first-on-mobile" aria-labelledby="startTitle">
+    <h2 id="startTitle">Start</h2>
+    {% if can_start %}
+    {{ clock_slot() }}
+    <div class="stack">
+      <label class="check" for="confirm-start"><input type="checkbox" id="confirm-start"> I have read the instructions and I'm ready to start.</label>
+      <button type="button" class="btn btn-primary btn-block" id="start-exam" data-exam-id="{{ exam_id }}" disabled>Start exam</button>
+      <div class="start-result" id="start-result" role="status" hidden>
+        <p id="start-deadline"></p>
+        <p id="time-left"></p>
+      </div>
+      <p class="muted small">You get one attempt. If you leave, you can come back to the same session, but the clock keeps running.</p>
+    </div>
+    {% elif can_resume %}
+    {{ clock_slot(running=true) }}
+    <div class="stack">
+      {% if seconds_left is not none %}
+      <dl class="facts big"><div><dt>Time left</dt><dd id="resumeTimeLeft" data-seconds-left="{{ seconds_left }}">{{ '%02d:%02d' | format(seconds_left // 60, seconds_left % 60) }}</dd></div></dl>
+      {% endif %}
+      <p class="muted small">You have already started this exam{% if started_at %} at {{ started_at|local_time }}{% endif %}. The clock kept running while you were away.</p>
+      <a class="btn btn-primary btn-block" id="resume-exam" href="{{ url_for('student.exam_workspace_session', session_id=session_id) }}">Resume exam</a>
+    </div>
+    {% elif info.state == "in_progress" %}
+    <p class="muted">You have already started this exam. Open it from your exams page to resume.</p>
+    {% elif info.state == "upcoming" %}
+    {{ clock_slot() }}
+    <div class="stack">
+      {% if opens_in %}<dl class="facts big"><div><dt>Opens in</dt><dd>{{ opens_in }}</dd></div></dl>{% endif %}
+      <p class="muted small">{% if opens_at %}It opens {{ opens_at|local_time }}. {% endif %}This exam has not opened yet. You can read the instructions now.</p>
+      <button class="btn btn-primary btn-block" type="button" disabled>Start exam</button>
+    </div>
+    {% elif info.state == "submitted" %}
+    <div class="stack">
+      <div class="tick-slot field-host" data-field="fill" data-motion="tick" data-once="6" data-field-scale="0.27" data-field-cell="s" aria-hidden="true"></div>
+      <div class="alert alert-ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div>You have already submitted this exam.{% if submitted_at %} Submitted {{ submitted_at|local_time }}.{% endif %}</div></div>
+      <a class="btn btn-block" id="view-result" href="{{ url_for('student.exam_result', exam_id=exam_id) }}">View result</a>
+    </div>
+    {% else %}
+    <div class="alert"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div>This exam has closed, so it can no longer be started.</div></div>
+    {% endif %}
+  </aside>
 </div>
 {% endblock %}
 

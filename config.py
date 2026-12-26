@@ -41,6 +41,13 @@ PYODIDE_INDEX_URL = os.getenv("PYODIDE_INDEX_URL", "https://cdn.jsdelivr.net/pyo
 WORKER_POLL_SECONDS = float(os.getenv("WORKER_POLL_SECONDS", "2"))     # idle wait between claims
 WORKER_MAX_ATTEMPTS = int(os.getenv("WORKER_MAX_ATTEMPTS", "5"))       # give up after this many tries
 
+# Local token-based code similarity (advisory teacher review only). No external network
+# calls. Simpler defaults keep short classes fast and the candidate list short.
+SIMILARITY_SHINGLE_SIZE = int(os.getenv("SIMILARITY_SHINGLE_SIZE", "5"))
+SIMILARITY_MIN_SCORE = float(os.getenv("SIMILARITY_MIN_SCORE", "0.25"))
+SIMILARITY_FLAG_THRESHOLD = float(os.getenv("SIMILARITY_FLAG_THRESHOLD", "0.75"))
+SIMILARITY_MAX_CANDIDATES = int(os.getenv("SIMILARITY_MAX_CANDIDATES", "20"))
+
 # Environment
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = APP_ENV != "production"
@@ -70,6 +77,17 @@ MAIL_BACKEND = os.getenv("MAIL_BACKEND",
 MAIL_OUTBOX_DIR = os.getenv("MAIL_OUTBOX_DIR",
                             os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                          "instance", "mail_outbox"))
+
+# AI hint assistant (US-35): practice and homework only, never during an exam.
+# Hints come from OpenRouter (https://openrouter.ai) through app/services/ai_hint.py.
+# With no key or no model the assistant is off and students are told it isn't set up.
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_URL = os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")
+AI_HINT_MODEL = os.getenv("AI_HINT_MODEL", "")            # an OpenRouter model id, vendor/model
+AI_HINT_LIMIT = int(os.getenv("AI_HINT_LIMIT", "5"))      # hints each student may ask for ...
+AI_HINT_WINDOW_MINUTES = int(os.getenv("AI_HINT_WINDOW_MINUTES", "10"))  # ... in this window
+AI_HINT_TIMEOUT = float(os.getenv("AI_HINT_TIMEOUT", "30"))       # seconds to wait for a reply
+AI_HINT_MAX_TOKENS = int(os.getenv("AI_HINT_MAX_TOKENS", "600"))  # longest reply allowed
 
 # Uploads: profile photos can be large before the server compresses them, so the request
 # limit is 32 MB. The roster API still enforces its own 1 MB cap (ROSTER_MAX_BYTES).

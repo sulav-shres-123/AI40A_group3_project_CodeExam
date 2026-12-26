@@ -1,0 +1,107 @@
+{% extends "student/_layout.html" %}
+{# One finished exam's result (#60). Every value is escaped by Jinja: never add |safe here.
+   Hidden tests show their status only; their input and output are never sent to the page. #}
+{% block title %}{{ exam.title }} · Result · CodeExam{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">
+{% endblock %}
+
+{% macro status_tag(status) -%}
+<span class="tag {{ 'tag-ok' if status == 'Accepted' else ('tag-warn' if status == 'Internal Error' else 'tag-err') }}">{{ status }}</span>
+{%- endmacro %}
+
+{% block student_content %}
+<a class="crumb" href="{{ url_for('student.submissions') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Submissions &amp; Feedback</a>
+<div class="page-head">
+  <div>
+    <h1>{{ exam.title }}</h1>
+    <p class="lede">{% if result.auto_submitted %}Submitted when time ran out{% else %}Submitted{% endif %} {{ submitted_at|local_time }}.</p>
+  </div>
+</div>
+
+<section class="panel review-summary" aria-label="Your score">
+  <dl class="facts big">
+    <div><dt>Score</dt><dd id="examScore">{% if result.score_text %}{{ result.score_text }}{% else %}<span class="muted">Waiting</span>{% endif %}</dd></div>
+    <div><dt>Answered</dt><dd>{{ result.answered }}<small>of {{ result.questions|length }}</small></dd></div>
+  </dl>
+  {% if result.retrying %}
+  <div class="alert alert-warn review-strip"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>The grader hit a problem with one of your answers and is trying again. It will not be marked as zero.</div></div>
+  {% elif result.waiting %}
+  <div class="alert alert-info review-strip"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><div>Some answers are still being graded. Your score appears when they are done.</div></div>
+  {% endif %}
+  {% if result.auto_submitted %}
+  <p class="muted small review-strip">Your time ran out, so the server submitted the code you had saved.</p>
+  {% endif %}
+  {% if result.overridden %}
+  <p class="muted small review-strip">Your score includes a mark set by your teacher.</p>
+  {% endif %}
+</section>
+
+{% for item in result.questions %}
+<section class="panel attempt-q" aria-labelledby="q{{ item.position }}">
+  <div class="attempt-q-head">
+    <h2 id="q{{ item.position }}">Q{{ item.position }}. {{ item.title }}</h2>
+    {% if item.state == "none" %}<span class="tag">Not answered</span>
+    {% elif item.state == "grading" %}<span class="tag tag-info">Grading in progress</span>
+    {% elif item.state == "retrying" %}<span class="tag tag-warn">Grader retrying</span>
+    {% elif item.tests_total %}<span class="tag {{ 'tag-ok' if item.tests_passed == item.tests_total else 'tag-warn' }}">{{ item.tests_passed }} of {{ item.tests_total }} tests passed</span>{% endif %}
+  </div>
+
+  {% if item.comment %}
+  <div class="alert alert-info review-strip"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><div><strong>From your teacher:</strong> <span class="teacher-comment">{{ item.comment }}</span></div></div>
+  {% endif %}
+
+  {% if item.state != "none" %}
+  {% if not item.answered %}<p class="muted small review-strip">You left the starter code unchanged, so this doesn't count as an answer. It was still run against the tests.</p>{% endif %}
+  <div class="attempt-grid">
+    <div class="stack-s">
+      <h3>Your code</h3>
+      <ol class="code-lines" aria-label="Your code with line numbers">
+        {% for line in item.code.splitlines() %}<li><code>{{ line }}</code></li>{% endfor %}
+      </ol>
+    </div>
+    <div class="stack-s">
+      <h3>Tests</h3>
+      {% if item.tests %}
+      <ul class="test-results attempt-tests student-tests">
+        {% for test in item.tests %}
+        <li class="test-item">
+          {% if test.is_hidden %}
+          <div class="test-row">
+            <span class="test-name">Test {{ test.position }}</span>
+            <span class="test-kind">Hidden</span>
+            {{ status_tag(test.status) }}
+          </div>
+          {% else %}
+          <details>
+            <summary>
+              <span class="test-name">Test {{ test.position }}</span>
+              <span class="test-kind">Sample</span>
+              {{ status_tag(test.status) }}
+              <svg class="icon test-chev" aria-hidden="true"><use href="#i-chev-d"/></svg>
+            </summary>
+            <div class="test-body">
+              <dl class="test-fields">
+                <div><dt>Input</dt><dd><pre class="io-block">{{ test.stdin if test.stdin else "(none)" }}</pre></dd></div>
+                <div><dt>Expected output</dt><dd><pre class="io-block">{{ test.expected }}</pre></dd></div>
+                <div><dt>Your output</dt><dd><pre class="io-block">{{ test.stdout if test.stdout is not none else "No output" }}</pre></dd></div>
+              </dl>
+            </div>
+          </details>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted small">Hidden tests show only whether they passed.</p>
+      {% else %}
+      <p class="muted small">Test results appear here once this answer is graded.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p class="muted">You didn't write an answer for this question.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

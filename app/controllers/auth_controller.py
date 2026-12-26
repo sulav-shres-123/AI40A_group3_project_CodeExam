@@ -14,6 +14,8 @@ from app.models.user import User
 from app.services.profile_photo import PhotoError, prepare_profile_photo
 
 GENERIC_LOGIN_ERROR = "Wrong email or password."
+DEACTIVATED_ERROR = ("This account has been deactivated. Ask your administrator if you"
+                     " need it back.")
 MIN_PASSWORD_LENGTH = 8
 
 
@@ -59,9 +61,12 @@ class AuthController(BaseController):
         email = self.form_value("email")
         password = self.form_value("password")
         user = User.find_by_email(email) if email else None
-        if user is None or not user.active or not user.check_password(password):
+        if user is None or not user.check_password(password):
             # Same message for every failure, so nobody can tell which emails exist (US-01)
             return self.render("auth/login.html", error=GENERIC_LOGIN_ERROR, email=email), 401
+        if not user.active:
+            # Only someone who knows the password learns the account is switched off.
+            return self.render("auth/login.html", error=DEACTIVATED_ERROR, email=email), 403
 
         session.clear()                       # fresh session on login
         session["user_id"] = user.id

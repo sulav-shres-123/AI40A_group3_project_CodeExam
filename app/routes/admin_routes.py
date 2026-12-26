@@ -15,4 +15,5 @@ class AdminRoutes(BaseRoutes):
         self.add("/admin/users", "users", c.users, roles=ADMINS)
         self.add("/admin/classes", "classes", c.classes, roles=ADMINS)
         self.add("/admin/roster", "roster", c.roster, roles=ADMINS)
+        self.add("/admin/audit", "audit", c.audit_log_page, roles=ADMINS)
         return self.bp

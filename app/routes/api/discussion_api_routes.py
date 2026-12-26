@@ -16,4 +16,8 @@ class DiscussionApiRoutes(BaseRoutes):
                  roles=STUDENTS_AND_TEACHERS, methods=["GET"])
         self.add("/classes/<int:class_id>/discussion", "create_post", c.create_post,
                  roles=STUDENTS_AND_TEACHERS, methods=["POST"])
+        self.add("/discussion/posts/<int:post_id>", "edit_post", c.edit_post,
+                 roles=STUDENTS_AND_TEACHERS, methods=["PATCH"])
+        self.add("/discussion/posts/<int:post_id>", "delete_post", c.delete_post,
+                 roles=STUDENTS_AND_TEACHERS, methods=["DELETE"])
         return self.bp

@@ -59,9 +59,11 @@ class HomeworkApiController(BaseController):
             return attempt.code, attempt.attempted_at
         return None, None
 
-    def _question_body(self, homework, student_id, number, question):
+    def _question_body(self, homework, student_id, number, question, completed_ids=()):
         body = question.to_student_dict()
         body["number"] = number
+        # #34: done once an attempt in this homework passed every test
+        body["completed"] = question.id in completed_ids
         saved_code, saved_at = self._latest_saved(homework.id, student_id, question.id)
         body["saved_code"] = saved_code
         body["saved_at"] = Question.iso(saved_at)
@@ -72,8 +74,10 @@ class HomeworkApiController(BaseController):
         late = homework.is_late(now)
         questions = []
         selected = None
+        completed_ids = PracticeAttempt.completed_question_ids(student_id,
+                                                               homework_id=homework.id)
         for number, question in enumerate(homework.questions(), start=1):
-            body = self._question_body(homework, student_id, number, question)
+            body = self._question_body(homework, student_id, number, question, completed_ids)
             questions.append(body)
             if selected is None:
                 selected = body
@@ -121,13 +125,10 @@ class HomeworkApiController(BaseController):
             "is_hidden": bool(test.is_hidden),
             "status": result.status,
         }
+        # time and memory say nothing about a hidden test's data, so every test has them (#50)
+        body.update({"time_ms": result.time_ms, "memory_kb": result.memory_kb})
         if not test.is_hidden:
-            body.update({
-                "stdout": result.stdout,
-                "stderr": result.stderr,
-                "time_ms": result.time_ms,
-                "memory_kb": result.memory_kb,
-            })
+            body.update({"stdout": result.stdout, "stderr": result.stderr})
         return body
 
     # ------------------------------------------------------------------ student endpoints
@@ -166,8 +167,10 @@ class HomeworkApiController(BaseController):
         if question is None:
             return self.error("Question not found.", status=404)
         number = (homework.question_ids().index(question.id) + 1)
+        completed_ids = PracticeAttempt.completed_question_ids(self.current_user.id,
+                                                               homework_id=homework.id)
         return self.ok(self._question_body(homework, self.current_user.id, number,
-                                           question))
+                                           question, completed_ids))
 
     def save_code(self, homework_id, question_id=None):
         """Persist draft work so leaving and returning restores the latest code (US-32)."""

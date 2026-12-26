@@ -33,7 +33,7 @@ def test_discussion_page_shows_the_board_for_an_enrolled_student(client, login, 
     assert 'id="discussionBoard"' in html
     assert 'data-poll-seconds="5"' in html
     assert 'id="discussionClassSelect"' in html
-    assert "CS200 – A" in html
+    assert "CS200 A" in html
     assert 'id="discussionForm"' in html
     assert 'id="discussionBody"' in html
     assert 'id="discussionQuestion"' in html

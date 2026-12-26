@@ -4,18 +4,20 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/discussion.css') }}">
 {% endblock %}
 {% block student_content %}
-<div class="subpage-head">
-  <h1>Discussion</h1>
-  <p class="muted">Ask questions and share notes with your classmates and teacher.</p>
-</div>
 {% if exam_blocked %}
-<section class="card discussion-blocked" id="discussionBlocked" role="status">
-  <h2>Discussion is paused during an exam</h2>
-  <p class="muted">Discussion is not available while you have an exam in progress. Finish or submit your exam first.</p>
-  <a class="btn btn-secondary" href="{{ url_for('student.exams') }}">Go to my exams</a>
+<div class="page-head"><div><h1>Discussion</h1><p class="lede">Ask about a practice question, share a tip, or tag a question so others can find it.</p></div></div>
+<section class="panel" id="discussionBlocked" role="status">
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+    <p class="empty-title">Discussion is paused during an exam</p>
+    <p>Discussion is not available while you have an exam in progress. Finish or submit your exam first.</p>
+    <a class="btn" href="{{ url_for('student.exams') }}">Go to my exams</a>
+  </div>
 </section>
 {% else %}
+{% with board_title="Discussion", board_lede="Ask about a practice question, share a tip, or tag a question so others can find it." %}
 {% include "partials/_discussion_board.html" %}
+{% endwith %}
 {% endif %}
 {% endblock %}
 {% block scripts %}{{ super() }}

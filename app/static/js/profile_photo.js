@@ -6,8 +6,15 @@
   var cropImage = document.getElementById("cropImage");
   var zoomInput = document.getElementById("cropZoom");
   var cropError = document.getElementById("cropError");
+  var preview = document.getElementById("cropPreview");
   var form = photoInput && photoInput.form;
+  var saveButton = document.getElementById("savePhoto");
   if (!photoInput || !cropBox || !stage || !cropImage || !zoomInput || !form) return;
+  // #20: nothing to save until a photo is chosen (Remove photo stays available)
+  function syncSave() {
+    if (saveButton) saveButton.disabled = !(photoInput.files && photoInput.files.length);
+  }
+  syncSave();
 
   var MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
   var OUTPUT_SIZE = 512;
@@ -50,8 +57,10 @@
   function resetCrop() {
     state = { ready: false, zoom: 1, cx: 0.5, cy: 0.5, last: null };
     cropBox.hidden = true;
+    if (preview) preview.hidden = false;
     cropError.textContent = "";
     zoomInput.value = "1";
+    zoomInput.disabled = true;
     if (objectUrl) {
       URL.revokeObjectURL(objectUrl);
       objectUrl = null;
@@ -60,10 +69,12 @@
 
   photoInput.addEventListener("change", function () {
     resetCrop();
+    syncSave();
     var file = photoInput.files && photoInput.files[0];
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) {
       photoInput.value = "";
+      syncSave();
       cropError.textContent = "That photo is too large. Choose an image under 32 MB.";
       return;
     }
@@ -75,6 +86,8 @@
     cropImage.onload = function () {
       state = { ready: true, zoom: 1, cx: 0.5, cy: 0.5, last: null };
       cropBox.hidden = false;
+      if (preview) preview.hidden = true;
+      zoomInput.disabled = false;
       render();
       stage.focus();
     };

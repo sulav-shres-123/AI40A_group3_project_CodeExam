@@ -60,6 +60,17 @@ class SchoolClass(BaseModel):
             _SELECT + " WHERE c.id IN (SELECT class_id FROM class_students WHERE student_id = %s)"
                       " ORDER BY c.name, c.section, c.id", (student_id,)))
 
+    @classmethod
+    def teacher_teaches_student(cls, teacher_id, student_id):
+        """True if the student is enrolled in one of this teacher's classes (US-61)."""
+        if student_id is None:
+            return False
+        return cls.db().fetch_one(
+            """SELECT 1 AS found FROM class_students cs
+               JOIN classes c ON c.id = cs.class_id
+               WHERE c.teacher_id = %s AND cs.student_id = %s LIMIT 1""",
+            (teacher_id, student_id)) is not None
+
     # ---- its students (the class_students table) ----
     def add_student(self, student_id):
         """Returns True if the student was added, False if they were already in the class."""
@@ -86,14 +97,17 @@ class SchoolClass(BaseModel):
             (self.id, student_id)) is not None
 
     def students(self):
-        """The students in this class as {id, name, email} dicts (never password_hash)."""
-        return self.db().fetch_all(
+        """The students in this class as {id, name, email, active} dicts (never password_hash)."""
+        rows = self.db().fetch_all(
             """
-            SELECT u.id, u.name, u.email
+            SELECT u.id, u.name, u.email, u.active
             FROM class_students cs JOIN users u ON u.id = cs.student_id
             WHERE cs.class_id = %s
             ORDER BY u.name, u.id
             """, (self.id,))
+        for row in rows:
+            row["active"] = bool(row["active"])
+        return rows
 
     def has_exams(self):
         """True if any exam is assigned to this class (then it can't be deleted)."""
@@ -109,4 +123,6 @@ class SchoolClass(BaseModel):
             "teacher_id": self.teacher_id,
             "teacher_name": self.teacher_name,
             "student_count": self.student_count,
+            # A class with exams can't be deleted; the admin page disables Delete for it.
+            "has_exams": self.has_exams(),
         }

@@ -5,48 +5,38 @@
 {% endblock %}
 
 {% block student_content %}
-<div class="practice-history">
-  <header class="history-head">
-    <p class="history-kicker">Practice</p>
+<div class="page-head">
+  <div>
     <h1>Practice history</h1>
-    <p class="muted">Every submitted practice attempt is saved here, newest first.</p>
-    <a class="btn btn-secondary" href="{{ url_for('student.practice_bank') }}">Back to practice bank</a>
-  </header>
+    <p class="lede">Every submitted practice attempt, newest first.</p>
+  </div>
+</div>
 
-  <section class="history-summary" aria-label="Practice summary">
-    <article class="history-stat">
-      <h2>Attempts</h2>
-      <p class="history-number" id="summaryAttempts">–</p>
-    </article>
-    <article class="history-stat">
-      <h2>Fully passed</h2>
-      <p class="history-number" id="summaryPassed">–</p>
-    </article>
-    <article class="history-stat">
-      <h2>Pass rate</h2>
-      <p class="history-number"><span id="summaryRate">–</span><small id="summaryRateUnit"></small></p>
-    </article>
-  </section>
+<section class="panel history-summary" id="historySummary" aria-label="Practice summary" hidden>
+  <dl class="facts big">
+    <div><dt>Attempts</dt><dd id="summaryAttempts">0</dd></div>
+    <div><dt>Fully passed</dt><dd id="summaryPassed">0</dd></div>
+    <div><dt>Pass rate</dt><dd><span id="summaryRate">0</span><small id="summaryRateUnit">%</small></dd></div>
+  </dl>
+  <span class="meter ok history-meter" id="summaryMeter" role="img" aria-label="No attempts yet"><span id="summaryMeterFill" style="--v:0%"></span></span>
+</section>
 
-  <p class="muted" id="historyLoading">Loading your practice history…</p>
-  <p class="form-error" id="historyError" role="alert" hidden></p>
-  <p class="muted" id="historyEmpty" hidden>You have not submitted a practice attempt yet.</p>
-  <div class="history-table-wrap" id="historyTableWrap" hidden>
-    <table class="history-table">
-      <thead>
-        <tr>
-          <th scope="col">Question</th>
-          <th scope="col">Topic</th>
-          <th scope="col">Difficulty</th>
-          <th scope="col">Result</th>
-          <th scope="col">Tests</th>
-          <th scope="col">Attempted</th>
-        </tr>
-      </thead>
+<section class="panel panel-flush" aria-label="Your practice attempts">
+  <div class="skeleton" id="historyLoading" aria-label="Loading your practice history"><span></span><span></span><span></span></div>
+  <div class="alert alert-err history-alert" id="historyError" role="alert" hidden></div>
+  <div class="empty" id="historyEmpty" hidden>
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span>
+    <p class="empty-title">You have not submitted a practice attempt yet</p>
+    <p>Open a question in the practice bank, run the sample tests, then submit.</p>
+    <a class="btn" href="{{ url_for('student.practice_bank') }}">Go to the practice bank</a>
+  </div>
+  <div class="table-wrap" id="historyTableWrap" hidden>
+    <table class="stack-table">
+      <thead><tr><th>Question</th><th>Topic</th><th>Tests</th><th>Attempted</th></tr></thead>
       <tbody id="historyRows"></tbody>
     </table>
   </div>
-</div>
+</section>
 {% endblock %}
 
 {% block scripts %}

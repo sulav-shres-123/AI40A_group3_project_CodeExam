@@ -344,6 +344,38 @@ def test_unarchive_after_a_session_returns_to_closed(client, app, login, user_id
     assert response.get_json()["status"] == "closed"
 
 
+def test_unarchive_inside_the_window_publishes_again(client, app, login, user_id, monkeypatch):
+    # An archive by mistake during the exam must not end it for students yet to start.
+    monkeypatch.setattr("app.services.clock.now", lambda: datetime(2026, 12, 10, 10, 0))
+    login(TEACHER)
+    exam = _create_exam(client)
+    _start_session(app, exam["id"], user_id(STUDENT))
+    client.post(f"/api/exams/{exam['id']}/archive")
+
+    response = client.post(f"/api/exams/{exam['id']}/unarchive")
+
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "published"
+
+
+def test_archive_and_unarchive_are_audited(client, app, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    client.post(f"/api/exams/{exam['id']}/archive")
+    client.post(f"/api/exams/{exam['id']}/unarchive")
+    with app.app_context():
+        actions = [row["action"] for row in get_db().fetch_all(
+            "SELECT action FROM audit_log WHERE target_type = 'exam' AND target_id = %s"
+            " ORDER BY id", (exam["id"],))]
+    assert actions == ["exam.archived", "exam.unarchived"]
+
+
+def test_unarchive_needs_an_archived_exam(client, login):
+    login(TEACHER)
+    exam = _create_exam(client)
+    assert client.post(f"/api/exams/{exam['id']}/unarchive").status_code == 409
+
+
 # ---------- refusals on the lifecycle endpoints ----------
 
 def test_another_teacher_cannot_delete_or_archive(client, app, login):

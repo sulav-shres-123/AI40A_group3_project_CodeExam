@@ -1,28 +1,20 @@
-/* US-34: class discussion board. */
-.discussion-page { max-width: 1040px; margin: 0 auto; }
-.discussion-layout { display: grid; gap: 16px; }
-.discussion-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
-.discussion-toolbar label { flex: 1 1 260px; margin: 0; }
-.discussion-toolbar select { width: 100%; margin-top: 6px; }
-.discussion-poll { margin: 0; }
-.discussion-compose h2, .discussion-feed h2 { margin: 0 0 4px; font-size: 1.05rem; }
-.discussion-compose .btn-primary { margin-top: 8px; }
-.discussion-feed { display: flex; flex-direction: column; gap: 10px; }
-.discussion-posts { display: flex; flex-direction: column; gap: 10px; }
-.discussion-post {
-  background: var(--color-surface, #fff);
-  border: 1px solid var(--color-border, #d0d5dd);
-  border-left: 3px solid var(--color-primary, #1f5fbf);
-  border-radius: 8px;
-  padding: 12px 14px;
+/* US-34: class discussion board (students and teachers). Components come from app.css. */
+.board-class-field { min-width: 200px; margin: 0; }
+.board-skeleton { padding: 0; }
+.board-empty { padding: var(--s4) 0; }
+.post-body { padding-left: 40px; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+#discussionBlocked:not(.panel) { margin-top: var(--s4); }
+
+/* #46: replies sit under their post; actions are small text buttons */
+.post-actions { display: flex; flex-wrap: wrap; gap: var(--s1); padding-left: 40px; margin-top: var(--s1); }
+.post-action { min-height: 28px; padding: 0 var(--s2); color: var(--text-2); }
+.post-action:hover { color: var(--accent-ink); }
+.post-replies { margin: var(--s3) 0 0 40px; padding-left: var(--s4); border-left: 2px solid var(--line); }
+.post-reply { padding: var(--s3) 0; }
+.post-reply:first-child { padding-top: 0; border-top: 0; }
+.post-inline { margin: var(--s3) 0 0 40px; }
+.post-inline textarea { width: 100%; }
+@media (max-width: 520px) {
+  .post-body, .post-actions { padding-left: 0; }
+  .post-replies, .post-inline { margin-left: 0; }
 }
-.discussion-post-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.discussion-author { font-size: .92rem; }
-.discussion-time { color: var(--color-muted, #667085); font-size: .78rem; }
-.discussion-tag { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; padding: 3px 10px;
-  border-radius: 999px; background: #e8efff; color: #1e40af; font-size: .78rem; font-weight: 600; }
-.discussion-tag-label { font-weight: 500; }
-.discussion-post-body { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.discussion-blocked h2 { margin: 0 0 6px; font-size: 1.05rem; }
-.discussion-blocked .btn { align-self: flex-start; margin-top: 4px; text-decoration: none; }
-.form-success { color: var(--color-success, #067647); }

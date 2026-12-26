@@ -12,9 +12,11 @@ def workspace_js(client):
 
 def test_workspace_script_submits_to_the_grading_queue(client):
     js = workspace_js(client)
-    assert 'fetch("/api/submissions"' in js
-    assert "session_id: SESSION_ID" in js
-    assert "question_id: question.id" in js
+    # US-18: an exam has no per-question submit; Submit exam queues every answer at once
+    assert 'fetch("/api/sessions/" + SESSION_ID + "/submit"' in js
+    assert "question_id: question.id, code: stateFor(question.number).code" in js
+    assert "JSON.stringify({ answers: answers })" in js
+    assert "onSubmitSolution" not in js
 
 
 def test_workspace_script_polls_the_submission_every_three_seconds(client):

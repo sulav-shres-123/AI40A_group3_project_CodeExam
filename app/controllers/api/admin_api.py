@@ -60,7 +60,25 @@ def _read_email(data, errors, *, current_user_id=None):
 
 class AdminApiController(BaseController):
     def list_users(self):
-        return self.ok([user.to_dict() for user in User.list_all()])
+        """Everyone, with their classes (taught or enrolled in) and whether they still have
+        to replace a temporary password. Three queries in total, never one per user."""
+        db = User.db()
+        classes = {}
+        for row in db.fetch_all(
+                """SELECT cs.student_id AS user_id, c.name, c.section
+                   FROM class_students cs JOIN classes c ON c.id = cs.class_id
+                   UNION ALL
+                   SELECT c.teacher_id, c.name, c.section FROM classes c
+                   ORDER BY name, section"""):
+            classes.setdefault(row["user_id"], []).append(f"{row['name']} {row['section']}")
+        items = []
+        for user in User.list_all():
+            item = user.to_dict()
+            item["classes"] = classes.get(user.id, [])
+            # True until the user signs in and replaces the temporary one (US-11).
+            item["first_login_pending"] = user.must_change_password
+            items.append(item)
+        return self.ok(items)
 
     def create_user(self):
         data, failure = self.json_body()
