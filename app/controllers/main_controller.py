@@ -39,6 +39,11 @@ class MainController(BaseController):
             return self.redirect_to(endpoint)
         return self.render("home.html")
 
+    def privacy(self):
+        """Public privacy notice: what personal data CodeExam collects, why, how long
+        it is kept, and how a user can ask for a copy or deletion."""
+        return self.render("privacy.html")
+
     def avatar(self, user_id):
         """The user's uploaded photo, or a generated initials avatar when none is uploaded."""
         user = User.find_by_id(user_id)
