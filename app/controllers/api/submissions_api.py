@@ -10,7 +10,8 @@ from app.models.question import Question
 from app.models.submission import Submission
 from app.models.submission_result import SubmissionResult
 from app.models.test_case import TestCase
-from app.services.sessions import SessionRefused, require_active_session
+from app.services.sessions import (SessionRefused, lock_active_session,
+                                   require_active_session)
 
 MAX_CODE_CHARS = 20000
 
@@ -49,7 +50,13 @@ class SubmissionsApiController:
         if not TestCase.all_for_question(question.id):
             return error("This question has no tests yet.", status=409)
 
-        submission = Submission.create_queued(session.id, question.id, code)
+        db = Submission.db()
+        try:
+            with db.transaction():
+                lock_active_session(db, session.id)
+                submission = Submission.create_queued(session.id, question.id, code)
+        except SessionRefused as refused:
+            return error(refused.message, status=refused.status)
         return jsonify({"submission_id": submission.id, "status": submission.status}), 202
 
     def get(self, submission_id):

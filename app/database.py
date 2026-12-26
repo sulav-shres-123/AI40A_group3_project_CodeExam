@@ -5,6 +5,13 @@ import pymysql
 from flask import current_app, g
 
 
+# All times in UTC, and READ COMMITTED instead of MySQL's default REPEATABLE READ. The default
+# also locks the gaps between rows, so when a class pressed Submit together the transactions
+# blocked each other and MySQL cancelled some of them as deadlocks (docs/results/README.md).
+SESSION_SETTINGS = ("SET SESSION time_zone = '+00:00',"
+                    " SESSION transaction_isolation = 'READ-COMMITTED'")
+
+
 class Database:
     def __init__(self):
         cfg = current_app.config
@@ -17,7 +24,7 @@ class Database:
             cursorclass=pymysql.cursors.DictCursor,   # rows come back as dicts
             autocommit=False,
             charset="utf8mb4",
-            init_command="SET time_zone = '+00:00'",  # all times in UTC
+            init_command=SESSION_SETTINGS,
         )
         self.__depth    = 0   # how many transaction() blocks are open right now
 
