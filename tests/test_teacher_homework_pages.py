@@ -52,7 +52,7 @@ def test_homework_list_shows_only_the_teachers_assignments(
     assert "Week 1" in page
     assert "CS204" in page
     assert "1 question" in page
-    assert "22 Dec 2026, 12:00 UTC" in page
+    assert "2026-12-22 12:00 UTC" in page
     assert f'href="/teacher/homework/{homework_id}"' in page
     assert "Another teacher&#39;s homework" not in page
     assert "CS999" not in page

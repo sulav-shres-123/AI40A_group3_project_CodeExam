@@ -5,17 +5,18 @@
 {% endblock %}
 
 {% block teacher_content %}
-<section class="homework-page">
-  <header class="homework-head">
+<div class="homework-page">
+  <div class="page-head">
     <div>
-      <p class="homework-kicker">Teacher homework</p>
       <h1>Homework</h1>
-      <p class="muted">Assign practice questions to a class and see who has attempted them.</p>
+      <p class="lede">Assign practice questions to a class and see who has attempted them.</p>
     </div>
-    <a class="btn primary" id="assignHomeworkLink" href="{{ url_for('teacher.assign_homework') }}">Assign homework</a>
-  </header>
-
-  {% include "partials/_flash.html" %}
+    <div class="actions">
+      <a class="btn btn-primary" id="assignHomeworkLink" href="{{ url_for('teacher.assign_homework') }}">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Assign homework
+      </a>
+    </div>
+  </div>
 
   {% if homeworks %}
     <div class="homework-list" id="homeworkList">
@@ -31,7 +32,7 @@
                 <dt>Due</dt>
                 <dd>
                   {% if item.due_at %}
-                    <time datetime="{{ item.due_at.isoformat() }}Z">{{ item.due_at.strftime('%d %b %Y, %H:%M') }} UTC</time>
+                    {{ item.due_at|local_time }}
                   {% else %}
                     No due date
                   {% endif %}
@@ -48,11 +49,12 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="homework-empty" id="homeworkEmpty">
-      <h2>No homework assigned yet</h2>
-      <p class="muted">Create a homework assignment for one of your classes. Students will see it on their dashboard until the due date.</p>
-      <a class="btn primary" href="{{ url_for('teacher.assign_homework') }}">Assign your first homework</a>
+    <div class="panel empty" id="homeworkEmpty">
+      <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-cal"/></svg></span>
+      <p class="empty-title">No homework assigned yet</p>
+      <p>Create a homework assignment for one of your classes. Students will see it on their dashboard until the due date.</p>
+      <a class="btn btn-primary" href="{{ url_for('teacher.assign_homework') }}">Assign your first homework</a>
     </div>
   {% endif %}
-</section>
+</div>
 {% endblock %}
