@@ -1,3 +1,7 @@
+> **This is the plan we started with, kept as a record.** It is not how the system works today: for
+> example, it describes SQLAlchemy, 18 tables and a 21-week schedule. For the current system see the
+> [README](../README.md) and [architecture.md](architecture.md), which also explains what changed and why.
+
 # CodeExam — Project Plan
 
 A browser-based coding exam **and learning platform**, built on the same editor and execution pipeline. Students write and run real code during the exam; the system grades it against hidden test cases automatically, and teachers review, override and export instead of reading handwritten code on paper. Outside of exams, the same platform gives students an untimed practice mode, teacher-assigned homework, student-authored practice questions, class discussion boards, and an AI assistant that hints rather than answers — with a matching AI-assisted monitoring layer inside the exam itself, every detection of which is flagged for a teacher to review before anything happens to a student.

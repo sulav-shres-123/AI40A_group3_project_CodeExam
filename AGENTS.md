@@ -1,7 +1,7 @@
 # AGENTS.md — CodeExam project rules
 
-Rules for anyone (human or AI) changing this repository. The long-term plan lives in
-`README.md`; this file records how the code is actually written here.
+Rules for anyone (human or AI) changing this repository. The design and
+its reasons are in `docs/architecture.md`; this file records how the code is written here.
 
 ## Stack
 
@@ -80,10 +80,11 @@ tests/                 pytest; conftest.py owns the test DB
 
 ## Git
 
-- Branches: `feat/<issue>-<slug>` off `develop`; squash-merge into `develop`, `main` is protected.
+- Branches: one per user story, made from `dev` and merged back into `dev` through a pull request.
+  `main` only receives a release from `dev` at the end of each sprint.
 - Commits use Conventional Commits: `feat(grading): add partial credit scoring`,
   `fix(sessions): use server clock for deadline`.
-- Reference the GitHub issue in the PR. One review from someone who did not write the code.
+- Name the user story (e.g. `US-26`) in the PR. One review from someone who did not write the code.
 - Keep changes scoped; do not opportunistically reformat unrelated files.
 
 ## Before you say you are done
