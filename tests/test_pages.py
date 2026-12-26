@@ -41,6 +41,14 @@ def test_signed_in_roles_can_read_privacy_notice(client, login, role):
     assert b'href="/privacy"' in page.data
 
 
+@pytest.mark.parametrize("role", (STUDENT, TEACHER, ADMIN))
+def test_account_menu_links_to_privacy_and_accessibility(client, login, role):
+    login(role)
+    page = client.get("/", follow_redirects=True).data
+    assert b'href="/privacy"' in page
+    assert b'href="/accessibility"' in page
+
+
 def test_login_form_posts_real_fields(client):
     page = client.get("/login").data
     assert b'method="post"' in page

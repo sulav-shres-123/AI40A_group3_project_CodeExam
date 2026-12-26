@@ -28,6 +28,7 @@ The main changes in each sprint. The format follows [Keep a Changelog](https://k
 - Submissions failed with a database deadlock when a whole class submitted together
 - Submissions used up all their grading attempts while Judge0 was off
 - An answer could be submitted twice when the deadline passed during a submit
+- The privacy page didn't open. It and the accessibility page are now in the account menu
 
 ### Security
 

@@ -73,7 +73,7 @@ tried each question. Questions that students write wait in **Practice moderation
 |---|---|
 | Create a teacher or student, or reset a password | **Users**. The temporary password is shown **once**, so copy it |
 | Create a class or move a student | **Classes** |
-| Add a whole class at once | **Roster Upload**, with a CSV that has `name` and `email` columns |
+| Add a whole class at once | **Roster Upload**, with a CSV that has `name` and `email` columns. [sample_roster.csv](../sample_roster.csv) is an example, with some wrong rows on purpose |
 | See who changed what | **Audit Log** |
 
 Turning off an account signs that person out at once and keeps their work. In a class list upload, wrong rows are skipped and
