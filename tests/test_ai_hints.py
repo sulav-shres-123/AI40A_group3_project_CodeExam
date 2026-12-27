@@ -334,12 +334,12 @@ def test_no_ai_route_lives_under_exams_or_sessions(app):
 
 
 @pytest.mark.parametrize("body, field", [
-    ({"code": "x"}, "question_id"),
-    ({"question_id": "abc"}, "question_id"),
-    ({"question_id": 1, "code": 5}, "code"),
-    ({"question_id": 1, "code": "x" * 20001}, "code"),
-    ({"question_id": 1, "message": "m" * 501}, "message"),
-    ({"question_id": 1, "homework_id": "no"}, "homework_id"),
+    ({"code": "x", "ai_transfer_consent": True}, "question_id"),
+    ({"question_id": "abc", "ai_transfer_consent": True}, "question_id"),
+    ({"question_id": 1, "code": 5, "ai_transfer_consent": True}, "code"),
+    ({"question_id": 1, "code": "x" * 20001, "ai_transfer_consent": True}, "code"),
+    ({"question_id": 1, "message": "m" * 501, "ai_transfer_consent": True}, "message"),
+    ({"question_id": 1, "homework_id": "no", "ai_transfer_consent": True}, "homework_id"),
 ])
 def test_bad_input_is_rejected(client, login, fake_openrouter, monkeypatch, body, field):
     set_now(monkeypatch, NOW)

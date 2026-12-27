@@ -1,7 +1,7 @@
 """Who is logged in, and decorators that protect pages: login_required, role_required, admin_required."""
 from functools import wraps
 
-from flask import abort, g, jsonify, redirect, request, session, url_for
+from flask import abort, current_app, g, jsonify, redirect, request, session, url_for
 
 from app.models.user import User
 
@@ -47,6 +47,8 @@ def require_password_change():
 
 def require_privacy_acknowledgement():
     """Require signed-in users to acknowledge the current privacy notice once per version."""
+    if not current_app.config.get("PRIVACY_ACKNOWLEDGEMENT_REQUIRED", True):
+        return None
     user = g.get("user")
     if user is None:
         return None

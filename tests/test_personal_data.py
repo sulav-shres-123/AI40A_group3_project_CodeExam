@@ -1,8 +1,14 @@
 """Personal-data export and deletion/deactivation requests."""
 import json
 
-from app.auth import PRIVACY_NOTICE_VERSION
+import pytest
+
 from tests.conftest import STUDENT
+
+
+@pytest.fixture(autouse=True)
+def enforce_privacy_gate(app):
+    app.config["PRIVACY_ACKNOWLEDGEMENT_REQUIRED"] = True
 
 
 def acknowledge(client):

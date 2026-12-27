@@ -1,5 +1,6 @@
 """Read-only personal-data export and controlled erasure requests."""
 import json
+from decimal import Decimal
 
 from flask import Response
 
@@ -60,6 +61,8 @@ class PersonalDataExport:
             return {key: PersonalDataExport._json_types(item) for key, item in value.items()}
         if isinstance(value, list):
             return [PersonalDataExport._json_types(item) for item in value]
+        if isinstance(value, Decimal):
+            return float(value)
         if hasattr(value, "isoformat"):
             return value.isoformat()
         return value
