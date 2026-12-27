@@ -15,9 +15,9 @@ What an administrator does when someone asks to see, correct, export or delete t
 
 | Request | What to do |
 |---|---|
-| **See or export** | Copy their rows to CSV or JSON. Leave out the password hash. There is no export button yet, so someone with database access does this |
+| **See or export** | The user may export account-owned data as JSON from `/account/data`; administrators may also use the same approved process for a verified request. Leave out password hashes and other people's data |
 | **Correct** | Change a name or email on the **Users** page. The change is added to the audit log |
-| **Delete** | Turn off the account first. Then delete or anonymise what the College doesn't have to keep |
+| **Delete** | The user may request it from `/account/data`, with exact-text confirmation. The account is deactivated and the request is audited; then delete or anonymise only what the College is not required to keep |
 | **Object** | Consider objections to similarity checking or integrity events case by case. A teacher can turn similarity checking off for an exam |
 
 ## Before replying

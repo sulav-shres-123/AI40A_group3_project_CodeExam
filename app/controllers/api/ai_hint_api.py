@@ -41,6 +41,9 @@ class AiHintApiController(BaseController):
         data, failure = self.json_body()
         if failure:
             return failure
+        if data.get("ai_transfer_consent") is not True:
+            return self.error("Consent is required before code is sent to the outside AI service.",
+                              status=400)
         student_id = self.current_user.id
         if ExamSession.active_for_student(student_id, clock.now()):
             return self.error(EXAM_BLOCKED, status=403)

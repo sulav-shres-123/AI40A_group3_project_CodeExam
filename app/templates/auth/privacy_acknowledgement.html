@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Privacy notice acknowledgement · CodeExam{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+{% endblock %}
+{% block body %}
+<div class="auth">
+  <aside class="auth-side field-host" data-field="bottom">
+    <a class="brand" href="{{ url_for('main.privacy') }}"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam privacy notice"></a>
+    <p class="auth-say is-long">Before continuing, review how CodeExam handles data.</p>
+  </aside>
+
+  <main class="auth-main field-host" data-field="top" id="main">
+    <div class="auth-card data-field-clear">
+      <h1>Privacy notice</h1>
+      <p class="lede">Please review the notice and explicitly acknowledge that you have seen it.</p>
+      {% if error %}<p class="form-error error-text" role="alert">{{ error }}</p>{% endif %}
+
+      <p><a href="{{ url_for('main.privacy') }}" target="_blank" rel="noopener">Read the complete privacy notice</a>. It opens in a new tab.</p>
+
+      <form method="post" action="{{ url_for('auth.privacy_acknowledgement') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group field">
+          <label>
+            <input type="checkbox" name="acknowledge_privacy" value="yes" required>
+            I have read the privacy notice for {{ privacy_notice_version }}.
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary full">Acknowledge and continue</button>
+      </form>
+
+      <form method="post" action="{{ url_for('auth.logout') }}" class="auth-logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-ghost full">Log out</button>
+      </form>
+    </div>
+  </main>
+</div>
+{% endblock %}

@@ -14,6 +14,8 @@ from app.models.school_class import SchoolClass
 from app.models.user import User
 from app.services.profile_photo import PhotoError, prepare_profile_photo
 from app.services.rate_limit import limiter_for
+from app.services.personal_data import personal_data_json_response
+from app.auth import PRIVACY_NOTICE_VERSION
 
 GENERIC_LOGIN_ERROR = "Wrong email or password."
 DEACTIVATED_ERROR = ("This account has been deactivated. Ask your administrator if you"
@@ -146,6 +148,55 @@ class AuthController(BaseController):
             self.audit("user.password_changed", "user", user.id)
         self.flash_message("Your new password is saved.")
         return self.redirect_to("main.home")
+
+    def privacy_acknowledgement(self):
+        """Require explicit acknowledgement of the current public privacy notice."""
+        user = self.current_user
+        if request.method == "GET":
+            return self.render("auth/privacy_acknowledgement.html",
+                               privacy_notice_version=PRIVACY_NOTICE_VERSION)
+
+        if self.form_value("acknowledge_privacy") != "yes":
+            return self.render("auth/privacy_acknowledgement.html",
+                               privacy_notice_version=PRIVACY_NOTICE_VERSION,
+                               error="Tick the acknowledgement to continue."), 400
+
+        with self.transaction():
+            user.acknowledge_privacy(PRIVACY_NOTICE_VERSION)
+            self.audit("user.privacy_acknowledged", "user", user.id,
+                       details={"privacy_notice_version": PRIVACY_NOTICE_VERSION})
+        self.flash_message("Privacy notice acknowledged.")
+        return self.redirect_to("main.home")
+
+    def personal_data_export(self):
+        """Download the logged-in user's own personal-data export as JSON."""
+        user = self.current_user
+        with self.transaction():
+            self.audit("user.data_exported", "user", user.id,
+                       details={"format": "application/json"})
+        return personal_data_json_response(user)
+
+    def personal_data(self):
+        """Self-service export and a clearly explained erasure/deactivation request."""
+        user = self.current_user
+        if request.method == "GET":
+            return self.render("auth/personal_data.html")
+
+        if self.form_value("action") == "request_deletion":
+            confirm = self.form_value("confirm_deletion")
+            if confirm != "DELETE MY ACCOUNT":
+                return self.render("auth/personal_data.html",
+                                   error="Type DELETE MY ACCOUNT to confirm."), 400
+            with self.transaction():
+                user.set_active(False)
+                self.audit("user.deletion_requested", "user", user.id,
+                           details={"effect": "account_deactivated_pending_review",
+                                    "preserved_for": "academic_records_and_legal_review"})
+            session.clear()
+            self.flash_message("Deletion requested. The account is deactivated and sent for review.")
+            return self.redirect_to("auth.login")
+
+        return self.render("auth/personal_data.html", error="Unknown data action."), 400
 
     def profile_photo(self):
         """Upload or remove the logged-in user's own profile photo."""

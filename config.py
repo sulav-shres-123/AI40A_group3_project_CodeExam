@@ -116,6 +116,10 @@ LOGIN_FAIL_LIMIT = int(os.getenv("LOGIN_FAIL_LIMIT", "5"))
 LOGIN_FAIL_LIMIT_PER_ADDRESS = int(os.getenv("LOGIN_FAIL_LIMIT_PER_ADDRESS", "50"))
 LOGIN_FAIL_WINDOW_SECONDS = float(os.getenv("LOGIN_FAIL_WINDOW_SECONDS", "300"))
 
+# Access gates. Signed-in users must acknowledge the current privacy notice before using
+# the app; tests that are not about this gate switch it off in the test config.
+PRIVACY_ACKNOWLEDGEMENT_REQUIRED = True
+
 # CSRF protection (Flask-WTF). Tests switch it off.
 WTF_CSRF_ENABLED = True
 # The token lasts as long as the login session instead of Flask-WTF's default of one hour,

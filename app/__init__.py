@@ -3,7 +3,8 @@ from flask import Flask, g, jsonify, render_template, request
 from flask_wtf.csrf import CSRFProtect
 
 import config
-from app.auth import load_current_user, require_password_change
+from app.auth import (load_current_user, require_password_change,
+                      require_privacy_acknowledgement)
 from app.database import close_db
 
 csrf = CSRFProtect()
@@ -18,6 +19,7 @@ def create_app(test_config=None):
     csrf.init_app(app)                      # every POST needs a CSRF token
     app.before_request(load_current_user)   # g.user = who is logged in (or None)
     app.before_request(require_password_change)   # temporary password -> set your own first
+    app.before_request(require_privacy_acknowledgement)
     app.teardown_appcontext(close_db)       # always close the DB connection
 
     from app.services.timefmt import local_time

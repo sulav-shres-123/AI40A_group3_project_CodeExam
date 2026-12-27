@@ -88,7 +88,8 @@ def set_now(monkeypatch, moment):
 
 
 def ask(client, question_id, **extra):
-    body = {"question_id": question_id, "code": STUDENT_CODE}
+    body = {"question_id": question_id, "code": STUDENT_CODE,
+            "ai_transfer_consent": True}
     body.update(extra)
     return client.post(URL, json=body)
 
@@ -99,6 +100,19 @@ def hint_count(app):
 
 
 # ---------------------------------------------------------------- success
+
+
+def test_hint_requires_explicit_ai_transfer_consent(client, login, world,
+                                                    fake_openrouter):
+    login(STUDENT)
+    response = client.post(URL, json={
+        "question_id": world["practice"],
+        "code": STUDENT_CODE,
+    })
+
+    assert response.status_code == 400
+    assert "Consent is required" in response.get_json()["message"]
+    assert fake_openrouter.calls == []
 
 
 def test_student_gets_a_hint_with_its_code_version(client, login, app, world,
@@ -320,12 +334,12 @@ def test_no_ai_route_lives_under_exams_or_sessions(app):
 
 
 @pytest.mark.parametrize("body, field", [
-    ({"code": "x"}, "question_id"),
-    ({"question_id": "abc"}, "question_id"),
-    ({"question_id": 1, "code": 5}, "code"),
-    ({"question_id": 1, "code": "x" * 20001}, "code"),
-    ({"question_id": 1, "message": "m" * 501}, "message"),
-    ({"question_id": 1, "homework_id": "no"}, "homework_id"),
+    ({"code": "x", "ai_transfer_consent": True}, "question_id"),
+    ({"question_id": "abc", "ai_transfer_consent": True}, "question_id"),
+    ({"question_id": 1, "code": 5, "ai_transfer_consent": True}, "code"),
+    ({"question_id": 1, "code": "x" * 20001, "ai_transfer_consent": True}, "code"),
+    ({"question_id": 1, "message": "m" * 501, "ai_transfer_consent": True}, "message"),
+    ({"question_id": 1, "homework_id": "no", "ai_transfer_consent": True}, "homework_id"),
 ])
 def test_bad_input_is_rejected(client, login, fake_openrouter, monkeypatch, body, field):
     set_now(monkeypatch, NOW)

@@ -61,6 +61,7 @@ def app(tmp_path, request):
         "TESTING": True,
         "MYSQL_DATABASE": TEST_DB,
         "WTF_CSRF_ENABLED": False,      # tests don't send CSRF tokens
+        "PRIVACY_ACKNOWLEDGEMENT_REQUIRED": False,   # privacy tests turn the gate back on
         "SESSION_COOKIE_SECURE": False,
         "MAIL_BACKEND": "memory",       # emails land in app.extensions["mail_outbox"]
         "APP_BASE_URL": "http://codeexam.test",

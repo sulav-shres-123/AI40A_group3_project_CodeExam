@@ -13,12 +13,14 @@ from app.models.base_model import BaseModel
 class User(BaseModel):
     TABLE = "users"
     COLUMNS = ("id", "name", "email", "password_hash", "role", "active",
-               "must_change_password", "profile_photo")
+               "must_change_password", "profile_photo", "privacy_acknowledged_at",
+               "privacy_notice_version")
     DEFAULT_ORDER = "role, name, id"          # list_all() is inherited and uses this
     ROLES = ("student", "teacher", "admin")
 
     def __init__(self, id, name, email, password_hash, role, active,
-                 must_change_password=False, profile_photo=None):
+                 must_change_password=False, profile_photo=None,
+                 privacy_acknowledged_at=None, privacy_notice_version=None):
         self.id = id
         self.name = name
         self.email = email
@@ -27,6 +29,8 @@ class User(BaseModel):
         self.active = bool(active)
         self.must_change_password = bool(must_change_password)
         self.profile_photo = profile_photo
+        self.privacy_acknowledged_at = privacy_acknowledged_at
+        self.privacy_notice_version = privacy_notice_version
 
     # from_row, find_by_id, list_all, delete: inherited from BaseModel
 
@@ -65,6 +69,16 @@ class User(BaseModel):
     def set_password(self, new_password):
         """The user's own new password: hash it and clear the temporary-password flag."""
         self.save(password_hash=generate_password_hash(new_password), must_change_password=0)
+
+    def acknowledge_privacy(self, version):
+        """Persist the notice version. The database supplies the acknowledgement time."""
+        from app.database import get_db
+        get_db().execute(
+            "UPDATE users SET privacy_acknowledged_at = NOW(), "
+            "privacy_notice_version = %s WHERE id = %s",
+            (version, self.id))
+        self.privacy_acknowledged_at = True
+        self.privacy_notice_version = version
 
     def reset_temporary_password(self):
         """Give the account a new temporary password (admin reset). Returns it once."""

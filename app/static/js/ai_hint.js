@@ -14,6 +14,7 @@
   const statusLine = $("aiHintStatus");
   const leftBadge = $("aiHintLeft");
   const list = $("aiHintList");
+  const consentBox = $("aiHintConsent");
 
   const ASK_LABEL = "Get a hint";
   const STALE_CHECK_MS = 1500;
@@ -63,7 +64,8 @@
 
   function syncButton() {
     const paused = Date.now() < pausedUntil;
-    askButton.disabled = busy || paused;
+    const consentGiven = consentBox ? consentBox.checked : false;
+    askButton.disabled = busy || paused || !consentGiven;
     askButton.textContent = busy ? "Getting a hint…" : ASK_LABEL;
   }
 
@@ -148,11 +150,18 @@
     if (!now.questionId) { setStatus(MESSAGES.noQuestion, "warn"); return; }
 
     const sentCode = now.code;
+    if (!consentBox || !consentBox.checked) {
+      setStatus("Tick the consent box before sending code to the outside AI service.", "warn");
+      consentBox?.focus();
+      return;
+    }
+
     const body = {
       question_id: now.questionId,
       code: sentCode,
       run_output: now.runOutput || "",
-      message: messageBox.value.trim()
+      message: messageBox.value.trim(),
+      ai_transfer_consent: true
     };
     if (now.homeworkId) body.homework_id = now.homeworkId;
 
@@ -201,6 +210,7 @@
   }
 
   askButton.addEventListener("click", askForHint);
+  consentBox?.addEventListener("change", syncButton);
   messageBox.addEventListener("keydown", (event) => {
     // Ctrl/Cmd+Enter in the question box asks, like Run code does in the editor.
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
