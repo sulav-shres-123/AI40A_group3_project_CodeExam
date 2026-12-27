@@ -1,0 +1,37 @@
+{% extends "admin/_layout.html" %}
+{% from "admin/_audit_table.html" import audit_table with context %}
+{% block title %}Admin Dashboard · CodeExam{% endblock %}
+{% block admin_content %}
+<div class="page-head head-band field-host" data-field="right" data-calm>
+  <div data-field-clear>
+    <h1>Overview</h1>
+    <p class="lede">Users, classes and rosters across CodeExam.</p>
+  </div>
+  <div class="actions" data-field-stop>
+    <a class="btn" href="{{ url_for('admin.roster') }}"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload roster</a>
+    <a class="btn btn-primary" href="{{ url_for('admin.users') }}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add a person</a>
+  </div>
+</div>
+
+<div class="panel admin-facts">
+  <dl class="facts big">
+    <div><dt>Users</dt><dd>{{ stats.users }}{% if stats.inactive %}<small>{{ stats.inactive }} inactive</small>{% endif %}</dd></div>
+    <div><dt>Students</dt><dd>{{ stats.students }}</dd></div>
+    <div><dt>Teachers</dt><dd>{{ stats.teachers }}</dd></div>
+    <div><dt>Classes</dt><dd>{{ stats.classes }}</dd></div>
+  </dl>
+</div>
+
+<section class="panel panel-flush" id="audit" aria-labelledby="auditTitle">
+  <div class="panel-head audit-head"><h2 id="auditTitle">Recent activity</h2>{% if recent_audit %}<a class="btn btn-sm" href="{{ url_for('admin.audit') }}">Open the audit log</a>{% endif %}</div>
+  {% if recent_audit %}
+  {{ audit_table(recent_audit) }}
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg></span>
+    <p class="empty-title">No activity yet</p>
+    <p>Changes to users, classes and rosters show up here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

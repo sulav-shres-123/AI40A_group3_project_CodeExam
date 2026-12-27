@@ -1,0 +1,56 @@
+# Judge0 CE v1.13.1, the sandbox that runs student code (US-21).
+# Based on the official release file, with one change: the API port is published on 127.0.0.1 only,
+# so nothing outside this computer can reach Judge0. Never open port 2358 to the internet.
+#
+# Start:  docker compose up -d        (from this judge0/ folder, after creating judge0.conf)
+# Stop:   docker compose down
+# Logs:   docker compose logs -f workers
+
+x-logging:
+  &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 100M
+
+services:
+  server:
+    image: judge0/judge0:1.13.1
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    ports:
+      - "127.0.0.1:2358:2358"
+    privileged: true      # Judge0 needs this to build its isolate sandboxes
+    <<: *default-logging
+    restart: always
+
+  workers:
+    image: judge0/judge0:1.13.1
+    command: ["./scripts/workers"]
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    privileged: true
+    <<: *default-logging
+    restart: always
+
+  # Judge0's own internal queue database. This is NOT our app database (ours is MySQL).
+  db:
+    image: postgres:16.2
+    env_file: judge0.conf
+    volumes:
+      - data:/var/lib/postgresql/data/
+    <<: *default-logging
+    restart: always
+
+  redis:
+    image: redis:7.2.4
+    command: [
+      "bash", "-c",
+      'docker-entrypoint.sh --appendonly no --requirepass "$$REDIS_PASSWORD"'
+    ]
+    env_file: judge0.conf
+    <<: *default-logging
+    restart: always
+
+volumes:
+  data:

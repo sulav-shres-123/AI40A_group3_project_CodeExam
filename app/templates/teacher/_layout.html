@@ -1,0 +1,8 @@
+{% extends "app_shell.html" %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher_dashboard.css') }}">
+{% endblock %}
+{% block sidebar %}{% include "teacher/_sidebar.html" %}{% endblock %}
+{% block content %}{% block teacher_content %}{% endblock %}{% endblock %}
+{% block scripts %}{% block teacher_scripts %}{% endblock %}{% endblock %}

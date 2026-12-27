@@ -1,0 +1,16 @@
+{% extends "teacher/_layout.html" %}
+{% block title %}Class discussion · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/discussion.css') }}">
+{% endblock %}
+{% block teacher_content %}
+{% set count = school_class.student_count %}
+{% with board_title="Class discussion",
+        board_lede=school_class.name ~ " " ~ school_class.section ~ ", " ~ count ~ " student" ~ ("" if count == 1 else "s"),
+        board_crumb_href=url_for('teacher.classes'), board_crumb_text="Back to classes" %}
+{% include "partials/_discussion_board.html" %}
+{% endwith %}
+{% endblock %}
+{% block teacher_scripts %}
+<script src="{{ url_for('static', filename='js/discussion.js') }}"></script>
+{% endblock %}

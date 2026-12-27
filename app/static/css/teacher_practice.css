@@ -1,0 +1,28 @@
+/* Teacher practice authoring. Shared form, panel and list styles come from app.css. */
+.practice-author-grid { align-items: start; margin-bottom: var(--s6); }
+.practice-tests-field { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+.practice-author-grid .test-table textarea { font: var(--fs-12)/1.5 var(--font-code); }
+.practice-authored-card .row-actions { display: flex; gap: var(--s1); flex-shrink: 0; }
+.practice-authored-card.is-editing { box-shadow: inset 3px 0 0 var(--accent); }
+.icon-btn { padding: 0; width: 32px; justify-content: center; }
+.icon-btn .icon { margin: 0; }
+.icon-btn.q-up .icon { transform: rotate(180deg); }
+.panel-pad { padding: 0 var(--s6); }
+.panel-pad:has(> [hidden] + [hidden]) { display: none; }
+.practice-skeleton { display: block; height: 72px; margin-bottom: var(--s6); }
+.practice-skeleton[hidden], .alert[hidden] { display: none; }
+.practice-authored-list:empty { display: none; }
+.practice-authored-list .main-col span { display: block; font-size: var(--fs-12); color: var(--text-3); }
+.practice-authored-list.is-inset > li { padding-left: 0; padding-right: 0; }
+
+.practice-sets-grid { align-items: start; }
+.practice-set-chosen-title { font-size: var(--fs-12); color: var(--text-3); margin: var(--s3) 0 var(--s2); }
+.practice-set-chosen-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.practice-set-chosen-item { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2); border: 1px solid var(--line); border-radius: var(--r-control); }
+.practice-set-order { font: 600 var(--fs-12) var(--font-code); color: var(--text-3); width: 1.5em; text-align: right; }
+.practice-set-chosen-name { flex: 1; min-width: 0; }
+.practice-set-question-order { margin-top: var(--s1); }
+
+@media (max-width: 720px) {
+  .practice-authored-card { flex-wrap: wrap; }
+}

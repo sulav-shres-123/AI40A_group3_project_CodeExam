@@ -1,0 +1,20 @@
+{
+  "sessions": 20000,
+  "runs": 200,
+  "without": {
+    "index": false,
+    "key_used": "PRIMARY",
+    "access": "index",
+    "rows_examined_estimate": 50,
+    "extra": "Using where",
+    "median_ms": 34.416
+  },
+  "with": {
+    "index": true,
+    "key_used": "idx_es_sweep",
+    "access": "range",
+    "rows_examined_estimate": 1,
+    "extra": "Using index condition; Using filesort",
+    "median_ms": 0.207
+  }
+}

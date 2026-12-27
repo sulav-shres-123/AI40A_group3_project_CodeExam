@@ -1,0 +1,43 @@
+/* Live monitor (teacher and admin). Shared components come from app.css. */
+.monitor-page .actions { align-items: flex-end; }
+.monitor-picker { min-width: 240px; margin: 0; }
+.monitor-summary-panel { margin-bottom: var(--s6); }
+.monitor-meter { margin-top: var(--s5); }
+.monitor-grid { align-items: start; }
+.monitor-error { padding: 0 var(--s6) var(--s4); }
+.monitor-error[hidden] { display: none; }
+.monitor-skeleton { display: block; height: 96px; }
+.monitor-empty { padding: var(--s6); color: var(--text-3); }
+
+.monitor-table tr.is-not-started .title { color: var(--text-2); }
+.monitor-table .time-low { color: var(--warn); font-weight: 600; }
+.flag-zero { color: var(--text-3); }
+
+.sort-btn {
+  display: inline-flex; align-items: center; gap: var(--s1);
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+}
+.sort-btn .sort-icon { width: 14px; height: 14px; opacity: .45; transition: transform var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
+.is-sorted .sort-btn .sort-icon { opacity: 1; }
+.is-asc .sort-btn .sort-icon { transform: rotate(180deg); }
+
+.flag-count-btn {
+  display: inline-flex; align-items: center; gap: var(--s1);
+  font: inherit; color: var(--text); background: none; border: 0; padding: 2px 0; cursor: pointer;
+}
+.flag-count-btn:hover strong { color: var(--accent); }
+.flag-count-btn .caret { width: 14px; height: 14px; color: var(--text-3); transition: transform var(--dur-short) var(--ease-out); }
+.flag-count-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+
+.breakdown-row td { background: var(--surface-2); }
+.flag-breakdown { display: grid; gap: var(--s2); padding: var(--s1) 0; }
+.breakdown-title { font-size: var(--fs-12); color: var(--text-3); }
+.flag-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.flag-list li { display: inline-flex; gap: var(--s2); font-size: var(--fs-14); }
+
+.feed[hidden], #feedEmpty[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sort-btn .sort-icon, .flag-count-btn .caret { transition: none; }
+}
+.monitor-grid .feed { max-height: 520px; overflow-y: auto; }

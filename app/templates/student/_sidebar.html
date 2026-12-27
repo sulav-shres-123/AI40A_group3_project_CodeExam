@@ -1,0 +1,14 @@
+{# Student links, as in the mockup. "N open" counts the exams open to the student right now. #}
+{% set n = nav_counts() %}
+{% macro link(page, href, icon, label, extra='') -%}
+<li><a class="nav-link" href="{{ href }}"{% if active_page == page %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#{{ icon }}"/></svg><span class="nav-label">{{ label }}</span>{{ extra }}</a></li>
+{%- endmacro %}
+<ul>
+  {{ link('dashboard', url_for('student.dashboard'), 'i-home', 'Dashboard') }}
+  {{ link('exams', url_for('student.exams'), 'i-exam', 'My Exams', (('<span class="live">' ~ n.open_exams ~ ' open</span>')|safe) if n.open_exams else '') }}
+  {{ link('classes', url_for('student.classes'), 'i-users', 'My Classes') }}
+  {{ link('practice', url_for('student.practice_bank'), 'i-code', 'Practice & Homework') }}
+  {{ link('practice_history', url_for('student.practice_history'), 'i-clock', 'Practice history') }}
+  {{ link('submissions', url_for('student.submissions'), 'i-inbox', 'Submissions & Feedback') }}
+  {{ link('discussion', url_for('student.discussion'), 'i-chat', 'Discussion') }}
+</ul>

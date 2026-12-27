@@ -1,0 +1,11 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Live monitor · {{ exam.title }} · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/live_monitor.css') }}">
+{% endblock %}
+{% block admin_content %}
+{% include "partials/_live_monitor.html" %}
+{% endblock %}
+{% block admin_scripts %}
+<script src="{{ url_for('static', filename='js/live_monitor.js') }}"></script>
+{% endblock %}

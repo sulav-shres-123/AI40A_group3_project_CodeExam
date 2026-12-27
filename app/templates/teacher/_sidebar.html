@@ -1,0 +1,18 @@
+{# Teacher links, as in the mockup. "N live" counts this teacher's exams that are open right now
+   (teacher_dashboard.js keeps it current); the moderation figure is questions waiting for review. #}
+{% set n = nav_counts() %}
+{% set on_discussion = school_class is defined and school_class %}
+{% if active_page == 'monitor' and exam %}{% set monitor_url = url_for('teacher.exam_monitor', exam_id=exam.id) %}
+{% elif n.monitor_exam_id %}{% set monitor_url = url_for('teacher.exam_monitor', exam_id=n.monitor_exam_id) %}
+{% else %}{% set monitor_url = url_for('teacher.dashboard') %}{% endif %}
+<ul>
+  <li><a class="nav-link" id="navDashboard" href="{{ url_for('teacher.dashboard') if extension_page or active_page != 'dashboard' else '#dashboard' }}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-exam"/></svg><span class="nav-label">Dashboard</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('teacher.question_bank') }}"{% if active_page == 'question_bank' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="nav-label">Question Bank</span></a></li>
+  <li><a class="nav-link" id="navMonitor" href="{{ monitor_url }}"{% if active_page == 'monitor' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span class="nav-label">Live Monitor</span><span class="live" id="navLive"{% if not n.live_exams %} hidden{% endif %}><span id="navLiveCount">{{ n.live_exams or 0 }} live</span></span></a></li>
+  <li><a class="nav-link" href="{{ url_for('teacher.grading') }}"{% if active_page == 'grading' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-grade"/></svg><span class="nav-label">Grading &amp; Overrides</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('teacher.classes') }}"{% if active_page == 'classes' and not on_discussion %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Classes &amp; Roster</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('teacher.practice_bank') }}"{% if active_page == 'practice_bank' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span class="nav-label">Practice questions</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('teacher.practice_moderation') }}"{% if active_page == 'moderation' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-check-list"/></svg><span class="nav-label">Practice moderation</span>{% if n.pending_reviews %}<span class="count">{{ n.pending_reviews }}</span>{% endif %}</a></li>
+  <li><a class="nav-link" id="navHomework" href="{{ url_for('teacher.homework_list') }}"{% if active_page == 'homework' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-cal"/></svg><span class="nav-label">Homework</span></a></li>
+  <li><a class="nav-link" href="{{ url_for('teacher.classes', class_id=n.first_class_id) if n.first_class_id else url_for('teacher.classes') }}"{% if on_discussion %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span class="nav-label">Discussion</span></a></li>
+</ul>

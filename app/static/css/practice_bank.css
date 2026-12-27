@@ -1,0 +1,10 @@
+/* Practice & Homework (/practice and /student/practice). Components come from app.css;
+   these are the few page-only measurements. */
+.hw-meter { margin-top: var(--s2); max-width: 220px; }
+.panel-note { margin: 0; padding: var(--s5) var(--s6); }
+.bank-filters { padding: var(--s5) var(--s6); gap: var(--s3); align-items: flex-end; flex-wrap: wrap; }
+.bank-filters .field { margin: 0; }
+.bank-field-wide { min-width: 160px; }
+.bank-field { min-width: 140px; }
+.bank-alert { margin: 0 var(--s6) var(--s5); }
+#practiceSetsSection > .section-title:first-child { margin-top: var(--s8); }

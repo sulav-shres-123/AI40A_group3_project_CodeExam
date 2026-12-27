@@ -1,0 +1,5 @@
+/* Submit a practice question (/practice/new). Components come from app.css. */
+.author-tests { border: 0; padding: 0; margin: var(--s4) 0 0; }
+.author-tests textarea { min-height: 38px; width: 100%; }
+.starter-input { display: block; width: 100%; padding: var(--s3) var(--s4); border: 0; resize: vertical; }
+.panel-note { margin: 0; padding: var(--s5) var(--s6); }

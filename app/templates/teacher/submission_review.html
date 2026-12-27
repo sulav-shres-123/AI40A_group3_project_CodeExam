@@ -1,0 +1,89 @@
+{% extends "admin/_layout.html" if current_user.role == "admin" else "teacher/_layout.html" %}
+{% block title %}Submission review · {{ exam.title }} · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/results.css') }}">
+{% endblock %}
+{% from "teacher/_review_parts.html" import code_lines, test_results %}
+{% block content %}
+{% set points = question.points|float %}
+<div class="review-page" id="reviewRoot" data-submission-id="{{ submission.id }}">
+  {% if current_user.role == "teacher" %}
+  <a class="crumb" href="{{ url_for('teacher.grading') }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Grading &amp; Overrides</a>
+  {% endif %}
+  <a class="crumb" href="{{ url_for('teacher.exam_results', exam_id=exam.id) }}"><svg class="icon" aria-hidden="true"><use href="#i-chev-l"/></svg>Results</a>
+  <div class="page-head">
+    <div>
+      <h1>Submission review</h1>
+      <p class="lede">{{ student.name }} ({{ student.email }}), Q{{ question.position }} {{ question.title }}, {{ exam.title }}</p>
+    </div>
+  </div>
+
+  <div class="panel review-summary" aria-label="Submission summary">
+    <dl class="facts big">
+      <div><dt>Tests passed</dt><dd>{% if submission.tests_total is not none %}{{ submission.tests_passed or 0 }}<small>of {{ submission.tests_total }}</small>{% else %}<small>Not run yet</small>{% endif %}</dd></div>
+      <div><dt>Automatic score</dt><dd>{% if submission.auto_score is not none %}{{ '%.2f'|format(submission.auto_score|float) }}<small>/ {{ '%g'|format(points) }}</small>{% else %}<small>Not scored</small>{% endif %}</dd></div>
+      {% if override %}
+      <div class="is-overridden"><dt>Overridden score</dt><dd class="override-value">{{ '%.2f'|format(override.manual_score|float) }}<small>/ {{ '%g'|format(points) }}</small></dd></div>
+      {% endif %}
+      <div><dt>Grading status</dt><dd class="fact-text">{{ submission.status|capitalize }}</dd></div>
+      <div><dt>Submitted</dt><dd class="fact-text">{{ submission.submitted_at|local_time }}</dd></div>
+    </dl>
+    {% if results %}
+    <span class="strip lg review-strip" role="img" aria-label="{{ results|selectattr('status', 'equalto', 'Accepted')|list|length }} of {{ results|length }} tests passed">{% for result in results %}<i class="{{ 'p' if result.status == 'Accepted' else ('g' if result.status == 'Internal Error' else 'f') }}"></i>{% endfor %}</span>
+    {% endif %}
+  </div>
+
+  <div class="grid-2 review-grid">
+    <div class="stack">
+      <section class="panel stack-s" aria-labelledby="codeH">
+        <h2 id="codeH">Submitted code</h2>
+        {{ code_lines(submission.code) }}
+      </section>
+
+      <section class="panel panel-flush" aria-labelledby="testsH">
+        <div class="panel-head"><h2 id="testsH">Test results</h2></div>
+        {{ test_results(results) }}
+      </section>
+    </div>
+
+    <form class="panel stack override-form" method="post" aria-labelledby="ovH"
+          action="{{ url_for('teacher.override_submission_score', submission_id=submission.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="ovH">Manual score override</h2>
+      <p class="muted small">The automatic score stays on record next to your override.</p>
+      {% if error %}
+      <div class="alert alert-err" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div>{{ error }}</div></div>
+      {% endif %}
+      <div class="field">
+        <label for="manualScore">Manual score (out of {{ '%g'|format(points) }})</label>
+        <input id="manualScore" name="manual_score" type="number" step="0.01" min="0"
+               max="{{ '%.2f'|format(points) }}" value="{{ manual_value }}" required>
+      </div>
+      <div class="field">
+        <label for="overrideComment">Comment</label>
+        <textarea id="overrideComment" name="comment" rows="3" maxlength="{{ max_comment }}">{{ comment_value }}</textarea>
+      </div>
+      <button class="btn btn-primary" type="submit" id="saveOverride">Save override</button>
+
+      {% if history_submissions %}
+      <div class="stack-s review-history" aria-label="Submissions for this question">
+        <h3>Submissions for this question</h3>
+        <ul class="history-list">
+          {% for item in history_submissions %}
+          <li class="history-item{{ ' is-current' if item.is_current else '' }}">
+            {% if item.is_current %}
+            <span class="history-current">Current submission</span>
+            {% else %}
+            <a href="{{ url_for('teacher.submission_review', submission_id=item.id) }}">Submission #{{ item.id }}</a>
+            {% endif %}
+            {% if item.is_final %}<span class="tag">Final</span>{% endif %}
+            <span class="muted small">{{ item.submitted_at|local_time }}: {% if item.auto_score is not none %}{{ '%.2f'|format(item.auto_score|float) }} / {{ '%g'|format(points) }}{% else %}{{ item.status|capitalize }}{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

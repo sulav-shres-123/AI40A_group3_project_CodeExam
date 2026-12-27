@@ -1,0 +1,44 @@
+{% extends "student/_layout.html" %}
+{% block title %}Practice history · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_history.css') }}">
+{% endblock %}
+
+{% block student_content %}
+<div class="page-head">
+  <div>
+    <h1>Practice history</h1>
+    <p class="lede">Every submitted practice attempt, newest first.</p>
+  </div>
+</div>
+
+<section class="panel history-summary" id="historySummary" aria-label="Practice summary" hidden>
+  <dl class="facts big">
+    <div><dt>Attempts</dt><dd id="summaryAttempts">0</dd></div>
+    <div><dt>Fully passed</dt><dd id="summaryPassed">0</dd></div>
+    <div><dt>Pass rate</dt><dd><span id="summaryRate">0</span><small id="summaryRateUnit">%</small></dd></div>
+  </dl>
+  <span class="meter ok history-meter" id="summaryMeter" role="img" aria-label="No attempts yet"><span id="summaryMeterFill" style="--v:0%"></span></span>
+</section>
+
+<section class="panel panel-flush" aria-label="Your practice attempts">
+  <div class="skeleton" id="historyLoading" aria-label="Loading your practice history"><span></span><span></span><span></span></div>
+  <div class="alert alert-err history-alert" id="historyError" role="alert" hidden></div>
+  <div class="empty" id="historyEmpty" hidden>
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span>
+    <p class="empty-title">You have not submitted a practice attempt yet</p>
+    <p>Open a question in the practice bank, run the sample tests, then submit.</p>
+    <a class="btn" href="{{ url_for('student.practice_bank') }}">Go to the practice bank</a>
+  </div>
+  <div class="table-wrap" id="historyTableWrap" hidden>
+    <table class="stack-table">
+      <thead><tr><th>Question</th><th>Topic</th><th>Tests</th><th>Attempted</th></tr></thead>
+      <tbody id="historyRows"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/practice_history.js') }}"></script>
+{% endblock %}

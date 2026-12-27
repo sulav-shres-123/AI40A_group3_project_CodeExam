@@ -1,0 +1,34 @@
+/* Admin pages. Panels, tables, tags, menus and dialogs come from app.css. */
+.admin-facts { margin-bottom: var(--s6); }
+
+/* Users */
+.users-grid { align-items: start; }
+.users-filter { padding: 0 var(--s6) var(--s4); gap: var(--s3); align-items: flex-end; }
+.users-role { min-width: 140px; margin: 0; }
+.users-search { flex: 1 1 200px; margin: 0; }
+.users-alert { padding: 0 var(--s6) var(--s4); }
+.users-alert[hidden], .alert[hidden], .created-panel[hidden], [id="auClassField"][hidden] { display: none; }
+.created-panel { background: var(--ok-soft); }
+.edit-dialog .dlg-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
+.users-alert:has(> .alert[hidden]) { display: none; }
+[id="euRoleField"][hidden] { display: none; }
+.nowrap { white-space: nowrap; }
+/* The last rows open their Manage menu upwards, so it doesn't push a scrollbar onto the table. */
+#users tr:nth-last-child(-n+2):not(:first-child) .menu-list { top: auto; bottom: calc(100% + var(--s1)); }
+
+/* Classes */
+.classes-grid { align-items: start; }
+.class-detail { margin-top: var(--s6); }
+.class-detail[hidden] { display: none; }
+.class-detail .panel-head { align-items: center; }
+.class-add { gap: var(--s2); }
+.class-add select { min-width: 240px; width: auto; }
+.class-note { padding: var(--s3) var(--s6) var(--s5); margin: 0; }
+.move-select { width: auto; }
+#classRows tr.is-selected td { background: var(--accent-soft); }
+
+/* Audit log: the panel head holds the title and either a link (dashboard) or the filter (Audit log page) */
+.audit-head { justify-content: space-between; align-items: center; }
+.audit-head h2 { display: inline-flex; align-items: center; gap: var(--s2); }
+.audit-search { flex: 0 1 320px; margin: 0; }
+.audit-note { padding: var(--s3) var(--s6) var(--s5); }

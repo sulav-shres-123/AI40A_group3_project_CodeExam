@@ -1,0 +1,87 @@
+/* Teacher pages. Every teacher page loads this after app.css, so the rules below are scoped:
+   the Exams dashboard, the exam and question forms and the time extensions (all in
+   teacher/dashboard.html), plus the toast that teacher scripts share. */
+
+/* the crumbs on these screens are buttons (they ask before leaving unsaved work) */
+button.crumb { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; }
+button.crumb:hover { color: var(--text); }
+
+/* ---------- Exams list ---------- */
+#liveCard { margin-bottom: var(--s6); }
+#liveCard .live-open { margin-top: var(--s6); }
+.exam-filter-row { padding-right: var(--s5); border-bottom: 1px solid var(--line); }
+.exam-filter-row .check { padding: var(--s2) 0; align-items: center; }
+#examLoading[hidden] { display: none; }
+#examList > .alert, #examList > .empty { margin: var(--s5); }
+.exam-table .cell-actions { white-space: nowrap; }
+/* Unpublish and Delete keep their old "btn small" markup (the list script is pinned by tests);
+   inside the menu they look like every other menu item. */
+.menu-list .btn.small { justify-content: flex-start; min-height: 0; width: 100%; box-shadow: none; border: 0; font-size: var(--fs-14); font-weight: 400; }
+.menu-list .btn.small:hover { background: var(--surface-2); }
+.menu-list .btn.small.danger { color: var(--err); }
+.menu-list .btn.small.danger:hover { background: var(--err-soft); color: var(--err); }
+
+/* ---------- exam form ---------- */
+.exam-form { align-items: start; }
+.exam-summary { position: sticky; top: var(--s4); }
+.summary-facts { display: grid; grid-template-columns: 1fr 1fr; }
+.summary-facts dd small { margin-left: 2px; font-size: var(--fs-14); color: var(--text-3); }
+.summary-window dd { text-align: right; }
+.summary-actions { flex-direction: column; align-items: stretch; }
+.class-picker { border: 0; padding: 0; margin: 0; }
+.class-list { gap: var(--s4); flex-wrap: wrap; }
+.class-option { align-items: center; }
+.error-text:empty, #extError:empty, .editor-error:empty { display: none; }
+.q-error { margin: 0 var(--s5) var(--s4); }
+#qRows > .empty { margin: var(--s5); }
+.q-up .icon { transform: rotate(180deg); }
+#publishProblems ul { margin: var(--s1) 0 0; padding-left: var(--s5); }
+
+/* ---------- question form ---------- */
+.question-form { max-width: 900px; }
+.statement-preview { margin-top: var(--s2); font-size: var(--fs-14); }
+.statement-preview > summary { cursor: pointer; color: var(--text-2); }
+.statement-preview .preview { margin-top: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface-2); }
+.question-form .starter-input { display: block; width: 100%; padding: var(--s3) var(--s4); border: 0; resize: vertical; min-height: 160px; }
+.test-fieldset { border: 0; padding: 0; margin: var(--s4) 0 0; }
+.question-form .author-tests textarea { min-height: 38px; width: 100%; resize: vertical; }
+
+/* ---------- time extensions ---------- */
+.ext-toolbar { padding: var(--s5) var(--s6); gap: var(--s3); align-items: flex-end; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.ext-exam-field { min-width: 260px; margin: 0; }
+.ext-exam-info { text-align: right; }
+.ext-exam-info h2 { margin: 0; font-size: var(--fs-16); }
+#extLoading[hidden] { display: none; }
+#extError { margin: var(--s5); }
+#extList > .empty { margin: var(--s5); }
+.ext-fields { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ext-field { display: grid; gap: 2px; font-size: var(--fs-12); color: var(--text-3); }
+.ext-field input { width: 96px; }
+.ext-form { display: inline-grid; gap: var(--s1); justify-items: end; }
+.ext-now { display: block; margin-top: var(--s1); font-size: var(--fs-12); color: var(--text-3); }
+.ext-table .nowrap { white-space: nowrap; }
+.ext-table .tag .icon { width: 14px; height: 14px; }
+
+/* ---------- toast (shared by the teacher scripts) ---------- */
+.toast {
+  position: fixed; right: var(--s4); bottom: var(--s4); z-index: 120; max-width: 360px;
+  padding: var(--s3) var(--s4); border-radius: var(--r-control);
+  background: var(--ink); color: var(--ink-text); font-size: var(--fs-14); box-shadow: var(--shadow-pop);
+  opacity: 0; transform: translateY(8px); pointer-events: none;
+  transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
+}
+.toast.show { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+@media (max-width: 900px) { .exam-summary { position: static; } .ext-exam-info { text-align: left; } }
+
+/* ---------- Question Bank ---------- */
+.bank-search { padding: var(--s5) var(--s6); }
+.bank-search-field { flex: 1 1 260px; margin: 0; }
+.bank-note, .bank-empty { padding: var(--s3) var(--s6) var(--s5); margin: 0; }
+
+/* ---------- Classes & Roster ---------- */
+.class-head { align-items: center; }
+.class-none { padding: 0 var(--s6) var(--s6); margin: 0; }
+
+/* Classes & Roster: the same columns in every class card */
+@media (min-width: 641px) { .roster-table { table-layout: fixed; } .roster-table .roster-name { width: 40%; } }

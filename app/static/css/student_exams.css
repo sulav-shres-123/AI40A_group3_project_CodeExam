@@ -1,0 +1,3 @@
+/* My exams (/student/exams). Components come from app.css. */
+.exams-alert { margin: var(--s5) var(--s6); }
+.exams-note { margin: 0; padding: var(--s5) var(--s6); }

@@ -1,0 +1,8 @@
+/* Admin roster upload. Panels, fields, tags and tables come from app.css. */
+.roster-page { max-width: 900px; }
+.roster-page [hidden] { display: none; }
+.roster-page input[type="file"] { padding: var(--s1); }
+.roster-new-class { border-top: 1px solid var(--line); padding-top: var(--s4); }
+.roster-new-class > summary { cursor: pointer; color: var(--accent-ink); font-size: var(--fs-14); width: fit-content; }
+.roster-new-body { margin-top: var(--s4); }
+.roster-page .temp-pw { font-size: var(--fs-14); }

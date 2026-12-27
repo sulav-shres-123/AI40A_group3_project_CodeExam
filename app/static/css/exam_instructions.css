@@ -1,0 +1,5 @@
+/* US-12 instructions page (/student/exams/<id>/instructions). Components come from app.css. */
+.btn-block { width: 100%; min-height: 44px; }
+.facts.big dd.facts-date { font-size: var(--fs-19); padding-top: 6px; }
+.teacher-instructions { white-space: pre-line; }
+.start-result p { margin: 0; }

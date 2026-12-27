@@ -1,0 +1,26 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets: never commit
+.env
+# Development emails hold temporary passwords (app/services/mailer.py)
+instance/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
+
+# Judge0 secrets (copy judge0/judge0.conf.example)
+judge0/judge0.conf
+judge0/linux_test_report.txt

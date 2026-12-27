@@ -1,0 +1,91 @@
+{% extends "student/_layout.html" %}
+{% block title %}Practice &amp; Homework · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/practice_bank.css') }}">
+{% endblock %}
+
+{% block student_content %}
+<div class="page-head head-band field-host" data-field="right" data-calm data-motion="words">
+  <div data-field-clear>
+    <h1>Practice &amp; Homework</h1>
+    <p class="lede">Untimed questions and homework for your classes. Attempts are saved separately from your exams.</p>
+  </div>
+  <div class="actions" data-field-stop>
+    <a class="btn" id="submitPracticeLink" href="{{ url_for('student.practice_new') }}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Submit a practice question</a>
+  </div>
+</div>
+
+<div class="section-title"><h2 id="homeworkHeading">Homework</h2></div>
+<section class="panel panel-flush" aria-label="Assigned homework">
+  {% if homework %}
+  <ul class="list-rows" id="homeworkRows">
+    {% for item in homework %}
+    {% set total = item.question_count %}
+    {% set done = item.done_count %}
+    {% set finished = total > 0 and done >= total %}
+    <li>
+      <div class="main-col">
+        <strong>{{ item.title }}</strong>
+        <span>{% if item.class_name %}{{ item.class_name }}. {% endif %}{% if not item.due_at %}No due date.{% elif item.is_late %}Was due {{ item.due_at|local_time }}.{% else %}Due {{ item.due_at|local_time }}.{% endif %}</span>
+        {% if total and not item.is_late %}
+        <span class="meter ok hw-meter" role="img" aria-label="{{ done }} of {{ total }} done"><span style="--v:{{ (done * 100 / total)|round|int }}%"></span></span>
+        {% endif %}
+      </div>
+      {% if finished %}<span class="tag tag-ok">Done</span>
+      {% elif item.is_late %}<span class="tag tag-warn">Late accepted</span>
+      {% else %}<span class="tag tag-info">{{ done }} of {{ total }} done</span>{% endif %}
+      <a class="btn btn-sm{% if not finished and not item.is_late %} btn-primary{% endif %}" href="{{ url_for('student.homework', homework_id=item.id) }}">{{ "Review" if finished else ("Continue" if item.started else "Start") }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted panel-note">No homework is assigned to your classes yet.</p>
+  {% endif %}
+</section>
+
+<div class="section-title"><h2 id="bankHeading">Practice bank</h2></div>
+<section class="panel panel-flush" aria-labelledby="bankHeading">
+  <form class="row bank-filters" id="practiceFilters" aria-label="Filter practice questions">
+    <div class="field bank-field-wide"><label for="topicFilter">Topic</label>
+      <select id="topicFilter" name="topic"><option value="">All chapters</option></select></div>
+    <div class="field bank-field"><label for="difficultyFilter">Difficulty</label>
+      <select id="difficultyFilter" name="difficulty"><option value="">Any</option></select></div>
+    <button type="button" class="btn btn-ghost" id="clearFilters">Clear filters</button>
+  </form>
+  <div class="skeleton" id="bankLoading" aria-label="Loading practice questions"><span></span><span></span><span></span></div>
+  <div class="alert alert-err bank-alert" id="bankError" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div id="bankErrorText">Could not load practice questions.</div></div>
+  <div class="empty" id="bankEmpty" hidden>
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
+    <p class="empty-title" id="bankEmptyTitle">No practice questions match these filters</p>
+    <p id="bankEmptyText">Try another chapter or difficulty.</p>
+    <button class="btn" type="button" id="bankEmptyClear">Clear filters</button>
+  </div>
+  <div class="table-wrap" id="practiceList"></div>
+</section>
+
+<section id="practiceSetsSection" aria-labelledby="practiceSetsHeading">
+  <div class="section-title"><h2 id="practiceSetsHeading">Practice sets</h2><span class="muted">Several questions opened together in one workspace.</span></div>
+  <div class="panel panel-flush">
+    <div class="alert alert-err bank-alert" id="practiceSetsError" role="alert" hidden></div>
+    {% if practice_sets %}
+    <ul class="list-rows" id="practiceSetsList">
+      {% for item in practice_sets %}
+      {% set count = item.question_count %}
+      <li data-set-id="{{ item.id }}">
+        <div class="main-col"><strong>{{ item.title }}</strong><span>{{ count }} question{{ "" if count == 1 else "s" }}{% if item.class_name %}, {{ item.class_name }}{% endif %}</span></div>
+        <span class="tag tag-ok" data-set-done{% if not (count and item.completed_count >= count) %} hidden{% endif %}>Done</span>
+        <a class="btn btn-sm" href="{{ url_for('student.practice_set', set_id=item.id) }}">{{ "Practice again" if count and item.completed_count >= count else "Open set" }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <ul class="list-rows" id="practiceSetsList" hidden></ul>
+    <p class="muted panel-note">No practice sets have been assigned yet.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/practice_bank.js') }}"></script>
+{% endblock %}

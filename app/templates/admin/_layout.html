@@ -1,0 +1,9 @@
+{% extends "app_shell.html" %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/roster.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_dashboard.css') }}">
+{% endblock %}
+{% block sidebar %}{% include "admin/_sidebar.html" %}{% endblock %}
+{% block content %}{% block admin_content %}{% endblock %}{% endblock %}
+{% block scripts %}{% block admin_scripts %}{% endblock %}{% endblock %}

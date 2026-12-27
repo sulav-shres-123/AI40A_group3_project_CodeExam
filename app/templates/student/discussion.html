@@ -1,0 +1,27 @@
+{% extends "student/_layout.html" %}
+{% block title %}Discussion · CodeExam{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/discussion.css') }}">
+{% endblock %}
+{% block student_content %}
+{% if exam_blocked %}
+<div class="page-head"><div><h1>Discussion</h1><p class="lede">Ask about a practice question, share a tip, or tag a question so others can find it.</p></div></div>
+<section class="panel" id="discussionBlocked" role="status">
+  <div class="empty">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+    <p class="empty-title">Discussion is paused during an exam</p>
+    <p>Discussion is not available while you have an exam in progress. Finish or submit your exam first.</p>
+    <a class="btn" href="{{ url_for('student.exams') }}">Go to my exams</a>
+  </div>
+</section>
+{% else %}
+{% with board_title="Discussion", board_lede="Ask about a practice question, share a tip, or tag a question so others can find it." %}
+{% include "partials/_discussion_board.html" %}
+{% endwith %}
+{% endif %}
+{% endblock %}
+{% block scripts %}{{ super() }}
+{% if not exam_blocked %}
+<script src="{{ url_for('static', filename='js/discussion.js') }}"></script>
+{% endif %}
+{% endblock %}

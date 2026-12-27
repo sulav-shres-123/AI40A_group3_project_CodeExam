@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">  {# JavaScript reads this for fetch() calls #}
+  <title>{% block title %}CodeExam{% endblock %}</title>
+  <script nonce="{{ csp_nonce() }}">document.documentElement.classList.add('js');</script>
+  {# Pages with their own full design (landing, login, workspace) replace this block with their own CSS #}
+  {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">{% endblock %}
+  <script src="{{ url_for('static', filename='js/local_time.js') }}" defer></script>
+  {# Decoration only (the dotted field and the python boards); it stays still during an exam #}
+  <script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body{% if current_user %} data-role="{{ current_user.role }}"{% endif %}>
+  {% include "partials/_icons.html" %}
+  {# Pages with their own layout replace the whole "body" block; normal pages only fill "content" #}
+  {% block body %}
+  <main id="main" class="main"><div class="container">
+    {% include "partials/_flash.html" %}
+    {% block content %}{% endblock %}
+  </div></main>
+  {% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

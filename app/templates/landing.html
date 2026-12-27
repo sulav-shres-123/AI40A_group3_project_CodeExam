@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}CodeExam – Coding exams, run and graded in a sandbox{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+
+{# Every statement here describes what CodeExam does. No invented numbers, quotes or logos. #}
+{% block body %}
+<div class="land-band field-host" data-field="right">
+  <header class="public-top">
+    <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="CodeExam home"></a>
+    <span class="spacer"></span>
+    <a class="btn" href="{{ url_for('auth.login') }}">Log in</a>
+  </header>
+  <div class="land-hero">
+    <div data-field-clear>
+      <h1>Coding exams that grade fairly</h1>
+      <p class="lede">Teachers write problems with sample and hidden tests. Students write and run real code in the browser, then submit. Every answer is checked against the hidden tests and given partial credit.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">Log in</a>
+        <span class="note">Your administrator creates your account.</span>
+      </div>
+    </div>
+    <figure class="sample" data-field-center aria-label="Example: a student's answer and how it was graded">
+      <div class="sample-code">
+        <span class="file">solution.py</span>
+        <pre class="code" aria-hidden="true"><span class="l">values = <span class="kw">input</span>().split()</span><span class="l"><span class="kw">if</span> <span class="kw">len</span>(values) &gt; <span class="nu">1</span>:</span><span class="l">    values.reverse()</span><span class="l">    <span class="kw">print</span>(<span class="str">" "</span>.join(values))</span></pre>
+      </div>
+      <div class="sample-score">
+        <p class="figure">7.5<small>/ 10</small></p>
+        <span class="segs" role="img" aria-label="3 of 4 tests passed; sample test 2 failed"><i></i><i class="f"></i><i></i><i></i></span>
+        <p class="sample-note">3 of 4 tests passed. Sample 2 printed nothing for input 7.</p>
+      </div>
+    </figure>
+  </div>
+</div>
+
+<main class="land" id="main">
+  <section class="land-wide" aria-labelledby="l-two">
+    <header>
+      <h2 id="l-two">One editor, two ways to use it</h2>
+      <p class="muted">Exams and practice share the editor and the grader. What changes is the clock, the hints and who sees the score.</p>
+    </header>
+    <div class="compare-wrap">
+      <table class="compare">
+        <thead><tr><th scope="col"><span class="sr-only">Topic</span></th><th scope="col">Exam</th><th scope="col">Practice and homework</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Clock</th><td>Starts when you press Start. The server ends it.</td><td>No clock. Homework has a due date.</td></tr>
+          <tr><th scope="row">Tests</th><td>Sample tests while you work, hidden tests when you submit</td><td>The same</td></tr>
+          <tr><th scope="row">Hints</th><td>Off</td><td>On request, never the full solution</td></tr>
+          <tr><th scope="row">Attempts</th><td>One session. Saved code is submitted at the deadline.</td><td>As many as you like</td></tr>
+          <tr><th scope="row">Score</th><td>Partial credit. A teacher can override it.</td><td>Partial credit, kept in your practice history</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="pipe" aria-labelledby="l-pipe">
+    <div>
+      <h2 id="l-pipe">What happens when you submit</h2>
+      <p class="pipe-lede">Your code never runs on the web server. It waits in a queue and runs in a sandbox, one test at a time.</p>
+    </div>
+    <div>
+      <ol class="steps">
+        <li><strong>Saved first</strong><p>The answer is stored as queued before the page replies. If the grader is down, it waits. Nothing is lost.</p></li>
+        <li><strong>Run in a sandbox</strong><p>Each test runs in Judge0 with no network and its own time and memory limits.</p></li>
+        <li><strong>One result per test</strong><p>Output, errors, time and memory are kept for every test case.</p></li>
+        <li><strong>Scored</strong><p>Tests passed divided by tests, times the question's points.</p></li>
+      </ol>
+      <p class="pipe-legend">Each test ends with exactly one of these:</p>
+      <ul class="status-row" aria-label="Test results">
+        <li class="st st-ok">Accepted</li><li class="st st-err">Wrong answer</li><li class="st st-warn">Time limit</li><li class="st st-warn">Memory limit</li><li class="st st-err">Compile error</li><li class="st st-err">Runtime error</li><li class="st st-info">Internal error, retried and never scored as zero</li>
+      </ul>
+    </div>
+  </section>
+
+  {# Keep this true: "Available now" lists only languages students can really be graded in. #}
+  <section class="land-section" aria-labelledby="l-lang">
+    <div><h2 id="l-lang">Python today, ready for more</h2><p class="muted">We built CodeExam with Python first. It is designed so that other programming languages can be added.</p></div>
+    <dl class="roles">
+      <div><dt>Available now</dt><dd>Python 3, with the editor, a live console and automatic grading.</dd></div>
+      <div><dt>Can be added next</dt><dd>Java, C, C++, C#, JavaScript, TypeScript, Go, Rust, Kotlin, PHP, Ruby and others. Judge0, the sandbox that runs the code, already supports them.</dd></div>
+      <div><dt>Why it can grow</dt><dd>A test gives a program some input and checks what it prints, which works the same way in any language. The exam clock, partial credit and teacher review stay the same too.</dd></div>
+    </dl>
+  </section>
+
+  <section class="land-section" aria-labelledby="l-fair">
+    <div><h2 id="l-fair">How an exam stays fair</h2><p class="muted">The server keeps the clock and the tests, not the browser.</p></div>
+    <ol class="land-list">
+      <li><strong>The deadline is set by the server</strong><p>The timer starts when you press Start. Changing the computer's clock changes nothing, and saved code is submitted when time is up, even if the tab is closed.</p></li>
+      <li><strong>Hidden tests stay hidden</strong><p>Students see the sample tests and how many hidden tests there are. The hidden inputs and outputs are never sent to the browser.</p></li>
+      <li><strong>Partial credit, and a teacher has the last word</strong><p>The score is the share of tests passed times the question's points. A teacher can override it, and the automatic score is kept next to the override.</p></li>
+      <li><strong>Integrity events, no webcam</strong><p>Tab switches, leaving full screen, paste attempts and reconnects are logged for the teacher. These checks are best effort, and students are told before they start.</p></li>
+    </ol>
+  </section>
+
+  <section class="land-split" aria-labelledby="l-watch">
+    <div>
+      <h2 id="l-watch">Integrity without a webcam</h2>
+      <p class="muted">CodeExam never turns on a camera or a microphone. It records what happens in the exam tab, with the server's time.</p>
+      <ul class="plain-list">
+        <li>Logging never stops a student from working. If an event can't be sent, it is retried.</li>
+        <li>Flags are advice. Only a teacher's reviewed decision can change a grade, and that decision goes in the audit log.</li>
+        <li>Students never see flags.</li>
+      </ul>
+    </div>
+    <figure class="event-log" aria-labelledby="l-watch-cap">
+      <figcaption id="l-watch-cap">Example: events from one exam session</figcaption>
+      <ol>
+        <li><time>10:02:11</time><span>Started the exam</span></li>
+        <li><time>10:24:37</time><span>Left full screen</span></li>
+        <li><time>10:24:52</time><span>Back in full screen</span></li>
+        <li><time>10:31:05</time><span>Switched to another tab</span></li>
+        <li><time>10:40:18</time><span>Paste attempt in the editor</span></li>
+        <li><time>10:47:40</time><span>Reconnected, saved code restored</span></li>
+      </ol>
+    </figure>
+  </section>
+
+  <section class="land-section" aria-labelledby="l-learn">
+    <div><h2 id="l-learn">Between exams</h2><p class="muted">The same editor and grader, without the clock.</p></div>
+    <ol class="land-list">
+      <li><strong>Practice bank and practice sets</strong><p>Untimed questions by chapter and difficulty. Attempts are saved separately from exams.</p></li>
+      <li><strong>Homework</strong><p>Teachers assign practice questions to a class with a due date.</p></li>
+      <li><strong>Hints, never in an exam</strong><p>In practice and homework, students can ask for a hint about their code. Hints don't give the full solution, and they are switched off during exams.</p></li>
+      <li><strong>Class discussion</strong><p>Students and teachers post questions and tips for their class.</p></li>
+    </ol>
+  </section>
+
+  <section class="land-section" aria-labelledby="l-roles">
+    <div><h2 id="l-roles">Who does what</h2><p class="muted">Three roles, each with its own screens.</p></div>
+    <dl class="roles">
+      <div><dt>Students</dt><dd>Sit exams, practise, hand in homework and join their class discussion.</dd></div>
+      <div><dt>Teachers</dt><dd>Write exams and questions, watch an exam live, give extra time, and review and override grades.</dd></div>
+      <div><dt>Administrators</dt><dd>Create every account and class list, reset passwords, and read the audit log.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<section class="land-close field-host" data-field="right" aria-labelledby="l-close">
+  <div class="land-close-in">
+    <div data-field-clear>
+      <h2 id="l-close">Getting an account</h2>
+      <p>There is no public sign-up. Your administrator creates your account and gives you a temporary password. You choose your own the first time you log in.</p>
+      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">Log in</a>
+    </div>
+  </div>
+</section>
+<footer class="land-foot">
+  CodeExam, Softwarica College of IT &amp; E-Commerce —
+  <a href="{{ url_for('main.privacy') }}">Privacy notice</a> |
+  <a href="{{ url_for('main.accessibility') }}">Accessibility statement</a>
+</footer>
+{% endblock %}
