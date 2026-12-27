@@ -383,7 +383,6 @@ def test_logged_in_header_shows_the_users_avatar(client, login, user_id):
     "/static/css/teacher_moderation.css",
     "/static/css/homework.css",
     "/static/js/login.js",
-    "/static/js/landing.js",
     "/static/js/teacher_dashboard.js",
     "/static/js/student_dashboard.js",
     "/static/js/student_exams.js",

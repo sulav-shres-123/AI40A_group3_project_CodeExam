@@ -43,7 +43,7 @@ class ExamSession(BaseModel):
         """The student's sessions that are still active and before their deadline.
 
         A session left 'active' past its deadline is ignored, so it never blocks a new
-        exam before US-19 auto-expires it.
+        exam before the US-19 sweep closes it.
         """
         return cls.from_rows(cls.db().fetch_all(
             "SELECT * FROM exam_sessions WHERE student_id = %s AND status = 'active'"

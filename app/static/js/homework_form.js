@@ -1,4 +1,4 @@
-/* Teacher homework forms: US-31 API assignment and US-58 local-time form. */
+/* Teacher homework forms: API assignment and local-time form (US-31). */
 (function () {
   "use strict";
 
@@ -122,7 +122,7 @@
     return;
   }
 
-  // US-58: the teacher types the due time in their own time zone; the server stores UTC.
+  // The teacher types the due time in their own time zone; the server stores UTC.
   var local = document.getElementById("homeworkDue");
   var utc = document.getElementById("homeworkDueUtc");
   if (!local || !utc) return;

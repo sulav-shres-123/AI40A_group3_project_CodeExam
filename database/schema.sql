@@ -50,7 +50,7 @@ CREATE TABLE questions (
     author_id     INT NULL,
     source        VARCHAR(20) NOT NULL,
     approved_at   DATETIME NULL,
-    -- US-60/61: student-authored practice questions stay pending until a teacher approves them
+    -- Student-authored practice questions stay pending until a teacher approves them
     moderation_status VARCHAR(20) NOT NULL DEFAULT 'approved',
     rejection_reason VARCHAR(500) NULL,
     similarity_enabled TINYINT(1) NOT NULL DEFAULT 0,

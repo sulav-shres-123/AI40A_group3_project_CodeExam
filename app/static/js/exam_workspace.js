@@ -1393,7 +1393,7 @@
     return box;
   }
 
-  // US-15 console, like LeetCode/HackerRank: the program runs once with its input, then the
+  // The console after a run on the server (US-15): the program ran once with its input, and the
   // console shows exactly what happened. Output is the real stdout; Error is the real
   // Python error (traceback) from the sandbox, unchanged apart from the file name.
   function consoleSection(label, text, emptyText) {
@@ -1673,13 +1673,6 @@
     if (current && typeof current.scrollIntoView === "function") {
       current.scrollIntoView({ block: "nearest" });
     }
-  }
-
-  function sampleRow(label, value) {
-    const row = el("div");
-    row.append(el("dt", null, label));
-    row.append(el("dd", null, value));
-    return row;
   }
 
   function renderProblem() {
@@ -2698,7 +2691,7 @@
     closeExamDialog();
     hideFullscreenGate();
     if (python && python.running) python.stop();   // US-15: a live run ends with the exam
-    editor.setReadOnly(true);   // US-14 editor API (was code.readOnly on the old textarea)
+    editor.setReadOnly(true);   // US-14 editor API
     stopAllPolling();
     ["runCode", "runTests", "resetCode", "submitExam"].forEach((id) => {
       const button = $(id);

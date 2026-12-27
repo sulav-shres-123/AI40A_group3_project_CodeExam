@@ -1,10 +1,11 @@
 """Run a student's code in the Judge0 sandbox for the exam editor (US-21, US-15).
 
-This is the "Run code" and "Run tests" buttons. It works like LeetCode or HackerRank: the
-program runs once, start to finish, with the input given up front, and the real output
-comes back afterwards: stdout exactly as printed, and the real Python error (traceback)
-when it fails. Nothing here is graded or saved; grading of every hidden test is queued at
-submit and done by the background worker (US-20).
+This is the "Run sample tests" button, and the fallback for "Run code". Run code normally
+runs in the student's browser (app/static/js/python_console.js) and only comes here when the
+browser can't run Python. Here the program runs once, start to finish, with the input given
+up front, and the real output comes back afterwards: stdout exactly as printed, and the real
+Python error (traceback) when it fails. Nothing here is graded or saved; grading of every
+hidden test is queued at submit and done by the background worker (US-20).
 
 POST /api/student/run with JSON:
 - code          the student's program (required)
@@ -12,11 +13,11 @@ POST /api/student/run with JSON:
                 active session before the deadline (403/404/409 otherwise), so Run stops
                 when time is up. Without it, Run works like practice mode.
 - Run code:     stdin (optional), expected_output (optional, compares when given)
-- Run tests:    samples = true and question_id. The server loads the question's visible
+- Sample tests: samples = true and question_id. The server loads the question's visible
                 sample tests itself and runs them all in one go. Hidden tests are never
                 run or returned here.
 
-Each student may run (or run tests) RUN_LIMIT_PER_MINUTE times a minute; more gets 429.
+Each student may use this RUN_LIMIT_PER_MINUTE times a minute; more gets 429.
 Only Python is supported for now, so the language comes from the config, not the client.
 """
 from flask import current_app

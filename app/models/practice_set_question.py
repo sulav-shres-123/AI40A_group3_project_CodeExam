@@ -21,10 +21,6 @@ class PracticeSetQuestion(BaseModel):
         return cls.insert(set_id=set_id, question_id=question_id, position=position)
 
     @classmethod
-    def list_for_set(cls, set_id):
-        return cls.find_all_where(set_id=set_id, order_by="position, id")
-
-    @classmethod
     def find_for(cls, set_id, question_id):
         return cls.find_one_where(set_id=set_id, question_id=question_id)
 

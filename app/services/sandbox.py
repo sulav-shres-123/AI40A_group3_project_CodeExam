@@ -1,12 +1,15 @@
 """Run student code against test cases in the Judge0 sandbox and give each test one of our 7 statuses (US-21).
 
-The grading worker (US-20) calls run_tests(). A student's request never does: running every test can
-take several seconds, so submissions are queued first and graded in the background.
+Exam submissions are queued and graded in the background: the worker (US-20) calls run_tests() for
+them, because running every test can take several seconds. A web request calls it directly only when
+someone is waiting for the result: Run sample tests, the server fallback for Run code, practice and
+homework attempts, and a teacher's check of a student's question.
 
     results = run_tests(code, [TestCase(id=1, stdin="2 3\\n", expected_output="5\\n")])
     results[0].status  ->  "Accepted"
 
-Storing one row per result happens once the submissions and test_cases tables exist (US-20 / US-05).
+Nothing is stored here. The caller decides what to keep: the worker saves one submission_results row
+per test.
 """
 import re
 import time
@@ -42,9 +45,9 @@ _MEMORY_MARKERS = ("MemoryError", "Cannot allocate memory", "std::bad_alloc")
 @dataclass(frozen=True)
 class TestCase:
     __test__ = False                # tells pytest this is not a test class
-    id: object                      # test_cases.id later; anything that identifies the test
+    id: object                      # test_cases.id, or anything else that identifies the test
     stdin: str
-    expected_output: object = None  # None = just run it (no comparison), used by the admin check page
+    expected_output: object = None  # None = just run it (no comparison)
 
 
 @dataclass(frozen=True)

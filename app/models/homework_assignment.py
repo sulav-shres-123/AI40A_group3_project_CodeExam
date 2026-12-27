@@ -103,7 +103,3 @@ class HomeworkAssignment(BaseModel):
             "due_at": self.iso(self.due_at),
             "created_at": self.iso(self.created_at),
         }
-
-
-# A shorter import name used by some callers and templates.
-Homework = HomeworkAssignment

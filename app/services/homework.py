@@ -1,4 +1,4 @@
-"""Teacher homework read models and form validation (US-31, US-58)."""
+"""Teacher homework read models and form validation (US-31)."""
 from app.controllers.api.helpers import parse_datetime
 from app.database import get_db
 from app.models.homework_assignment import HomeworkAssignment

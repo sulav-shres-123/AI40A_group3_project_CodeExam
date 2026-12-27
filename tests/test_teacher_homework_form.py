@@ -1,4 +1,4 @@
-"""US-58: the teacher "Assign homework" page writes into the shared homework tables.
+"""US-31: the teacher "Assign homework" page writes into the shared homework tables.
 
 These tests came from the US-33 branch's test_homework.py. That file was replaced by the
 dev version during the merge fix, so the teacher form tests now live here on their own.
