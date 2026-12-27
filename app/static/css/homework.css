@@ -1,4 +1,4 @@
-/* Teacher homework pages (US-31) and teacher homework form (US-58). */
+/* Teacher homework pages and form (US-31). */
 .homework-page {
   display: grid;
   gap: var(--s4);

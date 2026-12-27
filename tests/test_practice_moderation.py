@@ -1,4 +1,4 @@
-"""US-60/61: students author practice questions; teachers moderate them before publishing."""
+"""Students author practice questions; teachers moderate them before publishing."""
 from app.models.question import Question
 from app.models.school_class import SchoolClass
 from app.models.test_case import TestCase as QuestionTestCase

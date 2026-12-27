@@ -1,4 +1,4 @@
-"""Form validation for student-authored practice questions and teacher moderation (US-60/61)."""
+"""Form validation for student-authored practice questions and teacher moderation."""
 MAX_TITLE = 255
 MAX_TOPIC = 120
 MAX_TEST_CASES = 100
@@ -70,7 +70,7 @@ def read_question_form(form):
 
 
 def read_rejection_reason(form):
-    """Return (reason, errors); a rejection needs a short non-empty reason (US-61)."""
+    """Return (reason, errors); a rejection needs a short non-empty reason."""
     raw = form.get("rejection_reason") or ""
     reason = raw.strip()
     errors = []

@@ -75,7 +75,7 @@ class SchoolClass(BaseModel):
 
     @classmethod
     def teacher_teaches_student(cls, teacher_id, student_id):
-        """True if the student is enrolled in one of this teacher's classes (US-61)."""
+        """True if the student is enrolled in one of this teacher's classes."""
         if student_id is None:
             return False
         return cls.db().fetch_one(

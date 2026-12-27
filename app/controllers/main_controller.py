@@ -34,10 +34,7 @@ class MainController(BaseController):
         if self.current_user is None:
             return self.render("landing.html")
 
-        endpoint = DASHBOARDS.get(self.current_user.role)
-        if endpoint:
-            return self.redirect_to(endpoint)
-        return self.render("home.html")
+        return self.redirect_to(DASHBOARDS[self.current_user.role])
 
     def privacy(self):
         """Public privacy notice: what personal data CodeExam collects, why, how long

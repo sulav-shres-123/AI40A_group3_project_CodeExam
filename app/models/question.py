@@ -122,7 +122,7 @@ class Question(BaseModel):
 
     @classmethod
     def list_authored_by_student(cls, student_id):
-        """Every practice question a student submitted, with its moderation status (US-60)."""
+        """Every practice question a student submitted, with its moderation status."""
         rows = cls.db().fetch_all(
             "SELECT * FROM questions WHERE exam_id IS NULL AND author_id = %s"
             " AND source = 'student' ORDER BY id DESC", (student_id,))
@@ -130,7 +130,7 @@ class Question(BaseModel):
 
     @classmethod
     def list_pending_for_teacher(cls, teacher_id):
-        """Pending student questions from students enrolled in this teacher's classes (US-61)."""
+        """Pending student questions from students enrolled in this teacher's classes."""
         rows = cls.db().fetch_all(
             """SELECT q.*, u.name AS author_name, u.email AS author_email
                FROM questions q

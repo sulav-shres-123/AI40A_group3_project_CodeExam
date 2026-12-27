@@ -51,17 +51,6 @@ class SimilarityPair(BaseModel):
     def list_for_question(cls, question_id):
         return cls.find_all_where(order_by="local_score DESC, id", question_id=question_id)
 
-    @classmethod
-    def flagged_for_snapshot(cls, question_id, snapshot_hash):
-        return cls.find_all_where(order_by="local_score DESC, id DESC",
-                                  question_id=question_id, snapshot_hash=snapshot_hash,
-                                  flagged=1)
-
-    @classmethod
-    def all_for_snapshot(cls, question_id, snapshot_hash):
-        return cls.find_all_where(order_by="id DESC", question_id=question_id,
-                                  snapshot_hash=snapshot_hash)
-
     def record_review(self, decision, reviewer_id, note=None, when=None):
         if decision not in REVIEW_DECISIONS:
             raise ValueError(f"Unknown review decision: {decision}")

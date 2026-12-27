@@ -200,7 +200,7 @@ class Exam(BaseModel):
 
     def has_started(self):
         """True once any student has started this exam. After that, only archiving is allowed."""
-        # US-18: also check submissions
+        # A submission always belongs to a session, so checking sessions is enough.
         return ExamSession.exists_where(exam_id=self.id)
 
     def class_ids(self):

@@ -36,7 +36,7 @@ class StudentController(BaseController):
         return self.render("practice/history.html", active_page="practice_history")
 
     def practice_new(self):
-        """Author a practice question for teacher approval (US-60)."""
+        """Author a practice question for teacher approval."""
         if request.method == "POST":
             return self._submit_practice_question()
         return self._render_practice_new()

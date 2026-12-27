@@ -52,7 +52,7 @@ def _csv_filename(title):
 
 
 def _homework_rows(homeworks):
-    """The teacher's homework list with its class label and question count (US-58)."""
+    """The teacher's homework list with its class label and question count (US-31)."""
     from app.services.dashboard_data import class_labels
 
     labels = class_labels([homework.class_id for homework in homeworks])
@@ -116,12 +116,12 @@ class TeacherController(BaseController):
                            matrix=build_attempt_matrix(homework))
 
     def practice_moderation(self):
-        """Pending student-authored practice questions from this teacher's classes (US-61)."""
+        """Pending student-authored practice questions from this teacher's classes."""
         return self.render("teacher/practice_moderation.html", active_page="moderation",
                            **self._moderation_context())
 
     def moderate_question(self, question_id):
-        """Save edits, approve (publishes to the bank) or reject with a reason (US-61)."""
+        """Save edits, approve (publishes to the bank) or reject with a reason."""
         from app.services.practice_questions import read_question_form, read_rejection_reason
         from app.services.practice_questions import read_tests
 
@@ -261,7 +261,7 @@ class TeacherController(BaseController):
                            submitted=submitted, check=check, **self._moderation_context())
 
     def homework_new(self):
-        """Teacher: create a homework assignment for one of their classes (US-58)."""
+        """Teacher: create a homework assignment for one of their classes (US-31)."""
         if request.method == "POST":
             return self._save_homework(None)
         return self._render_homework_form()

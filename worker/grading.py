@@ -1,5 +1,6 @@
 """Grade one claimed submission (US-20): run its code against every test, keep one result
-row per test, then score it. This module, run by the worker, is the only caller of the sandbox.
+row per test, then score it. Exam answers are graded only here. Sample tests, practice and homework
+use the same sandbox from a web request (app/services/sandbox.py).
 """
 from flask import current_app
 
